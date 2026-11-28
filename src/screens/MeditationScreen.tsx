@@ -319,9 +319,13 @@ export default function MeditationScreen() {
   // 保证前卡底边 + 小点都在底栏上方，不被遮住；clamp 防止极端屏高顶到分类条。
   const HEADER_BLOCK = 210;
   const BOTTOM_RESERVE = theme.layout.tabBarHeight + 16;
+  // ★ v153（用户：最上面那张卡离分类 tab 太近）：整组牌堆下移 20pt。
+  //   当前卡底 + 小点距底栏仍有 ~80pt 余量，下移后不会压到悬浮底栏；
+  //   同时把 clamp 上限 64→84，避免下移量被旧上限吃掉。
+  const DECK_DROP = 20;
   const deckMT = Math.max(
     -44,
-    Math.min(64, winH - insets.top - insets.bottom - BOTTOM_RESERVE - HEADER_BLOCK - deckH),
+    Math.min(84, winH - insets.top - insets.bottom - BOTTOM_RESERVE - HEADER_BLOCK - deckH + DECK_DROP),
   );
 
   const goTo = useCallback((i: number) => {
