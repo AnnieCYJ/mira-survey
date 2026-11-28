@@ -1,7 +1,7 @@
-import React, { useCallback, useRef, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Image, Animated, ScrollView, Pressable,
-  useWindowDimensions, StatusBar,
+  PanResponder, Easing, useWindowDimensions, StatusBar,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -169,50 +169,25 @@ function CardGlassCaption({
 
 // 卡片比例固定 4:5（0.8）—— 与 6 张卡图自身比例完全一致，cover 即整图，不裁不拉不变形。
 const CARD_RATIO = 0.8;
-// ★ 2026-10-12（用户参考图）：卡片圆角加大 —— 露出量很小时，屏边看到的才是邻卡的那个「圆弧角」
 const CARD_RADIUS = theme.fs(26);
-  // ★ 两侧卡片相对中间卡的缩放：缩小后它在屏幕边缘露出的只是「一个角」，而不是平着的整条竖边
-  //   ★ 本轮（用户：图大一些）：0.86→0.94，两侧缩得更少 → 中间图卡更宽（照片更大）
-const SIDE_SCALE = 0.94;
-/** 两侧想露出的圆角宽度（视觉上真正能看到的部分，不是内边距）
- *  ★ 本轮 16→8→4，中间图卡更宽（两侧只露极窄圆角） */
-const CORNER = 4;
 
-/* ★ H2 版（2026-10-13 用户定稿）：扇形展开 —— 中卡最大最正（scale 1 / 0°），
-   两侧邻卡整体外移 + 绕底部中心向外倾 10°（左邻逆时针、右邻顺时针）。
-   三通道全部随 scrollX 连续插值，滑动过程扇子开合：
-     · scale：     1 ↔ SIDE_SCALE
-     · rotate：    0deg ↔ ±10deg（scrollX 小 = 卡在右 = 右倾 +10deg）
-     · translateX：0 ↔ ±cardW×0.30（邻卡外移，铺满屏幕两侧不再留白）
-   绕底部旋转的写法：transform 数组里先 translateY(+h/2) → rotate → translateY(−h/2)。
-   ⚠️ zIndex 必须按 |i−active| 动态给（外移后邻卡与中卡重叠区大，否则晚渲染的邻卡会盖住中卡）。 */
-function cardFan(scrollX: Animated.Value, i: number, page: number, cardW: number, cardH: number) {
-  const scale = scrollX.interpolate({
-    inputRange: [(i - 1) * page, i * page, (i + 1) * page],
-    outputRange: [SIDE_SCALE, 1, SIDE_SCALE],
-    extrapolate: 'clamp',
-  });
-  const rotate = scrollX.interpolate({
-    inputRange: [(i - 1) * page, i * page, (i + 1) * page],
-    outputRange: ['10deg', '0deg', '-10deg'],
-    extrapolate: 'clamp',
-  });
-  const shift = Math.round(cardH / 2);
-  return {
-    transform: [
-      {
-        translateX: scrollX.interpolate({
-          inputRange: [(i - 1) * page, i * page, (i + 1) * page],
-          outputRange: [cardW * 0.30, 0, -cardW * 0.30],
-          extrapolate: 'clamp',
-        }),
-      },
-      { translateY: shift },
-      { rotate },
-      { translateY: -shift },
-      { scale },
-    ],
-  };
+/* ★ 2026-11-28 v148（用户确认概念稿）：工具卡改「一摞牌」叠放。
+   前卡最小最靠下，后面 3 张从上方逐层露边（与 HTML 概念稿同一组参数）：
+     depth 0: y=0      scale=1
+     depth 1: y=-40    scale=.965   → 露边约 25pt
+     depth 2: y=-80    scale=.93
+     depth 3: y=-119   scale=.895
+   再往后 opacity=0。左右滑 = 前卡退回牌堆、下一张被抽到最前；
+   点分类 pill / 点露出的边 = 直接把那张抽到最前。 */
+const STACK_Y = [0, -40, -80, -119];
+const STACK_SCALE = [1, 0.965, 0.93, 0.895];
+const STACK_VISIBLE = 4;
+const STACK_HIDDEN_Y = -150;
+const STACK_HIDDEN_SCALE = 0.86;
+
+/** 相对当前卡的叠放深度（0=最前，1..3=露边，>=4=藏起） */
+function stackDepth(i: number, active: number, n: number) {
+  return (i - active + n) % n;
 }
 
 /* ★ 2026-10-11（用户定稿 P4，2026-10-11 方案 B 修正）：工具 = 一排连接式圆形图标（贯穿细线串起来），共 6 个；
@@ -297,59 +272,98 @@ export default function MeditationScreen() {
     }
   }, []);
 
-  // ★ 2026-10-11（用户定稿 P4）：连接式图标条 + 纯图横滑卡片（无灰底）+ 下方文字
+  // ★ 2026-11-28 v148：图标条 + 「一摞牌」叠卡 + 下方小点
   const [active, setActive] = useState(0);
+  // 记录正在被拖走的那张，松手后它退回牌堆时仍带着 dragX 弹簧归零（避免瞬间跳回）
+  const [dragOwnerState, setDragOwnerState] = useState(-1);
   const activeRef = useRef(0);
-  const scrollRef = useRef<ScrollView>(null);
-  // ★ 横滑位移（原生驱动）→ 用来算每张卡的缩放：居中的 1，两侧缩到 SIDE_SCALE
-  const scrollX = useRef(new Animated.Value(0)).current;
-
   const N = tools.length;
-  /* ★ 2026-10-12（用户参考图：卡片左右**只露出一个（圆）角**，带一点弧形的滑动感）——
-     横滑区**全出血到屏幕两边**（负外边距抵消 ScreenContainer 的左右 24）：
-       · 中间卡 = 出血宽 − 2×PEEK；卡间距 = GAP；吸附步长 PAGE = 卡宽 + GAP
-       · 内容左右各留 PEEK → 吸附到第 i 张时卡正好居中，前后各露 (PEEK − GAP)，左右对称
-     露出量刻意做**小**（一条窄边），再配合「两侧卡片整体缩一圈」+ 卡片较大的圆角 →
-     屏边看到的就不是一条平着的竖边，而是邻卡的**一个圆角**。 */
-  const GAP = theme.sp(1);     // 卡间距 4
+
+  // 每张卡的叠放动画值（y / scale / opacity）——原生驱动，切卡时弹簧过渡
+  const stack = useRef(
+    Array.from({ length: 6 }, (_, i) => {
+      const d = i < STACK_VISIBLE ? i : STACK_VISIBLE;
+      return {
+        y: new Animated.Value(d < STACK_VISIBLE ? STACK_Y[d] : STACK_HIDDEN_Y),
+        scale: new Animated.Value(d < STACK_VISIBLE ? STACK_SCALE[d] : STACK_HIDDEN_SCALE),
+        opacity: new Animated.Value(d < STACK_VISIBLE ? 1 : 0),
+      };
+    }),
+  ).current;
+  // 拖拽只作用在被拖走的那张卡上（切卡后它退回牌堆，拖位移随弹簧归零）
+  const dragX = useRef(new Animated.Value(0)).current;
+
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const bleedW = Math.min(winW, theme.layout.maxWidth ?? winW);        // 全出血宽（屏宽）
-  const contentW = Math.max(1, bleedW - theme.space.screen * 2);       // 常规内容宽（节点行 / 收藏卡沿用）
-  /* ★ 反解 PEEK（别再手填内边距再猜露出量）——两侧卡片是**缩过的**，
-     所以真正露出来的宽度 = (PEEK − GAP) − (卡宽/2)×(1−SIDE_SCALE)：
-       可见 = PEEK − GAP − (bleedW/2 − PEEK)×k，  k = 1 − SIDE_SCALE
-     ⇒ PEEK = (CORNER + GAP + k×bleedW/2) / (1 + k)
-     屏宽 390、缩 0.86、想露 16 → PEEK ≈ 41.5，卡宽 ≈ 307。 */
-  const PEEK = (CORNER + GAP + (1 - SIDE_SCALE) * (bleedW / 2)) / (1 + (1 - SIDE_SCALE));
-  const cardW = Math.max(1, bleedW - PEEK * 2);                        // 中间工具卡宽
-  const PAGE = cardW + GAP;                                            // 吸附步长
-  // 卡片比例固定 4:5（0.8）——与用户给的图片比例（0.807）几乎一致，可整图铺满不裁切
+  const bleedW = Math.min(winW, theme.layout.maxWidth ?? winW);
+  // 概念稿里卡宽约为屏宽 77%（390 屏 → 300）；真机按屏宽同比缩放，避免小屏卡过大压到底栏。
+  const cardW = Math.max(1, Math.min(300, Math.round(bleedW * 0.75)));
   const cardH = Math.round(cardW / CARD_RATIO);
+  // 容器只需容下「最上面那张露边的卡」（-119），隐藏位 -150 不占可视空间
+  const deckH = cardH + Math.abs(STACK_Y[STACK_VISIBLE - 1]) + theme.sp(2);
 
-  // ★ 本轮（用户："卡片再下一点、和上方 tab 拉开距离、更居中、减少底部空白"）：
-  //   用窗口高度反推卡片块（标题+tab+卡片+小点）的剩余空间，把卡片垂直居中到「tab 下方 ↔ 屏幕底」之间。
-  //   clamp 到 [16,160]，小屏不会溢出、大屏不会顶到 tab。
-  const TOP_STATIC = 172;                          // 标题+副标题+胶囊tab 的近似高度（★ 本轮 tab 下移 8，故 164→172）
-  const carouselBlock = cardH + theme.sp(16);       // 卡片 + 下方小点 + 间距
-  const avail = winH - insets.top - insets.bottom - TOP_STATIC;
-  const carouselMT = Math.max(16, Math.min(160, (avail - carouselBlock) / 2));
+  // 用「标题+胶囊 tab 实测占位」和「底部悬浮 tab 预留」反推上边距：
+  // 保证前卡底边 + 小点都在底栏上方，不被遮住；clamp 防止极端屏高顶到分类条。
+  const HEADER_BLOCK = 210;
+  const BOTTOM_RESERVE = theme.layout.tabBarHeight + 16;
+  const deckMT = Math.max(
+    -44,
+    Math.min(64, winH - insets.top - insets.bottom - BOTTOM_RESERVE - HEADER_BLOCK - deckH),
+  );
 
   const goTo = useCallback((i: number) => {
-    const idx = Math.max(0, Math.min(N - 1, i));
+    const idx = ((i % N) + N) % N;
+    if (idx === activeRef.current) return;
     activeRef.current = idx;
     setActive(idx);
-    scrollRef.current?.scrollTo({ x: idx * PAGE, animated: true });
-  }, [N, PAGE]);
+    Animated.spring(dragX, { toValue: 0, friction: 9, tension: 110, useNativeDriver: true }).start();
+  }, [N, dragX]);
 
-  const onCarouselScroll = useCallback((e: any) => {
-    const x = e.nativeEvent.contentOffset.x;
-    const idx = Math.max(0, Math.min(N - 1, Math.round(x / PAGE)));
-    if (idx !== activeRef.current) {
-      activeRef.current = idx;
-      setActive(idx);
-    }
-  }, [N, PAGE]);
+  const advance = useCallback((step: number) => {
+    goTo(activeRef.current + step);
+  }, [goTo]);
+
+  // active 变化 → 所有卡弹簧过渡到新深度
+  useEffect(() => {
+    stack.forEach((s, i) => {
+      const d = stackDepth(i, active, N);
+      const visible = d < STACK_VISIBLE;
+      Animated.parallel([
+        Animated.spring(s.y, {
+          toValue: visible ? STACK_Y[d] : STACK_HIDDEN_Y,
+          friction: 9, tension: 95, useNativeDriver: true,
+        }),
+        Animated.spring(s.scale, {
+          toValue: visible ? STACK_SCALE[d] : STACK_HIDDEN_SCALE,
+          friction: 12, tension: 110, useNativeDriver: true,
+        }),
+        Animated.timing(s.opacity, {
+          toValue: visible ? 1 : 0,
+          duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  }, [active, N, stack]);
+
+  // 左右拖最前卡 → 松手超过阈值就抽下一张；轻拖回弹
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderGrant: () => {
+      setDragOwnerState(activeRef.current);
+      dragX.setValue(0);
+    },
+    onPanResponderMove: (_e, g) => dragX.setValue(g.dx * 0.85),
+    onPanResponderRelease: (_e, g) => {
+      if (Math.abs(g.dx) > 64 || Math.abs(g.vx) > 0.45) {
+        advance(g.dx < 0 ? 1 : -1);
+      } else {
+        Animated.spring(dragX, { toValue: 0, friction: 9, tension: 130, useNativeDriver: true }).start();
+      }
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(dragX, { toValue: 0, friction: 9, tension: 130, useNativeDriver: true }).start();
+    },
+  })).current;
 
   const openTool = useCallback((item: ToolItem) => {
     if (!item.route) return;
@@ -392,54 +406,53 @@ export default function MeditationScreen() {
         ))}
       </ScrollView>
 
-      {/* ★ 纯图横滑卡片：全出血 + 左右各露出邻卡的一个圆角（点中间卡片进入对应功能页） */}
-      <View style={[styles.carouselWrap, { width: bleedW, marginHorizontal: -theme.space.screen, marginTop: carouselMT }]}>
-        <Animated.ScrollView
-          ref={scrollRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-            { useNativeDriver: true, listener: onCarouselScroll },
-          )}
-          // ★ 不用 pagingEnabled（它只会按视口整屏翻页，邻卡永远看不到）：
-          //   改成按「卡宽 + 间距」吸附，配合左右 PEEK 内边距 → 卡居中、前后各露一条。
-          snapToInterval={PAGE}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          contentContainerStyle={{ paddingHorizontal: PEEK }}
-        >
-          {tools.map((t, i) => (
-            /* ★ 两侧卡片整体缩一圈（SIDE_SCALE）：缩了以后它在屏幕边缘露出的就不再是
-               「一条平着的竖边」，而是**卡片的一个圆角**（上下都让出空间），
-               正好是参考图那种「两边各留一个角」的滑动感。缩放走原生驱动，滑动过程连续。 */
+      {/* ★ 2026-11-28 v148：一摞牌叠卡 —— 前卡可左右拖，后面 3 张从上方露边；
+          点分类 pill / 点露出的边 → 直接把那张抽到最前；点最前卡 → 进入对应工具。 */}
+      <View
+        style={[
+          styles.deckWrap,
+          { width: bleedW, height: deckH, marginHorizontal: -theme.space.screen, marginTop: deckMT },
+        ]}
+      >
+        {tools.map((t, i) => {
+          const d = stackDepth(i, active, N);
+          const depth = d < STACK_VISIBLE ? d : STACK_VISIBLE;
+          const s = stack[i];
+          return (
             <Animated.View
               key={t.key}
+              pointerEvents={depth === STACK_VISIBLE ? 'none' : 'auto'}
               style={{
+                position: 'absolute',
+                bottom: 0,
+                left: (bleedW - cardW) / 2,
                 width: cardW,
-                marginRight: GAP,
-                // 扇形三通道 + 动态层级（中卡永远在最上）
-                ...cardFan(scrollX, i, PAGE, cardW, cardH),
-                zIndex: N - Math.abs(i - active),
+                height: cardH,
+                zIndex: STACK_VISIBLE - depth,
+                opacity: s.opacity,
+                transform: [{ translateY: s.y }, { scale: s.scale }],
               }}
             >
-              <TouchableOpacity
-                activeOpacity={theme.press.scaleCard}
-                style={[styles.card, { height: cardH }]}
-                onPress={() => openTool(t)}
+              <Animated.View
+                style={{ flex: 1, transform: [{ translateX: i === dragOwnerState ? dragX : 0 }] }}
+                {...(depth === 0 ? pan.panHandlers : {})}
               >
-                {/* 卡图自身就是 4:5 → cover 即整图铺满；底部叠加磨砂蒙层承载文案。
-                    ★ 蒙层要叠 12 条模糊切片，成本不低；而几何上只有 |i−active| ≤ 1 的卡才可能出现在屏内，
-                      所以只给这三张渲染蒙层（其余整张在屏外，渲染了也看不见）。 */}
-                <ToolCardImage toolKey={t.key} />
-                {Math.abs(i - active) <= 1 ? (
-                  <CardGlassCaption t={t} toolCtx={toolCtx} cardH={cardH} showCycle={showCycle} />
-                ) : null}
-              </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={depth === 0 ? theme.press.scaleCard : 1}
+                  style={[styles.card, { height: cardH }]}
+                  onPress={() => (depth === 0 ? openTool(t) : goTo(i))}
+                  accessibilityRole="button"
+                  accessibilityLabel={depth === 0 ? `打开${t.key}` : `切换到${t.key}`}
+                >
+                  <ToolCardImage toolKey={t.key} />
+                  {depth === 0 ? (
+                    <CardGlassCaption t={t} toolCtx={toolCtx} cardH={cardH} showCycle={showCycle} />
+                  ) : null}
+                </TouchableOpacity>
+              </Animated.View>
             </Animated.View>
-          ))}
-        </Animated.ScrollView>
+          );
+        })}
       </View>
 
       {/* ★ H2 版：tab 行删除后，用一排小点补上「共 6 张 / 滑到第几张」的位置感。
@@ -500,11 +513,10 @@ const styles = StyleSheet.create({
   // 细线：left/right 由调用方按 NODE/2 传入（只连到首尾节点圆心）
   /* ★ 2026-10-12（用户选 D 版）：选中态不描边、不反色 ——
      底色由浅 pastel 压深一档（deepen()）+ 放大 1.12，图标保持原深色。 */
-  // ★ 纯图横滑卡片
-  carouselWrap: {
+  // ★ v148：叠牌容器（卡由绝对定位 + 动画值摆放，容器只负责高度/出血）
+  deckWrap: {
     alignSelf: 'center',
-    width: '100%',
-    marginTop: theme.sp(3),   // ★ 本轮 与上方胶囊 tab 拉开距离
+    overflow: 'visible',
   },
   card: {
     width: '100%',
