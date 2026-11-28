@@ -171,19 +171,26 @@ function CardGlassCaption({
 const CARD_RATIO = 0.8;
 const CARD_RADIUS = theme.fs(26);
 
-/* ★ 2026-11-28 v148（用户确认概念稿）：工具卡改「一摞牌」叠放。
-   前卡最小最靠下，后面 3 张从上方逐层露边（与 HTML 概念稿同一组参数）：
-     depth 0: y=0      scale=1
-     depth 1: y=-40    scale=.965   → 露边约 25pt
-     depth 2: y=-80    scale=.93
-     depth 3: y=-119   scale=.895
+/* ★ 2026-11-28 v152（用户房产卡参考图像素级定稿）：只显示 3 张。
+   按参考图实测（前卡宽 640px；后卡 602/566px = 94%/88%；后卡顶边左低右高约 1.3°；
+   后卡露出高度 25/50px = 前卡宽的 4%/8%）：
+     depth 0: y=0      scale=1      rotate=0
+     depth 1: y=-25    scale=.94    rotate=1.3deg
+     depth 2: y=-50    scale=.88    rotate=1.3deg
+   y 已抵消 scale 造成的卡顶回缩 (1-s)×cardH/2，净露边 ≈ 13/25 逻辑点（前卡宽的 4%/8%）。
+   三张左右居中对齐、不左右错位；后两张同向微斜、像参考图那样平行叠放。
    再往后 opacity=0。左右滑 = 前卡退回牌堆、下一张被抽到最前；
    点分类 pill / 点露出的边 = 直接把那张抽到最前。 */
-const STACK_Y = [0, -40, -80, -119];
-const STACK_SCALE = [1, 0.965, 0.93, 0.895];
-const STACK_VISIBLE = 4;
-const STACK_HIDDEN_Y = -150;
-const STACK_HIDDEN_SCALE = 0.86;
+const STACK_Y = [0, -25, -50];
+const STACK_SCALE = [1, 0.94, 0.88];
+const STACK_ROT = [0, 1.3, 1.3];
+// 参考图三张卡左右居中对齐，不要左右错位
+const STACK_X = [0, 0, 0];
+const STACK_VISIBLE = 3;
+const STACK_HIDDEN_Y = -130;
+const STACK_HIDDEN_SCALE = 0.78;
+const STACK_HIDDEN_ROT = 0;
+const STACK_HIDDEN_X = 0;
 
 /** 相对当前卡的叠放深度（0=最前，1..3=露边，>=4=藏起） */
 function stackDepth(i: number, active: number, n: number) {
@@ -279,13 +286,18 @@ export default function MeditationScreen() {
   const activeRef = useRef(0);
   const N = tools.length;
 
-  // 每张卡的叠放动画值（y / scale / opacity）——原生驱动，切卡时弹簧过渡
+  // 每张卡的叠放动画值（y / scale / rotate / opacity）——原生驱动，切卡时弹簧过渡
   const stack = useRef(
     Array.from({ length: 6 }, (_, i) => {
       const d = i < STACK_VISIBLE ? i : STACK_VISIBLE;
+      const rot = new Animated.Value(d < STACK_VISIBLE ? STACK_ROT[d] : STACK_HIDDEN_ROT);
       return {
         y: new Animated.Value(d < STACK_VISIBLE ? STACK_Y[d] : STACK_HIDDEN_Y),
         scale: new Animated.Value(d < STACK_VISIBLE ? STACK_SCALE[d] : STACK_HIDDEN_SCALE),
+        x: new Animated.Value(d < STACK_VISIBLE ? STACK_X[d] : STACK_HIDDEN_X),
+        rot,
+        // RN transform.rotate 只吃 'Ndeg' 字符串 → 把数值动画插值为角度
+        rotDeg: rot.interpolate({ inputRange: [-8, 8], outputRange: ['-8deg', '8deg'] }),
         opacity: new Animated.Value(d < STACK_VISIBLE ? 1 : 0),
       };
     }),
@@ -296,11 +308,12 @@ export default function MeditationScreen() {
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const bleedW = Math.min(winW, theme.layout.maxWidth ?? winW);
-  // 概念稿里卡宽约为屏宽 77%（390 屏 → 300）；真机按屏宽同比缩放，避免小屏卡过大压到底栏。
-  const cardW = Math.max(1, Math.min(300, Math.round(bleedW * 0.75)));
+  // ★ v152（用户参考图）：前卡加宽到屏宽 ~90%（360 逻辑宽 → 324），左右各留一点边；
+  //   上限按屏宽留 2×12pt 安全边，避免小屏压到底栏。
+  const cardW = Math.max(1, Math.min(bleedW - 24, Math.round(bleedW * 0.9)));
   const cardH = Math.round(cardW / CARD_RATIO);
-  // 容器只需容下「最上面那张露边的卡」（-119），隐藏位 -150 不占可视空间
-  const deckH = cardH + Math.abs(STACK_Y[STACK_VISIBLE - 1]) + theme.sp(2);
+  // 容器只需容下「最上面那张露边的卡」+ 旋转外扩，隐藏位不占可视空间
+  const deckH = cardH + Math.abs(STACK_Y[STACK_VISIBLE - 1]) + theme.sp(4);
 
   // 用「标题+胶囊 tab 实测占位」和「底部悬浮 tab 预留」反推上边距：
   // 保证前卡底边 + 小点都在底栏上方，不被遮住；clamp 防止极端屏高顶到分类条。
@@ -335,6 +348,14 @@ export default function MeditationScreen() {
         }),
         Animated.spring(s.scale, {
           toValue: visible ? STACK_SCALE[d] : STACK_HIDDEN_SCALE,
+          friction: 12, tension: 110, useNativeDriver: true,
+        }),
+        Animated.spring(s.rot, {
+          toValue: visible ? STACK_ROT[d] : STACK_HIDDEN_ROT,
+          friction: 12, tension: 110, useNativeDriver: true,
+        }),
+        Animated.spring(s.x, {
+          toValue: visible ? STACK_X[d] : STACK_HIDDEN_X,
           friction: 12, tension: 110, useNativeDriver: true,
         }),
         Animated.timing(s.opacity, {
@@ -430,7 +451,8 @@ export default function MeditationScreen() {
                 height: cardH,
                 zIndex: STACK_VISIBLE - depth,
                 opacity: s.opacity,
-                transform: [{ translateY: s.y }, { scale: s.scale }],
+                // ★ v152：后 2 张带 4°/8° 同向旋转 + 左右错位，与参考图一致的有角度层次
+                transform: [{ translateY: s.y }, { translateX: s.x }, { scale: s.scale }, { rotate: s.rotDeg }],
               }}
             >
               <Animated.View
