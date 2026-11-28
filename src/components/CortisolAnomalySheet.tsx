@@ -15,6 +15,7 @@
 import React from 'react';
 import { Modal, View, Text, StyleSheet, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 
@@ -81,7 +82,13 @@ export default function CortisolAnomalySheet({ visible, onClose, kind, dateLabel
       <View style={styles.mask}>
         {/* 点遮罩关闭 */}
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, theme.space.lg) + theme.space.md }]}>
+        {/* ★ v146：与 SleepInfoSheet 同一套深蓝渐变底（bgMid→bgBottom），和洞察/详情页下半截同色 */}
+        <LinearGradient
+          colors={[theme.colors.bgMid, theme.colors.bgBottom]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, theme.space.lg) + theme.space.md }]}
+        >
           <View style={styles.handle} />
 
           <View style={styles.tagRow}>
@@ -106,7 +113,7 @@ export default function CortisolAnomalySheet({ visible, onClose, kind, dateLabel
           >
             <Text style={styles.closeText}>知道了</Text>
           </Pressable>
-        </View>
+        </LinearGradient>
       </View>
     </Modal>
   );

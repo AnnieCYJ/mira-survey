@@ -16,6 +16,7 @@ import React from 'react';
 import { Modal, View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
 
 export type SleepInfoKey =
@@ -339,7 +340,14 @@ export default function SleepInfoSheet({ visible, onClose, metric, valueText }: 
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.mask}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, theme.space.lg) + theme.space.md }]}>
+        {/* ★ v146：弹层底色改「页面渐变的中段→底段」渐变，与洞察页/详情页下半截同色，
+            避免原来固定 bgMid 在弹层底部与页面 bgBottom 出现明显色差硬边。 */}
+        <LinearGradient
+          colors={[theme.colors.bgMid, theme.colors.bgBottom]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, theme.space.lg) + theme.space.md }]}
+        >
           <View style={styles.handle} />
           <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>{info.title}</Text>
@@ -364,7 +372,7 @@ export default function SleepInfoSheet({ visible, onClose, metric, valueText }: 
               <Text style={styles.closeText}>知道了</Text>
             </BlurView>
           </Pressable>
-        </View>
+        </LinearGradient>
       </View>
     </Modal>
   );
@@ -384,10 +392,9 @@ const styles = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: theme.colors.ui.scrim },
   sheet: {
     maxHeight: '88%',
-    // ★ 2026-11-25（用户定稿）：弹层本身用主题统一的深海蓝 bgMid，
-    //   不换白卡、不另调亮；里面的「常见区间」方块和「知道了」按钮
-    //   改成半透明磨砂玻璃（BlurView + 白阶玻璃 token），靠内部材质体现层级。
-    backgroundColor: theme.colors.bgMid,
+    // ★ v146（用户定稿）：弹层底色与洞察/详情页渐变同源（bgMid→bgBottom，由 LinearGradient 提供），
+    //   不再固定 bgMid；里面的「常见区间」方块和「知道了」按钮保持半透明磨砂玻璃（BlurView），靠内部材质体现层级。
+    backgroundColor: theme.colors.bgBottom,
     ...theme.shadow.sheet,
     borderTopWidth: 1,
     borderTopColor: theme.colors.cardBorder,

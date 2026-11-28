@@ -72,7 +72,9 @@ const SOURCE_MAP: Record<HomeBackgroundId, ImageSourcePropType> = {
 };
 
 // ★ v141：按用户要求隐藏「雪景塔屋」(snow)「冰川秘境」(mistmount)——仅从可选列表移除，
-//   数据/缩略图/SURCE_MAP 保留，旧选择自动回落默认，随时可恢复。
+//   数据/缩略图/SOURCE_MAP 保留，旧选择自动回落默认，随时可恢复。
+// ★ v146：按用户要求再隐藏「雪山海岸」(snowcoast)「雪丘曲径」(dune)——同样只移出可选列表，
+//   数据/缩略图/SOURCE_MAP 保留，旧选择自动回落默认，随时可恢复。设置页剩 5 张。
 export const HOME_BACKGROUNDS: HomeBackgroundOption[] = [
   {
     id: 'cabin',
@@ -109,21 +111,6 @@ export const HOME_BACKGROUNDS: HomeBackgroundOption[] = [
     source: SOURCE_MAP.street,
     thumb: { uri: HOME_BG_THUMB_STREET_URI },
   },
-  {
-    id: 'snowcoast',
-    label: '雪山海岸',
-    desc: '深蓝海湾 · 雪坡松林',
-    source: SOURCE_MAP.snowcoast,
-    thumb: { uri: HOME_BG_THUMB_SNOWCOAST_URI },
-  },
-  {
-    id: 'dune',
-    label: '雪丘曲径',
-    desc: '深蓝海面 · 雪丘树林',
-    source: SOURCE_MAP.dune,
-    thumb: { uri: HOME_BG_THUMB_DUNE_URI },
-  },
-
 ];
 
 const STORAGE_KEY = 'homeBackgroundId';

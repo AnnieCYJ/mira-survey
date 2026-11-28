@@ -614,7 +614,13 @@ function HeroRow({ type, accent, anchor, ring, range, rangeMeanConsumption, rang
         {/* ★ 2026-11-07（用户）：点「梅脱」旁的感叹号，从底部拉起解释弹层 */}
         <Modal visible={metInfoVisible} transparent animationType="slide" onRequestClose={() => setMetInfoVisible(false)}>
           <TouchableOpacity style={styles.metSheetOverlay} activeOpacity={1} onPress={() => setMetInfoVisible(false)}>
-            <TouchableOpacity style={styles.metSheet} activeOpacity={1}>
+            {/* ★ v146：与 SleepInfoSheet 同一套深蓝渐变底（bgMid→bgBottom），和详情页下半截同色 */}
+            <BgGradient
+              colors={[theme.colors.bgMid, theme.colors.bgBottom]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={styles.metSheet}
+            >
               <View style={styles.metSheetGrab} />
               <Text style={styles.metSheetTitle}>什么是「梅脱」？</Text>
               <Text style={styles.metSheetBody}>
@@ -629,7 +635,7 @@ function HeroRow({ type, accent, anchor, ring, range, rangeMeanConsumption, rang
               <TouchableOpacity style={styles.metSheetBtn} onPress={() => setMetInfoVisible(false)}>
                 <Text style={styles.metSheetBtnTxt}>知道了</Text>
               </TouchableOpacity>
-            </TouchableOpacity>
+            </BgGradient>
           </TouchableOpacity>
         </Modal>
       </>
@@ -1624,10 +1630,10 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   metInfoTxt: { fontSize: theme.fs(9), lineHeight: theme.fs(12), fontWeight: theme.weight.bold as any, color: theme.colors.textSub, marginTop: -theme.sp(0.4) },
-  // ★ 2026-11-07：梅脱解释弹层（底部拉起，深海蓝底与详情页弹窗统一）
+  // ★ v146：梅脱解释弹层（底部拉起，底色改 bgMid→bgBottom 渐变，与详情页下半截同色）
   metSheetOverlay: { flex: 1, backgroundColor: 'rgba(4,18,38,0.72)', justifyContent: 'flex-end' },
   metSheet: {
-    backgroundColor: '#113861', borderTopLeftRadius: 18, borderTopRightRadius: 18,
+    backgroundColor: theme.colors.bgBottom, borderTopLeftRadius: 18, borderTopRightRadius: 18,
     paddingHorizontal: 20, paddingTop: 10, paddingBottom: 26,
     borderWidth: 1, borderBottomWidth: 0, borderColor: theme.colors.ui.white24,
   },
