@@ -18,8 +18,9 @@ const VOICE_ROUTE = '__voice__'; // 虚拟路由, 不对应真实 tab
 const LEFT_ROUTES = ['Today', 'Insight', 'Meditation', 'Profile'];
 /** 真实存在但不渲染图标的 tab：
  *   · MiraAI 由中间 bot 按钮触发进入（★ 2026-11-05：bot 已按用户要求隐藏，故 MiraAI 不再从 tab 进入）
- *   · Meditation（工具）按用户要求隐藏 tab 入口（路由保留，避免深层跳转报错） */
-const HIDDEN_ROUTES = ['MiraAI', 'Meditation'];
+ * ★ 2026-11-28 v147（用户要求）：恢复「工具」(Meditation) tab 入口——路由一直在，只是此前被这里过滤掉；
+ *   恢复后底栏为 今日 / 洞察 / 工具 / 我的，位置沿用原路由顺序。 */
+const HIDDEN_ROUTES = ['MiraAI'];
 
 /** ★ 2026-11-05（用户：「那个白色的 grok，直接改成 lunamira 吧，不要 grok 了」）
  *  底栏 bot 原本是一张会眨眼/微笑的白色圆脸（内部代号 GROK）；现统一为 lunamira 品牌字标。
@@ -57,7 +58,7 @@ function TabItem({ route, focused, onPress }: { route: any; focused: boolean; on
 }
 
 export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
-  // ★ 2026-11-05（用户：隐藏右侧 LumaMira AI 入口 / bot 按钮；隐藏「工具」tab；剩余 tab 居中）
+  // ★ 2026-11-28：恢复「工具」tab 后仍隐藏右侧 LumaMira AI / bot 按钮；4 个 tab 居中
   // ★ 2026-11-03（用户：tab 不用那么低，稍微往上一点点）：4 → 10 —— 悬浮 tab 胶囊略上浮、底部留白更多。
   const marginBottom = 10;
 
