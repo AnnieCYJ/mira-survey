@@ -370,7 +370,7 @@ export default function SettingsScreen() {
           {/* ★ v135（用户）：背景选择器改单行横向滑动，9 张全部一行展示、左右滑 */}
           <ScrollView
             horizontal
-            showsHorizontalScrollIndicator
+            showsHorizontalScrollIndicator={false}
             style={styles.bgScroll}
             contentContainerStyle={styles.bgScrollContent}
           >
