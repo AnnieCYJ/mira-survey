@@ -830,17 +830,9 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
           <Text style={ei.sayHint}>不想打字，就按住底栏中间那个直接说。</Text>
         </View>
 
-        {/* 接回程 */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={ei.returnRow}
-          onPress={() => navigation.navigate('MiraAI' as never)}
-          accessibilityRole="button"
-          accessibilityLabel="做完回来告诉 Mira AI"
-        >
-          <Icon name="chevronRight" size={theme.fs(14)} color={mm.colors.inkFaint} strokeWidth={2} />
-          <Text style={ei.skipText}>做完回来，告诉我好点没</Text>
-        </TouchableOpacity>
+        {/* ★ 2026-11-29（用户）：「做完回来告诉我好点没」原来是个跳 MiraAI 的入口行，去掉跳转，
+            保留纯文字提示、放在界面最底部 —— 这类收尾提示统一只做提示，不做入口。 */}
+        <Text style={[ei.homeFoot, { marginTop: theme.sp(2) }]}>做完回来，告诉我好点没</Text>
         <Text style={ei.homeFoot}>对话与记录只存在你的设备上，不会上传。</Text>
       </ScrollView>
     </View>
@@ -1362,10 +1354,13 @@ const ei = StyleSheet.create({
   },
   walkLabel: { fontSize: theme.fontSize.xs, color: mm.colors.inkSoft },
   walkTime: { fontSize: theme.fontSize.card, fontWeight: theme.weight.bold as never, color: mm.colors.ink },
-  walkBtn: { backgroundColor: theme.colors.cardBg, borderRadius: theme.radius.pill, paddingHorizontal: theme.sp(3.5), paddingVertical: theme.sp(1.5), borderWidth: 1, borderColor: mm.colors.cardBorder },
-  walkBtnText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: mm.colors.skyDeep },
+  /* ★ 2026-11-29（用户：「开始走」按钮蓝色太浅看不清）：半透明白底 + 中蓝字(skyDeep)压深蓝底对比不足，
+     改浅实底(skySoft) + 深藏青字 —— 浅底深字一眼可读；进行中态同底色天然一致。 */
+  walkBtn: { backgroundColor: mm.colors.skySoft, borderRadius: theme.radius.pill, paddingHorizontal: theme.sp(3.5), paddingVertical: theme.sp(1.5), borderWidth: 1, borderColor: mm.colors.skyMid },
+  walkBtnText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: '#1E3A6E' },
   walkNote: { fontSize: theme.fontSize.micro, lineHeight: theme.fs(16), color: mm.colors.inkFaint, marginTop: theme.sp(2) },
-  walkHr: { fontSize: theme.fontSize.xs, lineHeight: theme.fs(17), color: mm.colors.skyDeep, marginTop: theme.sp(2) },
+  /* ★ 同修：walkHr 原本也是 skyDeep 中蓝压深底，小字更糊，提亮到 skyCore */
+  walkHr: { fontSize: theme.fontSize.xs, lineHeight: theme.fs(17), color: mm.colors.skyCore, marginTop: theme.sp(2) },
   sayBar: {
     flexDirection: 'row', alignItems: 'center', gap: theme.sp(2),
     backgroundColor: mm.colors.btnBusyBg, borderRadius: theme.radius.md,
@@ -1374,7 +1369,6 @@ const ei = StyleSheet.create({
   sayInput: { flex: 1, fontSize: theme.fontSize.sm, color: mm.colors.ink, paddingVertical: theme.sp(1) },
   sayBtn: { width: theme.sp(7), height: theme.sp(7), borderRadius: theme.radius.pill, backgroundColor: mm.colors.purpleCore, alignItems: 'center', justifyContent: 'center' },
   sayHint: { fontSize: theme.fontSize.micro, color: mm.colors.inkFaint, marginTop: theme.sp(2) },
-  returnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1), paddingVertical: theme.sp(2.5), marginTop: theme.sp(1) },
 
   /* ⑤ 夸一个人 */
   cmpCard: {

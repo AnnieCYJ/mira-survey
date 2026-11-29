@@ -39,6 +39,11 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
   /** ★ v160：展开看完整原文的记录（key = ts-kind）；再点一下收起 */
   const [expanded, setExpanded] = useState<string | null>(null);
 
+  /* ★ 2026-11-29（用户：点筛选 Tab 日历会重新弹起来）：原 effect 把动画、加载、BackHandler
+     揉在一起且依赖 [open, enter, onClose] —— onClose 是父组件的内联箭头，每次重渲染都是新
+     引用，于是点 chip / 选日期等任何重渲染都会重跑 effect：enter.setValue(1) 把开着的日历
+     整个砸回屏幕下方再重新滑上来（看起来就像"点 Tab 弹出日历"）。
+     拆开：入场动画只跟 open 走；返回键订阅单独一个 effect（重订阅无副作用）。 */
   useEffect(() => {
     if (!open) return;
     enter.setValue(1);
@@ -46,9 +51,13 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
     Animated.timing(enter, { toValue: 0, duration: 240, useNativeDriver: true }).start();
     // 每次打开都重新读一遍（可能刚做完一条新的）
     void ensureInterventionLogLoaded().then(() => setEntries([...allInterventionEntries()]));
+  }, [open, enter]);
+
+  useEffect(() => {
+    if (!open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
     return () => sub.remove();
-  }, [open, enter, onClose]);
+  }, [open, onClose]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, InterventionEntry[]>();
@@ -112,7 +121,7 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
           style={hs.closeBtn}
           accessibilityRole="button"
           accessibilityLabel="收起历史"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
         >
           <Icon name="close" size={theme.fs(16)} color={mm.colors.ink} strokeWidth={2.4} />
         </TouchableOpacity>
