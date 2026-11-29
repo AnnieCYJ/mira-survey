@@ -119,13 +119,10 @@ function CtaRow({ main, onMain, sub, onSub, foot }: {
   );
 }
 
-/* ── 公共：Mira AI 提示卡（紫色徽章 + 一句话） ── */
+/* ── 公共：说明卡（★ v172：去掉「+ Mira AI」紫色徽章，只保留一句说明） ── */
 function AiNote({ children }: { children: React.ReactNode }) {
   return (
     <View style={ei.aiCard}>
-      <View style={ei.aiBadge}>
-        <Text style={ei.aiBadgeText}>+ Mira AI</Text>
-      </View>
       <Text style={ei.aiText}>{children}</Text>
     </View>
   );
@@ -884,9 +881,6 @@ export function EmotionCompliment({ onClose }: { onClose: () => void }) {
 
         {specific ? (
           <View style={ei.cmpOk}>
-            <View style={[ei.aiBadge, { backgroundColor: mm.colors.purpleSoft }]}>
-              <Text style={ei.aiBadgeText}>+</Text>
-            </View>
             <Text style={ei.cmpOkText}>这句里既有具体的事，也说了它对你的影响 —— 已经可以发出去了。</Text>
           </View>
         ) : null}
