@@ -1090,9 +1090,10 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
       <View style={mm_m.sheet}>
           <View style={mm_m.grabber} />
           {/* 头部 */}
+          {/* 头部（★ v169 用户：右上角 ✕ 直接进重拍，不再只是关面板） */}
           <View style={mm_m.head}>
             <Text style={mm_m.title}>这餐分析</Text>
-            <TouchableOpacity activeOpacity={0.7} onPress={onClose} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }} accessibilityLabel="关闭">
+            <TouchableOpacity activeOpacity={0.7} onPress={onRetake} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }} accessibilityRole="button" accessibilityLabel="重拍">
               <Icon name="close" size={18} color={mm.colors.ink} strokeWidth={2.2} />
             </TouchableOpacity>
           </View>
@@ -1163,14 +1164,16 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
             ))}
           </ScrollView>
 
-          {/* 底部操作 */}
+          {/* 底部操作（★ v169 用户：✓/✕ 放底部、加大、好点；✕ 直接进重拍） */}
           <View style={mm_m.btnRow}>
             <TouchableOpacity activeOpacity={0.7} style={mm_m.retake} onPress={onRetake} accessibilityRole="button" accessibilityLabel="重拍">
+              <Icon name="close" size={20} color={mm.colors.ink} strokeWidth={2.2} />
               <Text style={mm_m.retakeText}>重拍</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.7} style={{ flex: 1 }} onPress={onUnderstood} accessibilityRole="button" accessibilityLabel="了解了">
+            <TouchableOpacity activeOpacity={0.7} style={{ flex: 1.6 }} onPress={onUnderstood} accessibilityRole="button" accessibilityLabel="确认记录">
               <LinearGradient colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={mm_m.understoodGrad}>
-                <Text style={mm_m.understoodText}>了解了</Text>
+                <Icon name="check" size={20} color={mm.colors.btnTextOnGrad} strokeWidth={2.4} />
+                <Text style={mm_m.understoodText}>确认记录</Text>
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -1224,13 +1227,14 @@ const mm_m = StyleSheet.create({
   verdictPhaseText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.medium as never, color: mm.colors.inkFaint },
   adviceLine: { fontSize: theme.fontSize.sm, lineHeight: theme.fontSize.lg, color: mm.colors.inkSoft, marginTop: theme.sp(1) },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginTop: theme.sp(3) },
+  /* ★ v169（用户）：✓/✕ 加大好点 —— 重拍带 ✕ 图标、确认记录带 ✓ 图标，高度加大、字升 body/ink */
   retake: {
-    height: theme.sp(12), paddingHorizontal: theme.sp(3.25), borderRadius: theme.radius.pill,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5),
+    height: theme.sp(13), flex: 1, borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
-    alignItems: 'center', justifyContent: 'center',
   },
-  retakeText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkFaint },
-  understoodGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: theme.sp(3.5), borderRadius: theme.radius.pill },
+  retakeText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
+  understoodGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5), height: theme.sp(13), borderRadius: theme.radius.pill },
   understoodText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.btnTextOnGrad },
 });
 
