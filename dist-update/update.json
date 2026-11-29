@@ -1,9 +1,9 @@
 {
-  "versionCode": 153,
-  "versionName": "1.6.1",
-  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.1-pro-20261128.apk",
-  "sizeBytes": 87464372,
-  "sha256": "c8aee4e8f267559cd13ff69eb5a21a1f6fc854a3c3931401838665192a5e1a1a",
-  "notes": "Pro 完整版：含 Pro 算法与界面（ECG/血压/血糖/皮质醇等），兼容 Luna Mira 基础版，按戒指型号自动切换。本版新增：工具页卡片叠放、首页背景可选、问号说明弹窗配色统一、恢复工具 tab。",
-  "releasedAt": "2026-11-28T16:15:09.671Z"
+  "versionCode": 170,
+  "versionName": "1.6.18",
+  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.18-pro-20261129.apk",
+  "sizeBytes": 87472246,
+  "sha256": "bb2ca3f3b82d08e0dacd388d8ba0bf236104c0db1f7f3895872a28f844dd02a3",
+  "notes": "v170 发布前全量回归版：工具页三卡精简、情绪调节弹窗统一、食品识别拍照与上滑分析面板修复、日历/全文展开/日回顾联动、呼吸页全屏遮罩。本版为 1.6.18（170）。",
+  "releasedAt": "2026-11-29T13:25:39.023Z"
 }
