@@ -105,6 +105,18 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
         />
         <View style={hs.grabber} />
 
+        {/* ★ 2026-11-29（用户反馈：弹窗不好关）：右上角常驻 ✕，点任意位置都能一眼看到关闭出口 */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={onClose}
+          style={hs.closeBtn}
+          accessibilityRole="button"
+          accessibilityLabel="收起历史"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Icon name="close" size={theme.fs(16)} color={mm.colors.ink} strokeWidth={2.4} />
+        </TouchableOpacity>
+
         {/* 头部：月份切换 */}
         <View style={hs.head}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => shiftMonth(-1)} style={s_hit} accessibilityLabel="上个月">
@@ -214,6 +226,13 @@ const hs = StyleSheet.create({
   grabber: {
     alignSelf: 'center', width: theme.sp(9), height: theme.sp(1),
     borderRadius: theme.radius.pill, backgroundColor: theme.colors.cardBorder, marginBottom: theme.sp(2),
+  },
+  /* ★ v162：右上角 ✕ 关闭钮（与月份标题同排右侧，浅色圆底保证在海色渐变上可见） */
+  closeBtn: {
+    position: 'absolute', top: theme.sp(2.5), right: theme.space.screen,
+    width: theme.sp(6), height: theme.sp(6), borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.sp(1.5) },
   headTitle: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },

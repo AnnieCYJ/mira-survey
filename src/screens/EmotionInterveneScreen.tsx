@@ -77,6 +77,17 @@ function Head({ title, pill, pillBg, pillColor, onClose }: { title: string; pill
           <Text style={[ei.pillText, pillColor ? { color: pillColor } : null]}>{pill}</Text>
         </View>
       ) : null}
+      {/* ★ 2026-11-29（用户反馈：弹窗开着不动不好关）：标题行右侧常驻 ✕，关闭出口一眼可见 */}
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={onClose}
+        style={ei.headClose}
+        accessibilityRole="button"
+        accessibilityLabel="收起"
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <Icon name="close" size={theme.fs(15)} color={mm.colors.ink} strokeWidth={2.4} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -1184,6 +1195,12 @@ const ei = StyleSheet.create({
   headTitle: { flex: 1, fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium as never, color: theme.colors.textTitle },
   pill: { borderRadius: theme.radius.pill, paddingHorizontal: theme.sp(2), paddingVertical: theme.sp(1), backgroundColor: mm.colors.honeySoft },
   pillText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.honeyDeep },
+  /* ★ v162：弹卡标题行右侧 ✕ 关闭钮（浅色圆底，海色渐变上可见） */
+  headClose: {
+    width: theme.sp(6), height: theme.sp(6), borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
 
   /* 弹卡（PlanSheet）：遮罩 + 底部滑入的深色大卡（mira-ocean：原 cardBg 13% 玻璃太透，文字透底叠影 → 改深蓝紫实底） */
   // ★ 2026-11-29（v157）：去掉黑色蒙层 —— 弹窗打开时聚合页保持正常亮度，不再压暗

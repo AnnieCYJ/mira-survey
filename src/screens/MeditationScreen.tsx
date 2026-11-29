@@ -226,8 +226,7 @@ const TOOLS_GENERAL: ToolItem[] = [
 ];
 
 // 与 mockup 同款线性图标（stroke=currentColor）
-const ICON_PATHS: string[] = [
-  'M12 20.6C12 20.6 3.6 15.3 3.6 9.5c0-3 2.3-5 4.8-5 1.6 0 2.8.8 3.6 1.9.8-1.1 2-1.9 3.6-1.9 2.5 0 4.8 2 4.8 5 0 5.8-8.4 11.1-8.4 11.1z',
+const ICON_PATHS: string[] = [  'M12 20.6C12 20.6 3.6 15.3 3.6 9.5c0-3 2.3-5 4.8-5 1.6 0 2.8.8 3.6 1.9.8-1.1 2-1.9 3.6-1.9 2.5 0 4.8 2 4.8 5 0 5.8-8.4 11.1-8.4 11.1z',
   'M11 3.4l1.5 4.1 4.1 1.5-4.1 1.5L11 14.6 9.5 10.5 5.4 9l4.1-1.5zM18.3 14.1l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z',
   'M7 3.4v5.4a2.3 2.3 0 0 0 4.6 0V3.4M9.3 11.1V20.6M17.2 3.4c-1.3 1.5-1.9 3.4-1.9 5.5 0 1.7.6 2.7 1.9 2.9v8.8',
   'M13 3l-8 10.5h5.2L10 21l8-10.5h-5.2z',
@@ -243,10 +242,14 @@ function ToolIcon({ path, size, color }: { path: string; size: number; color: st
   );
 }
 
+/** ★ 2026-11-29（用户）：本轮先下线的工具卡（数据保留，放开时清空此集合即可） */
+const HIDDEN_TOOL_KEYS = new Set<string>(['提升颜值', '运动建议', '知识科普']);
+
 export default function MeditationScreen() {
   // ★ 2026-11-14（用户）：工具页也要接统一性别闸门，否则男性仍看到「经期饮食指南」。
   const showCycle = useShowCycle();
-  const tools = showCycle ? TOOLS_CYCLE : TOOLS_GENERAL;
+  // ★ 2026-11-29（用户）：先隐藏「提升颜值 / 运动建议 / 知识科普」三张卡，后续版本再放开。
+  const tools = (showCycle ? TOOLS_CYCLE : TOOLS_GENERAL).filter((t) => !HIDDEN_TOOL_KEYS.has(t.key));
   // ★ mira-ocean：深底 → 状态栏亮图标（失焦恢复，避免影响其它白底 tab）
   useFocusEffect(useCallback(() => {
     StatusBar.setBarStyle('light-content', true);

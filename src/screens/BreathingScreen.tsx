@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Modal, ImageBackground, StatusBar, TouchableOpacity, Image } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated, BackHandler, ImageBackground, StatusBar, TouchableOpacity, Image } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
@@ -44,6 +44,27 @@ const SLEEP_CARDS: ListItem[] = [
   { dot: mm.colors.limeMid, title: '热水澡是降温开关', sub: '热水把血带到体表，出浴后核心温度下降——身体降温正是入睡的开关。' },
   { dot: mm.colors.limeMid, title: 'NSDR：20 分钟快速回血', sub: '非睡眠深度休息（身体扫描/瑜伽休憩）能降低皮质醇、恢复多巴胺，午后低谷比咖啡好用。' },
 ];
+
+/* ★ 2026-11-29（用户：呼吸会话全屏页底下露出一层别的页面）：
+   RN 0.74 的 Modal 只加 statusBarTranslucent 时盖不住底部导航条 inset（≈110px），
+   底层列表页从缝里透出来（navigationBarTranslucent 要 RN 0.76+，本机 0.74 用不了）。
+   改页内绝对定位遮罩：挂在根 View 下（ScreenContainer 外，v154 同款），
+   absoluteFill 铺满整屏（含状态栏与导航条 inset），180ms 淡入，返回键经 BackHandler 关闭。 */
+function FullOverlay({ children, onRequestClose }: { children: React.ReactNode; onRequestClose: () => void }) {
+  const fade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+  }, [fade]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onRequestClose(); return true; });
+    return () => sub.remove();
+  }, [onRequestClose]);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export default function BreathingScreen() {
   const navigation = useNavigation<any>();
@@ -152,25 +173,28 @@ export default function BreathingScreen() {
         <ListCard title="睡眠科学" items={SLEEP_CARDS} />
       </View>
 
-      {/* ——— Breathing Player Modal ——— */}
-      <Modal visible={breathPlayer !== null} animationType="fade" statusBarTranslucent onRequestClose={() => setBreathPlayer(null)}>
-        <View style={styles.modalBg}>
-          {breathPlayer && (
-            <BreathingPlayer
-              patternKey={breathPlayer.patternKey}
-              completionId={breathPlayer.completionId}
-              duration={breathPlayer.duration}
-              onClose={() => setBreathPlayer(null)}
-            />
-          )}
-        </View>
-      </Modal>
-
-      {/* ——— Meditation Player Modal ——— */}
-      <Modal visible={meditationTrack !== null} animationType="fade" statusBarTranslucent onRequestClose={() => setMeditationTrack(null)}>
-        <MeditationPlayer track={meditationTrack} onClose={() => setMeditationTrack(null)} />
-      </Modal>
     </ScreenContainer>
+
+    {/* ★ 2026-11-29：两个全屏播放器遮罩挂在根 View 下（ScreenContainer 外），
+        absoluteFill 才能铺满整屏 —— 挂在 ScreenContainer 内会被其 insets 内边距顶住，
+        状态栏区域漏蓝带；Modal 方案则盖不住底部导航条（底部漏出底层页面）。 */}
+    {breathPlayer && (
+      <FullOverlay onRequestClose={() => setBreathPlayer(null)}>
+        <View style={styles.modalBg}>
+          <BreathingPlayer
+            patternKey={breathPlayer.patternKey}
+            completionId={breathPlayer.completionId}
+            duration={breathPlayer.duration}
+            onClose={() => setBreathPlayer(null)}
+          />
+        </View>
+      </FullOverlay>
+    )}
+    {meditationTrack && (
+      <FullOverlay onRequestClose={() => setMeditationTrack(null)}>
+        <MeditationPlayer track={meditationTrack} onClose={() => setMeditationTrack(null)} />
+      </FullOverlay>
+    )}
     </View>
   );
 }
