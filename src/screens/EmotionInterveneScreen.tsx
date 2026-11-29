@@ -285,20 +285,7 @@ export function EmotionInterveneHome() {
         </>
       ) : null}
 
-      {/* 不在计划里? 直接跟 Mira AI 说 */}
-      <TouchableOpacity
-        activeOpacity={theme.press.opacity}
-        style={ei.aiRow}
-        onPress={() => navigation.navigate('MiraAI' as never)}
-        accessibilityRole="button"
-        accessibilityLabel="直接跟 Mira AI 说"
-      >
-        <View style={ei.aiPlus}>
-          <Text style={ei.aiPlusText}>+</Text>
-        </View>
-        <Text style={ei.aiRowText}>不在计划里? 直接跟 Mira AI 说</Text>
-        <Icon name="chevronRight" size={theme.fs(16)} color={mm.colors.inkFaint} strokeWidth={2} />
-      </TouchableOpacity>
+      {/* ★ 2026-11-29（v157）：移除「不在计划里? 直接跟 Mira AI 说」行 */}
 
       </ScreenContainer>
       {/* ★ 2026-11-29：移出 ScreenContainer，让绝对定位遮罩铺满整个 LinearGradient（含底部导航条区域） */}
@@ -372,7 +359,7 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
                 onFocus={() => setFocus(i)}
                 onBlur={() => setFocus(-1)}
                 placeholder="还没想到…"
-                placeholderTextColor={mm.colors.inkSoft}
+                placeholderTextColor="rgba(255,255,255,0.45)"
                 style={ei.gInput}
                 accessibilityLabel={`${cur.sense}第 ${i + 1} 样`}
               />
@@ -450,7 +437,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
                 onFocus={() => setFocus('thought')}
                 onBlur={() => setFocus('')}
                 placeholder="「我连这点事都做不好」"
-                placeholderTextColor={mm.colors.inkSoft}
+                placeholderTextColor="rgba(255,255,255,0.45)"
                 style={ei.quoteInput}
                 multiline
                 maxLength={60}
@@ -500,7 +487,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
                     onFocus={() => setFocus(isFor ? 'for' : 'against')}
                     onBlur={() => setFocus('')}
                     placeholder="+ 再想一条…"
-                    placeholderTextColor={mm.colors.inkSoft}
+                    placeholderTextColor="rgba(255,255,255,0.45)"
                     style={[ei.evInput, focus === (isFor ? 'for' : 'against') && ei.fieldFocus]}
                     onSubmitEditing={() => {
                       const t = draft.trim();
@@ -596,7 +583,7 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
                 onFocus={() => setFocus(i)}
                 onBlur={() => setFocus(-1)}
                 placeholder={i === 1 ? '中午跟同事一起吃饭，聊了会' : '还没想到…'}
-                placeholderTextColor={mm.colors.inkSoft}
+                placeholderTextColor="rgba(255,255,255,0.45)"
                 style={ei.grInput}
                 accessibilityLabel={`第 ${i} 件顺的事`}
               />
@@ -737,7 +724,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
               value={say}
               onChangeText={setSay}
               placeholder="我现在有点烦，说不清为什么…"
-              placeholderTextColor={mm.colors.inkSoft}
+              placeholderTextColor="rgba(255,255,255,0.45)"
               style={ei.sayInput}
               onSubmitEditing={() => {
                 const q = say.trim();
@@ -814,7 +801,7 @@ export function EmotionCompliment({ onClose }: { onClose: () => void }) {
             value={text}
             onChangeText={setText}
             placeholder={'「昨天你替我接住了那个电话，让我把会开完 —— 那一下我松了一口气。谢谢你后来还问我怎么样。」'}
-            placeholderTextColor={mm.colors.inkSoft}
+            placeholderTextColor="rgba(255,255,255,0.45)"
             style={ei.cmpInput}
             multiline
             maxLength={120}
@@ -921,7 +908,7 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
             value={custom}
             onChangeText={(t) => { setCustom(t); setPicked('__custom'); }}
             placeholder="哪一刻？一句话就行"
-            placeholderTextColor={mm.colors.inkSoft}
+            placeholderTextColor="rgba(255,255,255,0.45)"
             style={ei.svCustomInput}
             maxLength={30}
             accessibilityLabel="自己写的一刻"
@@ -996,7 +983,7 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
             value={text}
             onChangeText={setText}
             placeholder={'「你现在应该已经过了最烦的那阵子。如果还没过，就再等等 —— 我这边也还在走，没有停。」'}
-            placeholderTextColor={mm.colors.inkSoft}
+            placeholderTextColor="rgba(255,255,255,0.45)"
             style={ei.cmpInput}
             multiline
             maxLength={200}
@@ -1116,7 +1103,8 @@ const ei = StyleSheet.create({
   pillText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.honeyDeep },
 
   /* 弹卡（PlanSheet）：遮罩 + 底部滑入的深色大卡（mira-ocean：原 cardBg 13% 玻璃太透，文字透底叠影 → 改深蓝紫实底） */
-  sheetOverlay: { flex: 1, backgroundColor: theme.colors.ui.black50, justifyContent: 'flex-end' },
+  // ★ 2026-11-29（v157）：去掉黑色蒙层 —— 弹窗打开时聚合页保持正常亮度，不再压暗
+  sheetOverlay: { flex: 1, backgroundColor: 'transparent', justifyContent: 'flex-end' },
   sheetCard: {
     height: '78%', backgroundColor: theme.colors.bgBottom,
     borderTopLeftRadius: theme.radius.xl, borderTopRightRadius: theme.radius.xl,
@@ -1152,19 +1140,11 @@ const ei = StyleSheet.create({
   pName: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: theme.colors.textBody },
   pSub: { fontSize: theme.fontSize.sm, color: theme.colors.textSub, marginTop: 2 },
   thumbImg: { width: 52, height: 52, borderRadius: theme.radius.sm },
-  aiPlus: { width: theme.sp(5.5), height: theme.sp(5.5), borderRadius: theme.radius.pill, backgroundColor: mm.colors.purpleCore, alignItems: 'center', justifyContent: 'center' },
-  aiPlusText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: theme.colors.textWhite, lineHeight: theme.fontSize.body },
 
   planIco: { width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
   planBody: { flex: 1 },
   planName: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
   planDesc: { fontSize: theme.fontSize.xs, color: mm.colors.inkSoft, marginTop: theme.sp(0.3) },
-  aiRow: {
-    flexDirection: 'row', alignItems: 'center', gap: theme.sp(2),
-    backgroundColor: theme.colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.cardBorder,
-    borderRadius: theme.radius.card, padding: theme.space.cardPadCompact, marginBottom: theme.sp(3),
-  },
-  aiRowText: { flex: 1, fontSize: theme.fontSize.sm, color: mm.colors.ink },
   homeFoot: { fontSize: theme.fontSize.micro, lineHeight: theme.fs(17), color: mm.colors.inkFaint, textAlign: 'center', marginTop: theme.sp(1) },
 
   aiCard: {
