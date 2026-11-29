@@ -26,10 +26,22 @@ import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 import ScreenContainer from '../components/ScreenContainer';
 import Icon from '../components/Icon';
+import EmotionHistorySheet from '../components/EmotionHistorySheet';
 import { RingBle } from '../ble/RingBleManager';
 import { addInterventionEntry, ensureInterventionLogLoaded } from '../data/interventionLog';
 
 type Nav = ReturnType<typeof useNavigation<any>>;
+
+/* ★ 2026-11-29（v158）：弹窗打开后，光标自动落进第一个输入框并弹起键盘。
+   延迟 350ms —— 等弹窗 240ms 上滑动画走完再聚焦，避免键盘弹出和滑入动画打架。 */
+function useFirstInputFocus(delay = 350) {
+  const ref = useRef<TextInput | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => ref.current?.focus(), delay);
+    return () => clearTimeout(t);
+  }, [delay]);
+  return ref;
+}
 
 /* ── 公共：周期相位徽标（黄体期 第 4 天 / 未记录不显示） ── */
 function usePhasePill(): string | null {
@@ -215,6 +227,7 @@ export function EmotionInterveneHome() {
   const navigation = useNavigation<Nav>();
   const [filter, setFilter] = useState<FilterKey>('all');
   const [open, setOpen] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const showEmo = filter === 'all' || filter === 'emo' || filter === 'bed';
   const showDaily = filter === 'all' || filter === 'daily';
@@ -244,6 +257,17 @@ export function EmotionInterveneHome() {
           <Text style={ei.title}>情绪调节</Text>
           <Text style={ei.sub}>情绪调节只需两三分钟</Text>
         </View>
+        {/* ★ 2026-11-29（v159）：右侧「历史」入口 → 月历看每天做过的记录 */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => setHistoryOpen(true)}
+          style={ei.histBtn}
+          accessibilityRole="button"
+          accessibilityLabel="历史记录"
+        >
+          <Icon name="calendar" size={theme.fs(18)} color={mm.colors.skyDeep} strokeWidth={2} />
+          <Text style={ei.histBtnText}>历史</Text>
+        </TouchableOpacity>
       </View>
 
       {/* 筛选 chips */}
@@ -290,6 +314,8 @@ export function EmotionInterveneHome() {
       </ScreenContainer>
       {/* ★ 2026-11-29：移出 ScreenContainer，让绝对定位遮罩铺满整个 LinearGradient（含底部导航条区域） */}
       <PlanSheet open={open} onClose={() => setOpen(null)} />
+      {/* ★ 2026-11-29（v159）：历史日历弹层（同样铺满整个 LinearGradient） */}
+      <EmotionHistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} />
     </LinearGradient>
   );
 }
@@ -311,6 +337,7 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
   const [vals, setVals] = useState<string[][]>(GROUND_STEPS.map((s) => Array.from({ length: s.n }, () => '')));
   /** ★ 2026-11-29：聚焦行高亮（用户反馈输入框看不出能点） */
   const [focus, setFocus] = useState(-1);
+  const firstInputRef = useFirstInputFocus();
   const pill = usePhasePill();
   const cur = GROUND_STEPS[step];
   const curVals = vals[step];
@@ -354,6 +381,7 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
                 <Text style={[ei.gNumText, on && { color: mm.colors.skyDeep }]}>{i + 1}</Text>
               </View>
               <TextInput
+                ref={i === 0 ? firstInputRef : undefined}
                 value={v}
                 onChangeText={(t) => setSlot(i, t)}
                 onFocus={() => setFocus(i)}
@@ -395,6 +423,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
   const [thought, setThought] = useState('');
   /** ★ 2026-11-29：聚焦高亮（用户反馈输入框看不出能点） */
   const [focus, setFocus] = useState('' as string);
+  const firstInputRef = useFirstInputFocus();
   const [forList, setForList] = useState<string[]>([]);   // 站在这句话这边的事
   const [againstList, setAgainstList] = useState<string[]>([]); // 不站在这句话这边的事
   const [forDraft, setForDraft] = useState('');
@@ -404,7 +433,9 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
 
   const done = () => {
     const short = thought.trim().slice(0, 12) || '一句话';
-    addInterventionEntry('reframe', `换个说法 · 「${short}…」`);
+    const alt = reframe.trim().slice(0, 16);
+    // ★ 2026-11-29（v159）：带上新说法摘要 —— 历史/回顾里能看到「从什么换成了什么」
+    addInterventionEntry('reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`);
     onClose();
   };
 
@@ -432,6 +463,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
             <View style={[ei.quoteCard, !thought.trim() && ei.quoteCardEmpty, focus === 'thought' && ei.quoteCardFocus]}>
               <Text style={ei.quoteMeta}>{new Date().getHours().toString().padStart(2, '0')}:{new Date().getMinutes().toString().padStart(2, '0')} 记</Text>
               <TextInput
+                ref={firstInputRef}
                 value={thought}
                 onChangeText={setThought}
                 onFocus={() => setFocus('thought')}
@@ -552,6 +584,7 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
   const [you, setYou] = useState('');
   /** ★ 2026-11-29：聚焦行高亮（用户反馈输入框看不出能点） */
   const [focus, setFocus] = useState(-1);
+  const firstInputRef = useFirstInputFocus();
   const pill = usePhasePill();
 
   const save = () => {
@@ -578,6 +611,7 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
             <View style={ei.grBody}>
               <Text style={ei.grLabel}>发生的</Text>
               <TextInput
+                ref={i === 1 ? firstInputRef : undefined}
                 value={v}
                 onChangeText={set}
                 onFocus={() => setFocus(i)}
@@ -638,6 +672,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
   const hrBefore = useRef<number | null>(null);
   const hrAfter = useRef<number | null>(null);
   const [say, setSay] = useState('');
+  const firstInputRef = useFirstInputFocus();
   const pill = usePhasePill();
 
   useEffect(() => {
@@ -721,6 +756,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
           </View>
           <View style={ei.sayBar}>
             <TextInput
+              ref={firstInputRef}
               value={say}
               onChangeText={setSay}
               placeholder="我现在有点烦，说不清为什么…"
@@ -776,10 +812,12 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
    ══════════════════════════════════════════════════════════ */
 export function EmotionCompliment({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('');
+  const firstInputRef = useFirstInputFocus();
   const specific = text.trim().length >= 12; // 说到具体的事才提示可发
 
   const saveOnly = () => {
-    if (text.trim()) addInterventionEntry('compliment', `夸一个人 · 存了一句没发的话`);
+    // ★ 2026-11-29（v159）：带上写的那句话摘要
+    if (text.trim()) addInterventionEntry('compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`);
     onClose();
   };
   const copyAndGo = () => {
@@ -798,6 +836,7 @@ export function EmotionCompliment({ onClose }: { onClose: () => void }) {
         <View style={ei.cmpCard}>
           <Text style={ei.grLabel}>写成一句具体的话</Text>
           <TextInput
+            ref={firstInputRef}
             value={text}
             onChangeText={setText}
             placeholder={'「昨天你替我接住了那个电话，让我把会开完 —— 那一下我松了一口气。谢谢你后来还问我怎么样。」'}
@@ -963,10 +1002,13 @@ function futureDate(): string {
 
 export function EmotionFuture({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('');
+  const firstInputRef = useFirstInputFocus();
   const openOn = useMemo(futureDate, []);
 
   const seal = () => {
-    addInterventionEntry('future', `给未来写信 · ${openOn} 打开`);
+    // ★ 2026-11-29（v159）：带上信的开头摘要
+    const excerpt = text.trim().slice(0, 14);
+    addInterventionEntry('future', `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`);
     onClose();
   };
 
@@ -980,6 +1022,7 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
         <View style={ei.ftCard}>
           <Text style={ei.grLabel}>给 {openOn} 的你</Text>
           <TextInput
+            ref={firstInputRef}
             value={text}
             onChangeText={setText}
             placeholder={'「你现在应该已经过了最烦的那阵子。如果还没过，就再等等 —— 我这边也还在走，没有停。」'}
@@ -1094,6 +1137,13 @@ const ei = StyleSheet.create({
   headText: { flex: 1 },
   title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium as never, color: theme.colors.textTitle },
   sub: { fontSize: theme.fontSize.body, color: theme.colors.textSub, marginTop: theme.sp(1) },
+  /* ★ v159：头部右侧「历史」按钮（日历 icon + 文字，浅色胶囊） */
+  histBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.sp(1),
+    backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.sp(2.5), paddingVertical: theme.sp(1.6),
+  },
+  histBtnText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: mm.colors.skyDeep },
   back: {
     width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.pill,
     alignItems: 'center', justifyContent: 'center',

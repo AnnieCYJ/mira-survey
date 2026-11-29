@@ -35,7 +35,7 @@ import type { CycleLog } from '../lib/cycleMath';
 import { getSelfReportsForDaySync, ensureSelfReportsLoaded, onSelfReport, sortByTime } from '../data/selfReportLog';
 // ★ 本轮（用户）：呼吸 / 冥想完成后，其完成记录落在 interventionLog，
 //   回顾·日 原本只读 selfReportLog，导致「做完呼吸回顾里啥也没有」——这里把 interventionLog 也并进来。
-import { ensureInterventionLogLoaded, allInterventionEntries } from '../data/interventionLog';
+import { ensureInterventionLogLoaded, allInterventionEntries, interventionKindMeta } from '../data/interventionLog';
 import { ensureEmotionLogLoaded, onEmotionLog } from '../data/emotionLog';
 import { resolvePhotoUri } from '../lib/foodAi';
 import DateAnchorPicker from './DateAnchorPicker';
@@ -274,6 +274,8 @@ export default function JourneyDayView({ date, showDatePicker = true, onSummaryC
 
   // ★ 本轮（用户）：呼吸 / 冥想完成记录（interventionLog）并入回顾·日——
   //   否则「做完呼吸，回顾里啥也没有」。带前后状态变化时一并写出。
+  // ★ 2026-11-29（v159）：全部 10 类干预各自命名（interventionKindMeta，数据层单一真相源）——
+  //   之前情绪调节类会被错标成「正念冥想」。
   const interventionItems: TimelineItem[] = useMemo(() => {
     const dk = dayKey(selDate.getTime());
     return allInterventionEntries()
@@ -282,7 +284,7 @@ export default function JourneyDayView({ date, showDatePicker = true, onSummaryC
         const d = new Date(e.ts);
         const hh = String(d.getHours()).padStart(2, '0');
         const mn = String(d.getMinutes()).padStart(2, '0');
-        const isBreath = e.kind === 'breath';
+        const meta = interventionKindMeta(e.kind);
         let sub = e.detail ?? '';
         if (e.stateBefore && e.stateAfter && e.stateBefore !== e.stateAfter) {
           sub += ` · 状态 ${e.stateBefore}→${e.stateAfter}`;
@@ -294,10 +296,10 @@ export default function JourneyDayView({ date, showDatePicker = true, onSummaryC
         }
         return {
           time: `${hh}:${mn}`,
-          color: isBreath ? mm.colors.limeCore : mm.colors.purpleCore,
-          title: isBreath ? '呼吸练习' : '正念冥想',
+          color: meta.color,
+          title: meta.title,
           sub,
-          emoji: isBreath ? '🌬️' : '🧘',
+          emoji: meta.emoji,
           goalMet: false,
           analysis: undefined,
           imageUri: undefined,

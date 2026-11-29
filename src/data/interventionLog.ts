@@ -104,6 +104,26 @@ export function allInterventionEntries(): InterventionEntry[] {
   return cache ?? [];
 }
 
+/* ★ 2026-11-29（v159）：各类型的展示命名 / emoji / 时间线颜色。
+   回顾页（JourneyDayView）与情绪调节历史日历共用，单一真相源。
+   色值与 theme/mindmate.ts 同源（skyCore/purpleCore/honeyCore/roseCore/limeCore）。 */
+export const INTERVENTION_KIND_META: Record<InterventionKind, { title: string; emoji: string; color: string }> = {
+  grounding: { title: '缓一缓', emoji: '🖐️', color: '#7EA6F8' },
+  reframe: { title: '换个说法', emoji: '💡', color: '#9D8AF0' },
+  gratitude: { title: '睡前记两笔', emoji: '🌙', color: '#F0C46E' },
+  activate: { title: '动一动', emoji: '🚶', color: '#7EA6F8' },
+  compliment: { title: '夸一个人', emoji: '💌', color: '#F2A3C6' },
+  savoring: { title: '品味小事', emoji: '✨', color: '#F0C46E' },
+  future: { title: '给未来写信', emoji: '📮', color: '#9D8AF0' },
+  outdoor: { title: '到户外去', emoji: '🌤️', color: '#D5E384' },
+  breath: { title: '呼吸练习', emoji: '🌬️', color: '#D5E384' },
+  meditate: { title: '正念冥想', emoji: '🧘', color: '#9D8AF0' },
+};
+
+export function interventionKindMeta(kind: InterventionKind): { title: string; emoji: string; color: string } {
+  return INTERVENTION_KIND_META[kind] ?? { title: '小练习', emoji: '🌿', color: '#9D8AF0' };
+}
+
 /** 某类干预最近一条（无则 null）——用于「上次做到哪」类提示，不参与任何评分 */
 export function lastInterventionOf(kind: InterventionKind): InterventionEntry | null {
   if (!cache) return null;
