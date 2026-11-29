@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
+import { LinearGradient } from 'expo-linear-gradient';
 import { habitHeadline, type HabitEntry } from '../data/habitSuggestions';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -152,6 +153,12 @@ export default function SavedAdviceDeck({
             <View style={styles.sheetScrim} />
           </TouchableWithoutFeedback>
           <View style={[styles.sheet, { maxHeight: MAX_SHEET_H }]}>
+            {/* ★ v161：卡底统一 bgMid→bgBottom 渐变，与全站说明弹窗一致 */}
+            <LinearGradient
+              colors={[theme.colors.bgMid, theme.colors.bgBottom] as unknown as string[]}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
             <View style={styles.sheetGrab} />
             <View style={styles.sheetHead}>
               <Text style={styles.sheetTitle}>我收藏的建议</Text>
@@ -306,7 +313,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.ui.scrimSoft,
   },
   sheet: {
-    backgroundColor: theme.colors.bgBottom,
+    backgroundColor: theme.colors.bgBottom, overflow: 'hidden',
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
     paddingHorizontal: theme.space.md, paddingTop: theme.sp(2), paddingBottom: theme.space.lg,
     shadowColor: theme.colors.ui.onGlassInk,

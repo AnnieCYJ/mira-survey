@@ -208,6 +208,12 @@ function PlanSheet({ open, onClose }: { open: string | null; onClose: () => void
     >
       <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} accessibilityLabel="收起" />
       <View style={ei.sheetCard}>
+        {/* ★ 2026-11-29（v161）：卡底统一为 bgMid→bgBottom 渐变 —— 纯 bgBottom 太深，且与其它说明弹窗不一致 */}
+        <LinearGradient
+          colors={[theme.colors.bgMid, theme.colors.bgBottom] as unknown as string[]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         <View style={ei.sheetGrabber} />
         {open === 'grounding' ? <EmotionGrounding onClose={onClose} />
           : open === 'reframe' ? <EmotionReframe onClose={onClose} />
@@ -265,7 +271,7 @@ export function EmotionInterveneHome() {
           accessibilityRole="button"
           accessibilityLabel="历史记录"
         >
-          <Icon name="calendar" size={theme.fs(18)} color={mm.colors.skyDeep} strokeWidth={2} />
+          <Icon name="calendar" size={theme.fs(18)} color={theme.colors.bgBottom} strokeWidth={2} />
           <Text style={ei.histBtnText}>历史</Text>
         </TouchableOpacity>
       </View>
@@ -351,7 +357,15 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
       setStep(step + 1);
     } else {
       const total = vals.reduce((a, arr) => a + arr.filter((v) => v.trim()).length, 0);
-      addInterventionEntry('grounding', `缓一缓 · 写下 ${total} 样`);
+      // ★ v160：完整原文（各感官写下的内容）全量保留
+      const content = vals
+        .map((arr, si) => {
+          const written = arr.filter((v) => v.trim());
+          return written.length ? `${GROUND_STEPS[si].sense}：${written.join('、')}` : '';
+        })
+        .filter(Boolean)
+        .join('\n');
+      addInterventionEntry('grounding', `缓一缓 · 写下 ${total} 样`, content || undefined);
       onClose();
     }
   };
@@ -435,7 +449,12 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
     const short = thought.trim().slice(0, 12) || '一句话';
     const alt = reframe.trim().slice(0, 16);
     // ★ 2026-11-29（v159）：带上新说法摘要 —— 历史/回顾里能看到「从什么换成了什么」
-    addInterventionEntry('reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`);
+    // ★ v160：完整原文（原话 + 新说法）全量保留
+    const content = [
+      thought.trim() ? `原话：${thought.trim()}` : '',
+      reframe.trim() ? `换个说法：${reframe.trim()}` : '',
+    ].filter(Boolean).join('\n');
+    addInterventionEntry('reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`, content || undefined);
     onClose();
   };
 
@@ -589,7 +608,17 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     const first = (a.trim() || b.trim()).slice(0, 16);
-    addInterventionEntry('gratitude', `睡前记两笔 · ${you.trim() ? '写了你做的' : first ? `「${first}…」` : '空过一次'}`);
+    // ★ v160：完整原文（两件顺的事 + 你做的）全量保留
+    const content = [
+      a.trim() ? `发生的①：${a.trim()}` : '',
+      b.trim() ? `发生的②：${b.trim()}` : '',
+      you.trim() ? `你做的：${you.trim()}` : '',
+    ].filter(Boolean).join('\n');
+    addInterventionEntry(
+      'gratitude',
+      `睡前记两笔 · ${you.trim() ? '写了你做的' : first ? `「${first}…」` : '空过一次'}`,
+      content || undefined,
+    );
     onClose();
   };
 
@@ -765,7 +794,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
               onSubmitEditing={() => {
                 const q = say.trim();
                 if (!q) return;
-                addInterventionEntry('activate', '说出来了 · 交给 Mira AI');
+                addInterventionEntry('activate', '说出来了 · 交给 Mira AI', q);
                 onClose(); // 先收卡再跳，否则 Modal 会盖住对话页
                 navigation.navigate('VoiceChat' as never, { question: q } as never);
               }}
@@ -777,7 +806,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
               onPress={() => {
                 const q = say.trim();
                 if (!q) return;
-                addInterventionEntry('activate', '说出来了 · 交给 Mira AI');
+                addInterventionEntry('activate', '说出来了 · 交给 Mira AI', q);
                 onClose(); // 先收卡再跳
                 navigation.navigate('VoiceChat' as never, { question: q } as never);
               }}
@@ -816,13 +845,13 @@ export function EmotionCompliment({ onClose }: { onClose: () => void }) {
   const specific = text.trim().length >= 12; // 说到具体的事才提示可发
 
   const saveOnly = () => {
-    // ★ 2026-11-29（v159）：带上写的那句话摘要
-    if (text.trim()) addInterventionEntry('compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`);
+    // ★ 2026-11-29（v159）：带上写的那句话摘要；v160：完整原文保留
+    if (text.trim()) addInterventionEntry('compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`, text.trim());
     onClose();
   };
   const copyAndGo = () => {
     try { Clipboard.setString(text.trim()); } catch { /* 复制失败不阻塞 */ }
-    addInterventionEntry('compliment', '夸一个人 · 复制去发了');
+    if (text.trim()) addInterventionEntry('compliment', '夸一个人 · 复制去发了', text.trim());
     onClose();
   };
 
@@ -903,7 +932,7 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     const what = (picked === '__custom' ? custom.trim() : picked) || '那一刻';
-    addInterventionEntry('savoring', `品味小事 · ${what.slice(0, 12)}`);
+    addInterventionEntry('savoring', `品味小事 · ${what.slice(0, 12)}`, what); // v160：完整原文
     onClose();
   };
 
@@ -1006,9 +1035,13 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
   const openOn = useMemo(futureDate, []);
 
   const seal = () => {
-    // ★ 2026-11-29（v159）：带上信的开头摘要
+    // ★ 2026-11-29（v159）：带上信的开头摘要；v160：完整原文保留
     const excerpt = text.trim().slice(0, 14);
-    addInterventionEntry('future', `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`);
+    addInterventionEntry(
+      'future',
+      `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`,
+      text.trim() || undefined,
+    );
     onClose();
   };
 
@@ -1137,13 +1170,13 @@ const ei = StyleSheet.create({
   headText: { flex: 1 },
   title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium as never, color: theme.colors.textTitle },
   sub: { fontSize: theme.fontSize.body, color: theme.colors.textSub, marginTop: theme.sp(1) },
-  /* ★ v159：头部右侧「历史」按钮（日历 icon + 文字，浅色胶囊） */
+  /* ★ v160：头部右侧「历史」按钮改白底深字 —— 之前浅胶囊在海色背景上不清楚 */
   histBtn: {
     flexDirection: 'row', alignItems: 'center', gap: theme.sp(1),
-    backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: theme.radius.pill,
     paddingHorizontal: theme.sp(2.5), paddingVertical: theme.sp(1.6),
   },
-  histBtnText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: mm.colors.skyDeep },
+  histBtnText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: theme.colors.bgBottom },
   back: {
     width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.pill,
     alignItems: 'center', justifyContent: 'center',

@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
 import Icon from './Icon';
 
@@ -63,6 +64,12 @@ export default function Sheet({ visible, onClose, children, style }: Props) {
           },
         ]}
       >
+        {/* ★ v161：面板底统一 bgMid→bgBottom 渐变（原纯 bgMid），与全站说明弹窗一致 */}
+        <LinearGradient
+          colors={[theme.colors.bgMid, theme.colors.bgBottom] as unknown as string[]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         {children}
       </Animated.View>
     </Modal>

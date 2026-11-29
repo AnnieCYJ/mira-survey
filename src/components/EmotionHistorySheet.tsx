@@ -13,6 +13,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   Animated, BackHandler, useWindowDimensions,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 import Icon from './Icon';
@@ -35,10 +36,13 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
   const [viewY, setViewY] = useState(today.getFullYear());
   const [viewM0, setViewM0] = useState(today.getMonth());
   const [sel, setSel] = useState<Date>(today);
+  /** ★ v160：展开看完整原文的记录（key = ts-kind）；再点一下收起 */
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     enter.setValue(1);
+    setExpanded(null);
     Animated.timing(enter, { toValue: 0, duration: 240, useNativeDriver: true }).start();
     // 每次打开都重新读一遍（可能刚做完一条新的）
     void ensureInterventionLogLoaded().then(() => setEntries([...allInterventionEntries()]));
@@ -93,6 +97,12 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
     >
       <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} accessibilityLabel="收起历史" />
       <View style={hs.card}>
+        {/* ★ 2026-11-29（v161）：卡底统一为 bgMid→bgBottom 渐变（与其它说明弹窗一致，不再纯深色） */}
+        <LinearGradient
+          colors={[theme.colors.bgMid, theme.colors.bgBottom] as unknown as string[]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         <View style={hs.grabber} />
 
         {/* 头部：月份切换 */}
@@ -122,7 +132,7 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
             const dots = byDay.get(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
             const kinds = dots ? Array.from(new Set(dots.slice(0, 3).map((e) => e.kind))) : [];
             return (
-              <TouchableOpacity key={d.getDate()} activeOpacity={0.7} style={hs.cell} onPress={() => setSel(d)}>
+              <TouchableOpacity key={d.getDate()} activeOpacity={0.7} style={hs.cell} onPress={() => { setSel(d); setExpanded(null); }}>
                 <View style={[hs.dayCircle, on && hs.dayCircleOn, !on && isToday && hs.dayCircleToday]}>
                   <Text style={[hs.dayText, on && hs.dayTextOn, !on && isToday && hs.dayTextToday]}>{d.getDate()}</Text>
                 </View>
@@ -149,16 +159,37 @@ export default function EmotionHistorySheet({ open, onClose }: { open: boolean; 
             selList.map((e, i) => {
               const d = new Date(e.ts);
               const meta = interventionKindMeta(e.kind);
+              const key = `${e.ts}-${e.kind}-${i}`;
+              const isOpen = expanded === key;
               return (
-                <View key={`${e.ts}-${i}`} style={hs.row}>
-                  <Text style={hs.rowTime}>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}</Text>
-                  <View style={[hs.rowEmojiWrap, { backgroundColor: `${meta.color}26` }]}>
-                    <Text style={hs.rowEmoji}>{meta.emoji}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={hs.rowTitle}>{meta.title}</Text>
-                    {!!e.detail && <Text style={hs.rowSub} numberOfLines={2}>{e.detail}</Text>}
-                  </View>
+                <View key={key}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    style={hs.row}
+                    onPress={() => setExpanded(isOpen ? null : key)}
+                    disabled={!e.content}
+                    accessibilityRole={e.content ? 'button' : undefined}
+                    accessibilityLabel={`${meta.title}${e.content ? '，点开看完整内容' : ''}`}
+                  >
+                    <Text style={hs.rowTime}>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}</Text>
+                    <View style={[hs.rowEmojiWrap, { backgroundColor: `${meta.color}26` }]}>
+                      <Text style={hs.rowEmoji}>{meta.emoji}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={hs.rowTitle}>{meta.title}</Text>
+                      {/* 列表里只露摘要（2 行截断）；完整原文点开看 */}
+                      {!!e.detail && <Text style={hs.rowSub} numberOfLines={2}>{e.detail}</Text>}
+                      {!!e.content && (
+                        <Text style={hs.rowMore}>{isOpen ? '收起' : '看完整内容'}</Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                  {/* ★ v160：展开的完整原文卡 —— 全量展示当时写下的内容 */}
+                  {isOpen && !!e.content && (
+                    <View style={hs.contentCard}>
+                      <Text style={hs.contentText}>{e.content}</Text>
+                    </View>
+                  )}
                 </View>
               );
             })
@@ -175,7 +206,7 @@ const s_hit = { padding: theme.sp(2) } as const;
 const hs = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'transparent', justifyContent: 'flex-end' },
   card: {
-    height: '82%', backgroundColor: theme.colors.bgBottom,
+    height: '82%', backgroundColor: theme.colors.bgBottom, overflow: 'hidden',
     borderTopLeftRadius: theme.radius.xl, borderTopRightRadius: theme.radius.xl,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.cardBorder,
     paddingHorizontal: theme.space.screen, paddingTop: theme.sp(2),
@@ -218,4 +249,14 @@ const hs = StyleSheet.create({
   rowEmoji: { fontSize: theme.fs(18) },
   rowTitle: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
   rowSub: { fontSize: theme.fontSize.xs, color: mm.colors.inkSoft, marginTop: 2 },
+  rowMore: { fontSize: theme.fontSize.micro, color: mm.colors.skyCore, marginTop: theme.sp(0.8) },
+  /* ★ v160：完整原文卡（展开时显示） */
+  contentCard: {
+    backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: theme.radius.md,
+    padding: theme.sp(2.5), marginBottom: theme.sp(2), marginLeft: theme.sp(6.5),
+  },
+  contentText: {
+    fontSize: theme.fontSize.sm, lineHeight: theme.fs(22),
+    color: mm.colors.ink, fontWeight: theme.weight.regular as never,
+  },
 });

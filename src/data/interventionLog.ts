@@ -19,6 +19,8 @@ export interface InterventionEntry {
   ts: number;
   /** 一句话摘要（如：缓一缓·5 步走完 / 换个说法·「…」→「…」） */
   detail: string;
+  /** ★ 2026-11-29（v160）：用户当时写的完整原文（全量保留；列表里截断展示，点开详情看全文） */
+  content?: string;
   // ★ 2026-10-13（呼吸/冥想完成卡 + 周期日历「今日练习」）：记录前后状态，
   //   供完成卡与日历卡展示「状态变化」。诚实口径：只存戒指真实状态，不编、不做评分。
   stateBefore?: string | null;
@@ -61,10 +63,10 @@ export async function ensureInterventionLogLoaded(): Promise<void> {
   }
 }
 
-/** 追加一条完成记录（内存 + 落盘） */
-export function addInterventionEntry(kind: InterventionKind, detail: string): void {
+/** 追加一条完成记录（内存 + 落盘）。content 为可选完整原文 —— 全量保留，展示层自行截断 */
+export function addInterventionEntry(kind: InterventionKind, detail: string, content?: string): void {
   if (!cache) cache = [];
-  cache.push({ kind, ts: Date.now(), detail });
+  cache.push(content ? { kind, ts: Date.now(), detail, content } : { kind, ts: Date.now(), detail });
   void persist();
 }
 
