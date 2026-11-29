@@ -15,7 +15,10 @@
  * 数据：data/interventionLog.ts（documentDirectory/interventionLog.json，只存设备）。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Clipboard, Modal, Image } from 'react-native';
+import {
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Clipboard, Image,
+  Animated, BackHandler, useWindowDimensions,
+} from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -162,27 +165,49 @@ function SecHead({ left, right }: { left: string; right: string }) {
 }
 
 /* ── 方案弹卡：底部滑入的暖白大卡（内容不多，不再整页跳转） ──
- * visible 时按 key 渲染对应方案；Modal 卸载 = 每次打开都是干净状态。
- * 点遮罩 / Android 返回键均可收起。 */
+ * visible 时按 key 渲染对应方案。
+ * 点遮罩 / Android 返回键均可收起。
+ * ★ 2026-11-29（用户反馈：弹窗开着时最底下漏出底层页的「品味小事」行）：
+ *   RN 0.74 的 Modal 在该机型上盖不住底部导航条 inset 那一条（约 110px），
+ *   底层页面内容从缝里露出来。改为「页内绝对定位遮罩」：activity 窗口本身
+ *   是全屏的，绝对铺满必定盖到屏幕底；挂载时整层从屏幕下方滑入（还原原
+ *   Modal slide 观感），返回键经 BackHandler 关闭。 */
 function PlanSheet({ open, onClose }: { open: string | null; onClose: () => void }) {
+  const { height: winH } = useWindowDimensions();
+  const enter = useRef(new Animated.Value(1)).current; // 1 = 整层在屏幕下方
+  useEffect(() => {
+    if (open != null) {
+      enter.setValue(1);
+      Animated.timing(enter, { toValue: 0, duration: 240, useNativeDriver: true }).start();
+    }
+  }, [open, enter]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
+    return () => sub.remove();
+  }, [onClose]);
+  if (open == null) return null;
   return (
-    <Modal transparent animationType="slide" visible={open != null} onRequestClose={onClose} statusBarTranslucent>
-      <View style={ei.sheetOverlay}>
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} accessibilityLabel="收起" />
-        <View style={ei.sheetCard}>
-          <View style={ei.sheetGrabber} />
-          {open === 'grounding' ? <EmotionGrounding onClose={onClose} />
-            : open === 'reframe' ? <EmotionReframe onClose={onClose} />
-            : open === 'gratitude' ? <EmotionGratitude onClose={onClose} />
-            : open === 'activate' ? <EmotionActivate onClose={onClose} />
-            : open === 'compliment' ? <EmotionCompliment onClose={onClose} />
-            : open === 'savoring' ? <EmotionSavoring onClose={onClose} />
-            : open === 'future' ? <EmotionFuture onClose={onClose} />
-            : open === 'outdoor' ? <EmotionOutdoor onClose={onClose} />
-            : null}
-        </View>
+    <Animated.View
+      style={[
+        ei.sheetOverlay,
+        StyleSheet.absoluteFill,
+        { transform: [{ translateY: Animated.multiply(enter, winH) }] },
+      ]}
+    >
+      <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} accessibilityLabel="收起" />
+      <View style={ei.sheetCard}>
+        <View style={ei.sheetGrabber} />
+        {open === 'grounding' ? <EmotionGrounding onClose={onClose} />
+          : open === 'reframe' ? <EmotionReframe onClose={onClose} />
+          : open === 'gratitude' ? <EmotionGratitude onClose={onClose} />
+          : open === 'activate' ? <EmotionActivate onClose={onClose} />
+          : open === 'compliment' ? <EmotionCompliment onClose={onClose} />
+          : open === 'savoring' ? <EmotionSavoring onClose={onClose} />
+          : open === 'future' ? <EmotionFuture onClose={onClose} />
+          : open === 'outdoor' ? <EmotionOutdoor onClose={onClose} />
+          : null}
       </View>
-    </Modal>
+    </Animated.View>
   );
 }
 
@@ -275,8 +300,9 @@ export function EmotionInterveneHome() {
         <Icon name="chevronRight" size={theme.fs(16)} color={mm.colors.inkFaint} strokeWidth={2} />
       </TouchableOpacity>
 
+      </ScreenContainer>
+      {/* ★ 2026-11-29：移出 ScreenContainer，让绝对定位遮罩铺满整个 LinearGradient（含底部导航条区域） */}
       <PlanSheet open={open} onClose={() => setOpen(null)} />
-    </ScreenContainer>
     </LinearGradient>
   );
 }
