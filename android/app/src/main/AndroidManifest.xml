@@ -23,15 +23,19 @@
        用于引导用户把 App 加入电池优化白名单（永久防冻结）。 -->
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <!-- ★ 2026-11-15 权限最小化·第二轮：第三方库（Veepoo aar / expo-image-picker / androidx）
-       会在 manifest merger 阶段把下面三条权限合并回来。经 aapt dump badging 核实后剔除：
-       - READ/WRITE_EXTERNAL_STORAGE：targetSdk 34 下已被系统忽略，App 更新走私有目录 FileProvider，
-         相机/相册走 MediaStore，均不依赖这两个权限；
+       会在 manifest merger 阶段把下面权限合并回来：
        - ACCESS_COARSE_LOCATION：Android 12+ 由 BLUETOOTH_SCAN neverForLocation 覆盖，
          Android 11 及以下由上面的 ACCESS_FINE_LOCATION(maxSdk=30) 覆盖。
        ⚠️ RECORD_AUDIO 必须保留：src/hooks/useVoiceInput.ts 的语音输入仍在调用 VoiceModule.startSpeech。
-       ⚠️ SYSTEM_ALERT_WINDOW 已不在 release：仅留在 src/debug/AndroidManifest.xml 供开发期使用。 -->
-  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
-  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+       ⚠️ SYSTEM_ALERT_WINDOW 已不在 release：仅留在 src/debug/AndroidManifest.xml 供开发期使用。
+       ★★ 2026-11-29（真机 Android 10 实锤修复 FOOD-CAM）：READ/WRITE_EXTERNAL_STORAGE 原来
+       tools:node="remove" 硬删 —— 但 expo-image-picker 的 launchCameraAsync 在 SDK < 33
+       （Android 12L 及以下）的代码路径要求 CAMERA + WRITE_EXTERNAL_STORAGE 同时 granted，
+       缺一个直接抛 ERR_USER_REJECTED_PERMISSIONS（150ms 内秒拒，弹「拍照或读取照片失败」）。
+       改为 maxSdkVersion=32 声明：Android 13+ 不申请（对商店权限清单无影响），
+       Android 12 及以下真机拍照恢复可用。 -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
   <queries>

@@ -132,7 +132,9 @@ export async function recognizeMeal(base64Jpeg: string): Promise<MealItem[] | nu
     const t0 = Date.now();
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20_000);
+      // ★ 2026-11-29：实测 glm-4v-flash 正常识别一张餐食图就要 ~17s（宽带），
+      //   手机网络下 20s 经常贴线超时 → 放宽到 30s。
+      const timer = setTimeout(() => ctrl.abort(), 30_000);
       const res = await fetch(`${FOOD_VLM.endpoint}/chat/completions`, {
         method: 'POST',
         signal: ctrl.signal,
