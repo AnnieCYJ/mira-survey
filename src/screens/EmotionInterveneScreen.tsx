@@ -322,6 +322,8 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
   /** 每步的输入：grounding[step][slot] */
   const [vals, setVals] = useState<string[][]>(GROUND_STEPS.map((s) => Array.from({ length: s.n }, () => '')));
+  /** ★ 2026-11-29：聚焦行高亮（用户反馈输入框看不出能点） */
+  const [focus, setFocus] = useState(-1);
   const pill = usePhasePill();
   const cur = GROUND_STEPS[step];
   const curVals = vals[step];
@@ -360,18 +362,22 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
         {curVals.map((v, i) => {
           const on = v.trim().length > 0;
           return (
-            <View key={i} style={[ei.gRow, !on && ei.gRowEmpty]}>
+            <View key={i} style={[ei.gRow, !on && ei.gRowEmpty, focus === i && ei.gRowFocus]}>
               <View style={[ei.gNum, on ? { backgroundColor: mm.colors.skySoft } : null]}>
                 <Text style={[ei.gNumText, on && { color: mm.colors.skyDeep }]}>{i + 1}</Text>
               </View>
               <TextInput
                 value={v}
                 onChangeText={(t) => setSlot(i, t)}
+                onFocus={() => setFocus(i)}
+                onBlur={() => setFocus(-1)}
                 placeholder="还没想到…"
-                placeholderTextColor={mm.colors.inkFaint}
+                placeholderTextColor={mm.colors.inkSoft}
                 style={ei.gInput}
                 accessibilityLabel={`${cur.sense}第 ${i + 1} 样`}
               />
+              {/* ★ 空行右侧笔尖：一眼看出「点这里写」；写过后消失 */}
+              {!on ? <Icon name="pen" size={theme.fontSize.sm} color="rgba(126,166,248,0.85)" strokeWidth={2} /> : null}
             </View>
           );
         })}
@@ -400,6 +406,8 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
 export function EmotionReframe({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
   const [thought, setThought] = useState('');
+  /** ★ 2026-11-29：聚焦高亮（用户反馈输入框看不出能点） */
+  const [focus, setFocus] = useState('' as string);
   const [forList, setForList] = useState<string[]>([]);   // 站在这句话这边的事
   const [againstList, setAgainstList] = useState<string[]>([]); // 不站在这句话这边的事
   const [forDraft, setForDraft] = useState('');
@@ -434,17 +442,26 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
           <>
             <Text style={ei.h1}>心里那句最难听的话，原样写下来</Text>
             <Text style={ei.h1Sub}>不用修饰，它平时怎么响就怎么写</Text>
-            <View style={ei.quoteCard}>
+            <View style={[ei.quoteCard, !thought.trim() && ei.quoteCardEmpty, focus === 'thought' && ei.quoteCardFocus]}>
               <Text style={ei.quoteMeta}>{new Date().getHours().toString().padStart(2, '0')}:{new Date().getMinutes().toString().padStart(2, '0')} 记</Text>
               <TextInput
                 value={thought}
                 onChangeText={setThought}
+                onFocus={() => setFocus('thought')}
+                onBlur={() => setFocus('')}
                 placeholder="「我连这点事都做不好」"
-                placeholderTextColor={mm.colors.inkFaint}
+                placeholderTextColor={mm.colors.inkSoft}
                 style={ei.quoteInput}
                 multiline
                 maxLength={60}
               />
+              {/* ★ 空态提示行：笔尖 + 「点这里写」，明确这是输入区 */}
+              {!thought.trim() ? (
+                <View style={ei.typeHint}>
+                  <Icon name="pen" size={theme.fontSize.xs} color="rgba(199,185,242,0.95)" strokeWidth={2} />
+                  <Text style={ei.typeHintText}>点这里写</Text>
+                </View>
+              ) : null}
             </View>
           </>
         )}
@@ -480,9 +497,11 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
                   <TextInput
                     value={draft}
                     onChangeText={setDraft}
-                    placeholder="再想一条…"
-                    placeholderTextColor={mm.colors.inkFaint}
-                    style={ei.evInput}
+                    onFocus={() => setFocus(isFor ? 'for' : 'against')}
+                    onBlur={() => setFocus('')}
+                    placeholder="+ 再想一条…"
+                    placeholderTextColor={mm.colors.inkSoft}
+                    style={[ei.evInput, focus === (isFor ? 'for' : 'against') && ei.fieldFocus]}
                     onSubmitEditing={() => {
                       const t = draft.trim();
                       if (!t) return;
@@ -544,6 +563,8 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [you, setYou] = useState('');
+  /** ★ 2026-11-29：聚焦行高亮（用户反馈输入框看不出能点） */
+  const [focus, setFocus] = useState(-1);
   const pill = usePhasePill();
 
   const save = () => {
@@ -563,7 +584,7 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
           { v: a, set: setA, i: 1 },
           { v: b, set: setB, i: 2 },
         ].map(({ v, set, i }) => (
-          <View key={i} style={[ei.grRow, v.trim() ? null : ei.grRowEmpty]}>
+          <View key={i} style={[ei.grRow, v.trim() ? null : ei.grRowEmpty, focus === i && ei.grRowFocus]}>
             <View style={[ei.gNum, { backgroundColor: mm.colors.honeySoft }]}>
               <Text style={[ei.gNumText, { color: mm.colors.honeyDeep }]}>{i}</Text>
             </View>
@@ -572,12 +593,16 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
               <TextInput
                 value={v}
                 onChangeText={set}
+                onFocus={() => setFocus(i)}
+                onBlur={() => setFocus(-1)}
                 placeholder={i === 1 ? '中午跟同事一起吃饭，聊了会' : '还没想到…'}
-                placeholderTextColor={mm.colors.inkFaint}
+                placeholderTextColor={mm.colors.inkSoft}
                 style={ei.grInput}
                 accessibilityLabel={`第 ${i} 件顺的事`}
               />
             </View>
+            {/* ★ 空行右侧笔尖：一眼看出「点这里写」；写过后消失 */}
+            {!v.trim() ? <Icon name="pen" size={theme.fontSize.sm} color="rgba(240,196,110,0.9)" strokeWidth={2} /> : null}
           </View>
         ))}
 
@@ -587,16 +612,15 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
             <Text style={[ei.pillText, { color: mm.colors.honeyDeep }]}>这一问才是关键</Text>
           </View>
           <Text style={ei.grKeyTitle}>这件事里，你起了什么作用?</Text>
-          <Text style={ei.grLabel}>你做的</Text>
+          <Text style={ei.grLabelKey}>你做的</Text>
           <TextInput
             value={you}
             onChangeText={setYou}
             placeholder="我先问了她周末去哪"
-            placeholderTextColor={mm.colors.inkFaint}
-            style={ei.grInput}
+            placeholderTextColor="rgba(151,111,26,0.55)"
+            style={ei.grInputLine}
             accessibilityLabel="你起的作用"
           />
-          <View style={ei.grKeyLine} />
           <Text style={ei.grKeyExpl}>写「你做了什么」，比写「发生了什么」有用得多 —— 前者是你带得走的东西。</Text>
         </View>
 
@@ -713,7 +737,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
               value={say}
               onChangeText={setSay}
               placeholder="我现在有点烦，说不清为什么…"
-              placeholderTextColor={mm.colors.inkFaint}
+              placeholderTextColor={mm.colors.inkSoft}
               style={ei.sayInput}
               onSubmitEditing={() => {
                 const q = say.trim();
@@ -790,7 +814,7 @@ export function EmotionCompliment({ onClose }: { onClose: () => void }) {
             value={text}
             onChangeText={setText}
             placeholder={'「昨天你替我接住了那个电话，让我把会开完 —— 那一下我松了一口气。谢谢你后来还问我怎么样。」'}
-            placeholderTextColor={mm.colors.inkFaint}
+            placeholderTextColor={mm.colors.inkSoft}
             style={ei.cmpInput}
             multiline
             maxLength={120}
@@ -897,7 +921,7 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
             value={custom}
             onChangeText={(t) => { setCustom(t); setPicked('__custom'); }}
             placeholder="哪一刻？一句话就行"
-            placeholderTextColor={mm.colors.inkFaint}
+            placeholderTextColor={mm.colors.inkSoft}
             style={ei.svCustomInput}
             maxLength={30}
             accessibilityLabel="自己写的一刻"
@@ -972,7 +996,7 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
             value={text}
             onChangeText={setText}
             placeholder={'「你现在应该已经过了最烦的那阵子。如果还没过，就再等等 —— 我这边也还在走，没有停。」'}
-            placeholderTextColor={mm.colors.inkFaint}
+            placeholderTextColor={mm.colors.inkSoft}
             style={ei.cmpInput}
             multiline
             maxLength={200}
@@ -1165,7 +1189,10 @@ const ei = StyleSheet.create({
     backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.md, paddingHorizontal: theme.sp(3), paddingVertical: theme.sp(2.5), marginBottom: theme.sp(2),
   },
-  gRowEmpty: { borderStyle: 'dashed', backgroundColor: 'transparent' },
+  /* ★ 2026-11-29（用户：输入框看不出能点）：空行不再用虚线透明（几乎看不见），
+     改成 sky 色描边 + 浅色底 + 行尾笔尖 icon，聚焦时再加亮一层 —— 一眼知道「点这里写」。 */
+  gRowEmpty: { borderColor: 'rgba(126,166,248,0.5)', backgroundColor: 'rgba(126,166,248,0.10)' },
+  gRowFocus: { borderColor: mm.colors.skyCore, backgroundColor: 'rgba(126,166,248,0.18)' },
   gNum: { width: theme.sp(5.5), height: theme.sp(5.5), borderRadius: theme.radius.pill, backgroundColor: mm.colors.btnBusyBg, alignItems: 'center', justifyContent: 'center' },
   gNumText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkFaint },
   gInput: { flex: 1, fontSize: theme.fontSize.sm, color: mm.colors.ink, paddingVertical: 0 },
@@ -1183,12 +1210,20 @@ const ei = StyleSheet.create({
   rfLabel: { fontSize: theme.fontSize.xs, color: mm.colors.inkFaint, marginLeft: theme.sp(1) },
   rfLabelOn: { color: mm.colors.limeCore, fontWeight: theme.weight.semibold as never },
   quoteCard: {
-    backgroundColor: theme.colors.cardBgSoft, borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.cardBgSoft, borderWidth: 1, borderColor: 'rgba(199,185,242,0.45)',
+    borderRadius: theme.radius.md,
     padding: theme.space.cardPadCompact, marginBottom: theme.sp(3),
   },
+  /* ★ 2026-11-29：空态紫描边更醒目 + 聚焦加亮；空态下方笔尖提示「点这里写」 */
+  quoteCardEmpty: { borderColor: 'rgba(199,185,242,0.75)', backgroundColor: 'rgba(157,138,240,0.10)' },
+  quoteCardFocus: { borderColor: mm.colors.purpleCore, backgroundColor: 'rgba(157,138,240,0.16)' },
   quoteMeta: { fontSize: theme.fontSize.micro, color: mm.colors.inkFaint, marginBottom: theme.sp(1) },
   quoteText: { fontSize: theme.fontSize.body, lineHeight: theme.fontSize.h2, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
   quoteInput: { fontSize: theme.fontSize.body, lineHeight: theme.fontSize.h2, fontWeight: theme.weight.semibold as never, color: mm.colors.ink, paddingVertical: 0, minHeight: theme.sp(6) },
+  /* ★ 通用「这是输入区」提示行 + 聚焦描边（卡内嵌输入共用） */
+  typeHint: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(1), marginTop: theme.sp(1.5) },
+  typeHintText: { fontSize: theme.fontSize.xs, color: mm.colors.inkFaint },
+  fieldFocus: { borderColor: mm.colors.skyCore, backgroundColor: 'rgba(126,166,248,0.16)' },
   evCard: {
     backgroundColor: theme.colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.card, padding: theme.space.cardPadCompact, marginBottom: theme.sp(2.5),
@@ -1199,7 +1234,12 @@ const ei = StyleSheet.create({
   evItem: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2), paddingVertical: theme.sp(1) },
   evDot: { width: theme.sp(1.5), height: theme.sp(1.5), borderRadius: theme.radius.pill },
   evText: { flex: 1, fontSize: theme.fontSize.sm, lineHeight: theme.fs(19), color: mm.colors.inkSoft },
-  evInput: { fontSize: theme.fontSize.sm, color: mm.colors.ink, paddingVertical: theme.sp(1) },
+  /* ★ 2026-11-29：补充输入从裸文本改成可见输入区（描边 + 浅底） */
+  evInput: {
+    fontSize: theme.fontSize.sm, color: mm.colors.ink, paddingVertical: theme.sp(1.5), paddingHorizontal: theme.sp(2.5),
+    marginTop: theme.sp(1), borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: theme.radius.sm,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
 
   /* 感恩 */
   grRow: {
@@ -1207,10 +1247,19 @@ const ei = StyleSheet.create({
     backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.md, paddingHorizontal: theme.sp(3), paddingVertical: theme.sp(2.5), marginBottom: theme.sp(2),
   },
-  grRowEmpty: { borderStyle: 'dashed', backgroundColor: 'transparent' },
+  /* ★ 2026-11-29（用户：输入框看不出能点）：空行不再虚线透明，改 honey 色描边 + 浅底 + 行尾笔尖 */
+  grRowEmpty: { borderColor: 'rgba(240,196,110,0.55)', backgroundColor: 'rgba(240,196,110,0.10)' },
+  grRowFocus: { borderColor: mm.colors.honeyCore, backgroundColor: 'rgba(240,196,110,0.18)' },
   grBody: { flex: 1 },
   grLabel: { fontSize: theme.fontSize.micro, color: mm.colors.inkFaint, marginBottom: theme.sp(0.5) },
+  /* ★ 浅色蜜黄卡（grKey）上的标签：白系 inkFaint 看不见，用深蜜色 */
+  grLabelKey: { fontSize: theme.fontSize.micro, color: 'rgba(151,111,26,0.85)', marginBottom: theme.sp(0.5) },
   grInput: { fontSize: theme.fontSize.sm, color: mm.colors.ink, paddingVertical: 0 },
+  /* ★ grKey 里的「你起了什么作用」输入：下划线示意输入区（浅色蜜黄卡上用深蜜字，白字看不见） */
+  grInputLine: {
+    fontSize: theme.fontSize.sm, color: '#3F3418', paddingVertical: theme.sp(1),
+    borderBottomWidth: 1, borderColor: 'rgba(185,138,46,0.55)', marginBottom: theme.sp(1.5),
+  },
   grKey: {
     backgroundColor: mm.colors.honeyTint, borderWidth: 1, borderColor: mm.colors.honeyMid,
     borderRadius: theme.radius.card, padding: theme.space.cardPadCompact, marginTop: theme.sp(1), marginBottom: theme.sp(1),
@@ -1252,7 +1301,13 @@ const ei = StyleSheet.create({
     backgroundColor: theme.colors.cardBg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.card, padding: theme.space.cardPadCompact, marginBottom: theme.sp(2.5),
   },
-  cmpInput: { fontSize: theme.fontSize.body, lineHeight: theme.fontSize.h2, color: mm.colors.ink, paddingVertical: theme.sp(1), minHeight: theme.sp(14), textAlignVertical: 'top' },
+  /* ★ 2026-11-29：大段书写输入改成内嵌输入区（描边 + 浅底），一眼知道点进来写 */
+  cmpInput: {
+    fontSize: theme.fontSize.body, lineHeight: theme.fontSize.h2, color: mm.colors.ink,
+    paddingVertical: theme.sp(2), paddingHorizontal: theme.sp(2.5), minHeight: theme.sp(14), textAlignVertical: 'top',
+    borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: theme.radius.sm,
+    backgroundColor: 'rgba(255,255,255,0.06)', marginTop: theme.sp(1),
+  },
   cmpLine: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.cardBorder, marginVertical: theme.sp(1.5) },
   cmpHint: { fontSize: theme.fontSize.xs, lineHeight: theme.fs(17), color: mm.colors.inkSoft },
   cmpOk: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.sp(1.5), marginTop: theme.sp(1) },
@@ -1266,6 +1321,7 @@ const ei = StyleSheet.create({
   svChipTextOn: { color: mm.colors.limeDeep, fontWeight: theme.weight.semibold as never },
   svCustomInput: {
     fontSize: theme.fontSize.sm, color: mm.colors.ink, backgroundColor: theme.colors.cardBgSoft,
+    borderWidth: 1, borderColor: 'rgba(240,196,110,0.55)',
     borderRadius: theme.radius.md, paddingHorizontal: theme.sp(3), paddingVertical: theme.sp(2), marginBottom: theme.sp(2),
   },
   svRingWrap: { alignItems: 'center', justifyContent: 'center', marginVertical: theme.sp(3) },
