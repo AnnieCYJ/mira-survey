@@ -1090,12 +1090,9 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
       <View style={mm_m.sheet}>
           <View style={mm_m.grabber} />
           {/* 头部 */}
-          {/* 头部（★ v169 用户：右上角 ✕ 直接进重拍，不再只是关面板） */}
+          {/* 头部（★ v170 用户：右上角 ✕ 移除，✓/✕ 只保留图片正下方一对） */}
           <View style={mm_m.head}>
             <Text style={mm_m.title}>这餐分析</Text>
-            <TouchableOpacity activeOpacity={0.7} onPress={onRetake} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }} accessibilityRole="button" accessibilityLabel="重拍">
-              <Icon name="close" size={18} color={mm.colors.ink} strokeWidth={2.2} />
-            </TouchableOpacity>
           </View>
 
           <ScrollView style={mm_m.scroll} contentContainerStyle={mm_m.scrollContent} showsVerticalScrollIndicator={false} bounces>
@@ -1103,6 +1100,20 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
             {photoUri ? (
               <Image source={{ uri: photoUri }} style={mm_m.photo} resizeMode="cover" />
             ) : null}
+
+            {/* ★ v170（用户）：✓/✕ 紧贴图片正下方，大按钮好点 —— 重拍=✕ 重拍，确认=✓ 确认记录 */}
+            <View style={mm_m.btnRow}>
+              <TouchableOpacity activeOpacity={0.7} style={mm_m.retake} onPress={onRetake} accessibilityRole="button" accessibilityLabel="重拍">
+                <Icon name="close" size={20} color={mm.colors.ink} strokeWidth={2.2} />
+                <Text style={mm_m.retakeText}>重拍</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} style={{ flex: 1.6 }} onPress={onUnderstood} accessibilityRole="button" accessibilityLabel="确认记录">
+                <LinearGradient colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={mm_m.understoodGrad}>
+                  <Icon name="check" size={20} color={mm.colors.btnTextOnGrad} strokeWidth={2.4} />
+                  <Text style={mm_m.understoodText}>确认记录</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
 
             {/* 吃了什么 */}
             <Text style={mm_m.sectionTitle}>吃了什么</Text>
@@ -1163,20 +1174,6 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
               <Text key={i} style={mm_m.adviceLine}>· {a}</Text>
             ))}
           </ScrollView>
-
-          {/* 底部操作（★ v169 用户：✓/✕ 放底部、加大、好点；✕ 直接进重拍） */}
-          <View style={mm_m.btnRow}>
-            <TouchableOpacity activeOpacity={0.7} style={mm_m.retake} onPress={onRetake} accessibilityRole="button" accessibilityLabel="重拍">
-              <Icon name="close" size={20} color={mm.colors.ink} strokeWidth={2.2} />
-              <Text style={mm_m.retakeText}>重拍</Text>
-            </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.7} style={{ flex: 1.6 }} onPress={onUnderstood} accessibilityRole="button" accessibilityLabel="确认记录">
-              <LinearGradient colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={mm_m.understoodGrad}>
-                <Icon name="check" size={20} color={mm.colors.btnTextOnGrad} strokeWidth={2.4} />
-                <Text style={mm_m.understoodText}>确认记录</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
         </View>
       </BottomSheetOverlay>
   );
@@ -1226,7 +1223,7 @@ const mm_m = StyleSheet.create({
   verdictPhase: { marginTop: theme.sp(2), paddingTop: theme.sp(2), borderTopWidth: 1, borderTopColor: theme.colors.ui.borderSoft },
   verdictPhaseText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.medium as never, color: mm.colors.inkFaint },
   adviceLine: { fontSize: theme.fontSize.sm, lineHeight: theme.fontSize.lg, color: mm.colors.inkSoft, marginTop: theme.sp(1) },
-  btnRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginTop: theme.sp(3) },
+  btnRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginTop: 0, marginBottom: theme.sp(1) },
   /* ★ v169（用户）：✓/✕ 加大好点 —— 重拍带 ✕ 图标、确认记录带 ✓ 图标，高度加大、字升 body/ink */
   retake: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5),
