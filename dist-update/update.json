@@ -1,9 +1,9 @@
 {
-  "versionCode": 170,
-  "versionName": "1.6.18",
-  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.18-pro-20261129.apk",
-  "sizeBytes": 87472246,
-  "sha256": "bb2ca3f3b82d08e0dacd388d8ba0bf236104c0db1f7f3895872a28f844dd02a3",
-  "notes": "v170 发布前全量回归版：工具页三卡精简、情绪调节弹窗统一、食品识别拍照与上滑分析面板修复、日历/全文展开/日回顾联动、呼吸页全屏遮罩。本版为 1.6.18（170）。",
-  "releasedAt": "2026-11-29T13:25:39.023Z"
+  "versionCode": 177,
+  "versionName": "1.6.25",
+  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.25-pro-20261130.apk",
+  "sizeBytes": 86998345,
+  "sha256": "82a9df1375ee20cdda441c9876593e80e7f07042533b229f7be8a2cc0f9143cd",
+  "notes": "v177/1.6.25：完成反馈体系（情绪练习/饮食记录完成卡+撒花+真实指标对比）、呼吸轮数/冥想时长选择器、工具页更名「行动」、睡前呼吸与细雨背景换新、ANR 递归修复（v173 起）。",
+  "releasedAt": "2026-11-29T16:23:50.353Z"
 }

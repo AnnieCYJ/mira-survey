@@ -40,30 +40,65 @@ export default function MeditationPlayer({ track, onClose }: Props) {
 
   // ★ 2026-10-13：进入即快照当前状态，完成时再取一次做前后对比
   const ring = useRingState();
-  const beforeRef = useRef<{ level: string | null; value: number | null } | null>(null);
+  const beforeRef = useRef<{
+    level: string | null;
+    value: number | null;
+    metrics: { hr: number | null; spo2: number | null; hrv: number | null; rr: number | null };
+  } | null>(null);
   if (beforeRef.current === null && track && ring?.curveStatus) {
     beforeRef.current = {
       level: ring.curveStatus.level ?? null,
       value: typeof ring.curveStatus.value === 'number' ? ring.curveStatus.value : null,
+      metrics: {
+        hr: ring.metrics?.hr ?? null, spo2: ring.metrics?.spo2 ?? null,
+        hrv: ring.metrics?.hrv ?? null, rr: ring.metrics?.rr ?? null,
+      },
     };
   }
 
   const [done, setDone] = useState(false);
   const [doneSummary, setDoneSummary] = useState('');
   const [doneTitle, setDoneTitle] = useState('');
+  // ★ 2026-11-29：用户可选的冥想时长（3/5/10 分钟），顶部常驻选择器
+  const [durationMin, setDurationMin] = useState(5);
+  const [secondsLeft, setSecondsLeft] = useState(5 * 60);
+  const DURATION_OPTIONS = [3, 5, 10];
+  const completedRef = useRef(false);
+  const changeDuration = (m: number) => {
+    if (m === durationMin) return;
+    setDurationMin(m);
+    setSecondsLeft(m * 60);
+  };
+  const [metricDiffs, setMetricDiffs] = useState<Array<{ label: string; before: string; after: string; down: boolean }>>([]);
 
   const handleComplete = () => {
+    if (completedRef.current) return;
+    completedRef.current = true;
     const after = ring.curveStatus;
     const b = beforeRef.current ?? { level: null, value: null };
     const aLevel = after?.level ?? null;
     const aVal = typeof after?.value === 'number' ? after.value : null;
     const summary = stateChangeLine(b.level, aLevel, b.value, aVal);
-    addBreathCompletion('meditate', `${track?.title ?? '冥想'} · 听完`, {
+    // ★ 真实指标数值前后对比（只显示前后都有值且变化的）
+    const diffs: Array<{ label: string; before: string; after: string; down: boolean }> = [];
+    const defs: Array<{ key: 'hr' | 'hrv' | 'spo2' | 'rr'; label: string }> = [
+      { key: 'hr', label: '心率' }, { key: 'hrv', label: 'HRV' },
+      { key: 'spo2', label: '血氧' }, { key: 'rr', label: '呼吸率' },
+    ];
+    for (const d of defs) {
+      const bv = (b as any).metrics?.[d.key] ?? null;
+      const av = ring.metrics?.[d.key] ?? null;
+      if (bv == null || av == null || !Number.isFinite(bv) || !Number.isFinite(av)) continue;
+      if (Math.abs(av - bv) < 1) continue;
+      diffs.push({ label: d.label, before: String(Math.round(bv)), after: String(Math.round(av)), down: av < bv });
+    }
+    setMetricDiffs(diffs);
+    addBreathCompletion('meditate', `${track?.title ?? '冥想'} · ${durationMin} 分钟`, {
       stateBefore: b.level,
       stateAfter: aLevel,
       valueBefore: b.value,
       valueAfter: aVal,
-      minutes: null,
+      minutes: durationMin,
     });
     setDoneTitle(track?.title ?? '冥想');
     setDoneSummary(summary);
@@ -112,6 +147,22 @@ export default function MeditationPlayer({ track, onClose }: Props) {
     };
   }, [track?.id]);
 
+  // ★ 2026-11-29：按用户所选时长倒计时（播放时递减，暂停时停），到 0 弹完成卡
+  useEffect(() => {
+    if (!playing || done) return;
+    const t = setInterval(() => {
+      setSecondsLeft((s) => {
+        if (s <= 1) {
+          clearInterval(t);
+          handleComplete();
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [playing, done]);
+
   useEffect(() => () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
   }, []);
@@ -157,11 +208,30 @@ export default function MeditationPlayer({ track, onClose }: Props) {
             <Text style={styles.subtitle}>{track.subtitle}</Text>
           </View>
 
+          {/* ★ 2026-11-29：顶部常驻时长选择——明显、随时可改，带引导语 */}
+          <View style={styles.durationPicker}>
+            <Text style={styles.durationHint}>想冥想多久？随时可以调整</Text>
+            <View style={styles.durationOptions}>
+              {DURATION_OPTIONS.map((m) => (
+                <Pressable
+                  key={m}
+                  onPress={() => changeDuration(m)}
+                  style={[styles.durationChip, m === durationMin && styles.durationChipOn]}
+                  accessibilityLabel={`${m} 分钟`}
+                >
+                  <Text style={[styles.durationChipText, m === durationMin && styles.durationChipTextOn]}>{m} 分钟</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
           {/* 中部留白：让风景主体露出来 */}
           <View style={{ flex: 1 }} />
 
-          {/* 循环状态 */}
-          <Text style={styles.loopHint}>{track.loop ? '∞ 循环播放' : '单次播放'}</Text>
+          {/* 剩余时间 + 循环状态 */}
+          <Text style={styles.loopHint}>
+            {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} 剩余 · {track.loop ? '∞ 循环音' : '单次音'}
+          </Text>
 
           {/* 播放/暂停（合并为一个玻璃开关） */}
           <View style={styles.controls}>
@@ -180,6 +250,17 @@ export default function MeditationPlayer({ track, onClose }: Props) {
             <View style={styles.doneBadge}><Text style={styles.doneCheck}>✓</Text></View>
             <Text style={styles.doneTitle}>完成 · {doneTitle}</Text>
             <Text style={styles.doneLine}>{doneSummary}</Text>
+            {metricDiffs.length > 0 && (
+              <View style={styles.doneMetricBox}>
+                {metricDiffs.map((d) => (
+                  <View key={d.label} style={styles.doneMetricRow}>
+                    <Text style={styles.doneMetricLabel}>{d.label}</Text>
+                    <Text style={styles.doneMetricArrow}>{d.before} → </Text>
+                    <Text style={[styles.doneMetricAfter, d.down && styles.doneMetricDown]}>{d.after}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         </View>
       )}
@@ -212,6 +293,17 @@ const styles = StyleSheet.create({
     letterSpacing: 1, marginBottom: theme.space.md,
     textShadowColor: theme.colors.ui.black35, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
+  // ★ 2026-11-29：顶部常驻时长选择器
+  durationPicker: { alignItems: 'center', marginTop: theme.space.sm, zIndex: 10 },
+  durationHint: { fontSize: 13, color: theme.colors.ui.white75, marginBottom: 8 },
+  durationOptions: { flexDirection: 'row', gap: 10 },
+  durationChip: {
+    paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18,
+    backgroundColor: theme.colors.ui.white12, borderWidth: 1, borderColor: theme.colors.ui.white25,
+  },
+  durationChipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  durationChipText: { fontSize: 14, color: theme.colors.ui.white85 },
+  durationChipTextOn: { color: '#1B2440', fontWeight: '600' as any },
   controls: { justifyContent: 'center', alignItems: 'center', marginBottom: theme.space.md },
   playBtn: {
     width: 64, height: 64, borderRadius: theme.radius.xl,
@@ -236,4 +328,10 @@ const styles = StyleSheet.create({
   doneCheck: { color: theme.colors.ui.onGlassInk, fontSize: theme.fontSize.stat, fontWeight: '700' },
   doneTitle: { color: theme.colors.textWhite, fontSize: theme.fontSize.lg, fontWeight: '600' as any, textAlign: 'center' },
   doneLine: { color: theme.colors.ui.white92, fontSize: theme.fontSize.body, lineHeight: 22, marginTop: 12, textAlign: 'center' },
+  doneMetricBox: { width: '100%', marginTop: 14, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12 },
+  doneMetricRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
+  doneMetricLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, width: 56 },
+  doneMetricArrow: { color: 'rgba(255,255,255,0.55)', fontSize: 14, flex: 1 },
+  doneMetricAfter: { color: '#C9E88A', fontSize: 15, fontWeight: '600' as any },
+  doneMetricDown: { color: '#F2B8D0' },
 });

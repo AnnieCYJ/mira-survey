@@ -49,7 +49,16 @@ export default function BreathingPlayer({
   const [playing, setPlaying] = useState(true); // ★ 夜改：进入即自动开始，无需先点播放
   const soundRef = useRef<Audio.Sound | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // ★ 夜改：当前轮次（来自引擎 onComplete），跑满 rounds 即完成
+  // ★ 2026-11-29：轮数改为用户可选（3/5/8 轮），顶部常驻选择器
+  const [targetRounds, setTargetRounds] = useState(rounds || DEFAULT_ROUNDS);
+  const ROUND_OPTIONS = [3, 5, 8];
+  const changeRounds = (n: number) => {
+    if (n === targetRounds) return;
+    setTargetRounds(n);
+    // 若已完成轮数已达/超过新目标，重置计数避免立刻误判完成
+    if (round >= n) { setRound(0); doneRef.current = false; }
+  };
+  // ★ 夜改：当前轮次（来自引擎 onComplete），跑满 targetRounds 即完成
   const [round, setRound] = useState(0);
   const doneRef = useRef(false);
 
@@ -58,11 +67,19 @@ export default function BreathingPlayer({
   // 始终持有最新 ring（引擎 onComplete 闭包会过期，完成时要用「当下」状态做对比）
   const ringRef = useRef(ring);
   ringRef.current = ring;
-  const beforeRef = useRef<{ level: string | null; value: number | null } | null>(null);
+  const beforeRef = useRef<{
+    level: string | null;
+    value: number | null;
+    metrics: { hr: number | null; spo2: number | null; hrv: number | null; rr: number | null };
+  } | null>(null);
   if (beforeRef.current === null && ring?.curveStatus) {
     beforeRef.current = {
       level: ring.curveStatus.level ?? null,
       value: typeof ring.curveStatus.value === 'number' ? ring.curveStatus.value : null,
+      metrics: {
+        hr: ring.metrics?.hr ?? null, spo2: ring.metrics?.spo2 ?? null,
+        hrv: ring.metrics?.hrv ?? null, rr: ring.metrics?.rr ?? null,
+      },
     };
   }
 
@@ -70,20 +87,24 @@ export default function BreathingPlayer({
   const [done, setDone] = useState(false);
   const [doneSummary, setDoneSummary] = useState('');
   const [doneTitle, setDoneTitle] = useState('');
+  const [metricDiffs, setMetricDiffs] = useState<Array<{ label: string; before: string; after: string; down: boolean }>>([]);
 
   // ★ 夜改：防御性取值 —— useRingState 运行时可能返回 curveStatus 为 null 的状态，
   //   原 `ring.curveStatus` 直接取会在完成时抛「Cannot read property 'curveStatus' of null」，
   //   导致 setDone 永远到不了、卡片和撒花不弹。
   const handleComplete = () => {
     const status = ringRef.current?.curveStatus ?? null;
-    const b = beforeRef.current ?? { level: null, value: null };
+    const b = beforeRef.current ?? {
+      level: null, value: null,
+      metrics: { hr: null, spo2: null, hrv: null, rr: null },
+    };
     const aLevel = status?.level ?? null;
     const aVal = typeof status?.value === 'number' ? status.value : null;
     const summary = stateChangeLine(b.level, aLevel, b.value, aVal);
     const roundSec = pattern.inhale + pattern.hold1 + pattern.exhale + pattern.hold2;
-    const minutes = Math.max(1, Math.round((rounds * roundSec) / 60));
+    const minutes = Math.max(1, Math.round((targetRounds * roundSec) / 60));
     // ★ 二十改：完整做完才记录（中途退出不记）；这里同时存前后状态供完成卡 / 日历卡
-    addBreathCompletion('breath', `${pattern.label} · 做完 ${rounds} 轮`, {
+    addBreathCompletion('breath', `${pattern.label} · 做完 ${targetRounds} 轮`, {
       completionId,
       stateBefore: b.level,
       stateAfter: aLevel,
@@ -91,6 +112,21 @@ export default function BreathingPlayer({
       valueAfter: aVal,
       minutes,
     });
+    // ★ 2026-11-29：真实指标前后数值对比（只显示前后都有值且变化的，不编造）
+    const diffs: Array<{ label: string; before: string; after: string; down: boolean }> = [];
+    const nowMetrics = ringRef.current?.metrics;
+    const metricDefs: Array<{ key: 'hr' | 'hrv' | 'spo2' | 'rr'; label: string }> = [
+      { key: 'hr', label: '心率' }, { key: 'hrv', label: 'HRV' },
+      { key: 'spo2', label: '血氧' }, { key: 'rr', label: '呼吸率' },
+    ];
+    for (const d of metricDefs) {
+      const bv = b.metrics?.[d.key] ?? null;
+      const av = nowMetrics?.[d.key] ?? null;
+      if (bv == null || av == null || !Number.isFinite(bv) || !Number.isFinite(av)) continue;
+      if (Math.abs(av - bv) < 1) continue;
+      diffs.push({ label: d.label, before: String(Math.round(bv)), after: String(Math.round(av)), down: av < bv });
+    }
+    setMetricDiffs(diffs);
     setDoneTitle(pattern.label);
     setDoneSummary(summary);
     setDone(true);
@@ -105,7 +141,7 @@ export default function BreathingPlayer({
   // ★ 夜改：引擎每跑完一轮回调 count；到达目标轮数即完成（只触发一次）
   const onEngineComplete = (count: number) => {
     setRound(count);
-    if (count >= rounds && !doneRef.current) {
+    if (count >= targetRounds && !doneRef.current) {
       doneRef.current = true;
       handleComplete();
     }
@@ -176,9 +212,26 @@ export default function BreathingPlayer({
           />
         </View>
 
-        {/* 轮次进度（★ 夜改：取代原 duration 倒数，跑满 rounds 即弹完成卡） */}
+        {/* ★ 2026-11-29：顶部常驻轮数选择——明显、随时可改，带引导语 */}
+        <View style={styles.roundPicker}>
+          <Text style={styles.roundHint}>想做几轮？随时可以调整</Text>
+          <View style={styles.roundOptions}>
+            {ROUND_OPTIONS.map((n) => (
+              <Pressable
+                key={n}
+                onPress={() => changeRounds(n)}
+                style={[styles.roundChip, n === targetRounds && styles.roundChipOn]}
+                accessibilityLabel={`${n} 轮`}
+              >
+                <Text style={[styles.roundChipText, n === targetRounds && styles.roundChipTextOn]}>{n} 轮</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        {/* 轮次进度（跑满 targetRounds 即弹完成卡） */}
         <Text style={styles.timer}>
-          第 {Math.min(round + 1, rounds)} / 共 {rounds} 轮
+          第 {Math.min(round + 1, targetRounds)} / 共 {targetRounds} 轮
         </Text>
 
         {/* 控制（开始/暂停合并为一个开关） */}
@@ -197,8 +250,19 @@ export default function BreathingPlayer({
         <View style={styles.doneCard}>
           <View style={styles.doneBadge}><Text style={styles.doneCheck}>✓</Text></View>
           <Text style={styles.doneTitle}>完成 · {doneTitle}</Text>
-          <Text style={styles.doneSub}>{rounds} 轮 · 放松练习</Text>
+          <Text style={styles.doneSub}>{targetRounds} 轮 · 放松练习</Text>
           <Text style={styles.doneLine}>{doneSummary}</Text>
+          {metricDiffs.length > 0 && (
+            <View style={styles.doneMetricBox}>
+              {metricDiffs.map((d) => (
+                <View key={d.label} style={styles.doneMetricRow}>
+                  <Text style={styles.doneMetricLabel}>{d.label}</Text>
+                  <Text style={styles.doneMetricArrow}>{d.before} → </Text>
+                  <Text style={[styles.doneMetricAfter, d.down && styles.doneMetricDown]}>{d.after}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       </View>
     )}
@@ -227,6 +291,17 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', marginBottom: theme.space.xl, zIndex: 10 },
   title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium as any, color: theme.colors.textWhite, textShadowColor: theme.colors.ui.black30, textShadowRadius: 8 },
   subtitle: { fontSize: theme.fontSize.body, color: theme.colors.ui.white85, marginTop: 4, textShadowColor: theme.colors.ui.black30, textShadowRadius: 6 },
+  // ★ 2026-11-29：顶部常驻轮数选择器
+  roundPicker: { alignItems: 'center', marginBottom: theme.space.sm, zIndex: 10 },
+  roundHint: { fontSize: 13, color: theme.colors.ui.white75, marginBottom: 8 },
+  roundOptions: { flexDirection: 'row', gap: 10 },
+  roundChip: {
+    paddingVertical: 8, paddingHorizontal: 18, borderRadius: 18,
+    backgroundColor: theme.colors.ui.white12, borderWidth: 1, borderColor: theme.colors.ui.white25,
+  },
+  roundChipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  roundChipText: { fontSize: 14, color: theme.colors.ui.white85 },
+  roundChipTextOn: { color: '#1B2440', fontWeight: '600' as any },
   engineWrap: { alignItems: 'center', justifyContent: 'center', flex: 1 },
   timer: {
     fontSize: theme.fontSize.card, fontWeight: theme.weight.medium as any,
@@ -257,4 +332,10 @@ const styles = StyleSheet.create({
   doneTitle: { color: theme.colors.textWhite, fontSize: theme.fontSize.lg, fontWeight: '600' as any, textAlign: 'center' },
   doneSub: { color: theme.colors.ui.white70, fontSize: theme.fontSize.xs, marginTop: 4, textAlign: 'center' },
   doneLine: { color: theme.colors.ui.white92, fontSize: theme.fontSize.body, lineHeight: 22, marginTop: 12, textAlign: 'center' },
+  doneMetricBox: { width: '100%', marginTop: 14, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12 },
+  doneMetricRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
+  doneMetricLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, width: 56 },
+  doneMetricArrow: { color: 'rgba(255,255,255,0.55)', fontSize: 14, flex: 1 },
+  doneMetricAfter: { color: '#C9E88A', fontSize: 15, fontWeight: '600' as any },
+  doneMetricDown: { color: '#F2B8D0' },
 });

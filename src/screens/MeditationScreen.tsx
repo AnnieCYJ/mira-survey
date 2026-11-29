@@ -409,7 +409,7 @@ export default function MeditationScreen() {
       />
       <ScreenContainer compactTop scrollY={scrollY} topFadeColor={theme.colors.bgTop}>
         <Animated.View style={{ opacity: headOpacity, transform: [{ translateY: headLift }] }}>
-          <Text style={styles.title}>Tools</Text>
+          <Text style={styles.title}>行动</Text>
           <Text style={styles.subtitle}>小的改变积累起来也很了不起</Text>
         </Animated.View>
 

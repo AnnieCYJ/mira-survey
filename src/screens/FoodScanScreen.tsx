@@ -25,6 +25,7 @@ import {
 import { analyzeElements, ELEMENT_META, type ElementKey } from '../lib/mealAnalysis';
 import { logSelfReport } from '../data/selfReportLog';
 import { useRingState } from '../hooks/useRingState';
+import { useCompletionFeedback } from '../components/CompletionFeedbackProvider';
 import { loadLastViewDate, saveLastViewDate } from '../lib/lastViewDate';
 import { loadCycleLog } from '../data/cycleLog';
 import { useShowCycle, GENERAL_PHASE_LABEL } from '../data/cycleScope';
@@ -125,6 +126,8 @@ export default function FoodScanScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const ring = useRingState();
+  const fb = useCompletionFeedback();
+  useEffect(() => { fb.begin(); }, []); // ★ 2026-11-29：进入时抓快照，保存成功后弹真实指标反馈
   // ★ 本轮（用户）：从回顾·日点饮食卡进来会带 focusDate，直接定位到那一餐所在的日期
   const route = useRoute<RouteProp<{
     FoodScan: {
@@ -360,6 +363,8 @@ export default function FoodScanScreen() {
     setPicked(new Set());
     setPhotoUri(null);
     setMode('home');
+    // ★ 2026-11-29：保存成功后撒花+反馈卡（真实指标对比，口径诚实不打分）
+    fb.show({ title: '记下这一餐', subtitle: `${total} 千卡 · 吃进肚子的，身体都记得`, autoCloseMs: 3000 });
   };
 
   /* ★ 本轮：餐食分析卡「了解了」→ 保存这餐并关闭弹卡回主页；「重拍」→ 关弹卡重新拍照

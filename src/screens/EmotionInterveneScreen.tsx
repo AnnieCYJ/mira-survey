@@ -29,8 +29,25 @@ import Icon from '../components/Icon';
 import EmotionHistorySheet from '../components/EmotionHistorySheet';
 import { RingBle } from '../ble/RingBleManager';
 import { addInterventionEntry, ensureInterventionLogLoaded } from '../data/interventionLog';
+import { useCompletionFeedback } from '../components/CompletionFeedbackProvider';
 
 type Nav = ReturnType<typeof useNavigation<any>>;
+
+/* ★ 2026-11-29：情绪练习进入时抓指标快照，完成时统一弹「撒花+真实指标对比」反馈卡。
+   每个练习组件挂载即 begin，完成时调 completeWithFeedback(title, kind, ...)。
+   口径：只陈述真实指标变化，不打分/评级（品牌铁律）。 */
+function useBeginOnMount() {
+  const fb = useCompletionFeedback();
+  useEffect(() => { fb.begin(); }, []); // 只在挂载抓一次
+  return fb;
+}
+function completeWithFeedback(
+  fb: ReturnType<typeof useCompletionFeedback>,
+  kind: string, title: string, content?: string,
+) {
+  addInterventionEntry(kind as any, title, content);
+  fb.show({ title: title.split(' · ')[0] || title });
+}
 
 /* ★ 2026-11-29（v158）：弹窗打开后，光标自动落进第一个输入框并弹起键盘。
    延迟 350ms —— 等弹窗 240ms 上滑动画走完再聚焦，避免键盘弹出和滑入动画打架。 */
@@ -346,6 +363,7 @@ const GROUND_STEPS = [
 ];
 
 export function EmotionGrounding({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [step, setStep] = useState(0);
   /** 每步的输入：grounding[step][slot] */
   const [vals, setVals] = useState<string[][]>(GROUND_STEPS.map((s) => Array.from({ length: s.n }, () => '')));
@@ -373,7 +391,7 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
         })
         .filter(Boolean)
         .join('\n');
-      addInterventionEntry('grounding', `缓一缓 · 写下 ${total} 样`, content || undefined);
+      completeWithFeedback(fb, 'grounding', `缓一缓 · 写下 ${total} 样`, content || undefined);
       onClose();
     }
   };
@@ -441,6 +459,7 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
    ② 换个说法 · 认知重构三步（紫）
    ══════════════════════════════════════════════════════════ */
 export function EmotionReframe({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [step, setStep] = useState(0);
   const [thought, setThought] = useState('');
   /** ★ 2026-11-29：聚焦高亮（用户反馈输入框看不出能点） */
@@ -462,7 +481,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
       thought.trim() ? `原话：${thought.trim()}` : '',
       reframe.trim() ? `换个说法：${reframe.trim()}` : '',
     ].filter(Boolean).join('\n');
-    addInterventionEntry('reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`, content || undefined);
+    completeWithFeedback(fb, 'reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`, content || undefined);
     onClose();
   };
 
@@ -606,6 +625,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
    ③ 睡前记两笔 · 感恩（honey 蜜；第三问是主位）
    ══════════════════════════════════════════════════════════ */
 export function EmotionGratitude({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [you, setYou] = useState('');
@@ -622,11 +642,7 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
       b.trim() ? `发生的②：${b.trim()}` : '',
       you.trim() ? `你做的：${you.trim()}` : '',
     ].filter(Boolean).join('\n');
-    addInterventionEntry(
-      'gratitude',
-      `睡前记两笔 · ${you.trim() ? '写了你做的' : first ? `「${first}…」` : '空过一次'}`,
-      content || undefined,
-    );
+    completeWithFeedback(fb, 'gratitude', `睡前记两笔 · ${you.trim() ? '写了你做的' : first ? `「${first}…」` : '空过一次'}`, content || undefined);
     onClose();
   };
 
@@ -702,6 +718,7 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
 const WALK_SECONDS = 180;
 
 export function EmotionActivate({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const navigation = useNavigation<Nav>();
   const [walking, setWalking] = useState(false);
   const [left, setLeft] = useState(WALK_SECONDS);
@@ -725,7 +742,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
           setWalking(false);
           setDoneWalk(true);
           try { hrAfter.current = RingBle.getState()?.metrics?.hr ?? null; } catch { hrAfter.current = null; }
-          addInterventionEntry('activate', '动一动 · 3 分钟走完');
+          completeWithFeedback(fb, 'activate', '动一动 · 3 分钟走完');
           return 0;
         }
         return s - 1;
@@ -840,18 +857,19 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
    ⑤ 夸一个人 · 具体化赞美（rose 粉；2 分钟）
    ══════════════════════════════════════════════════════════ */
 export function EmotionCompliment({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [text, setText] = useState('');
   const firstInputRef = useFirstInputFocus();
   const specific = text.trim().length >= 12; // 说到具体的事才提示可发
 
   const saveOnly = () => {
     // ★ 2026-11-29（v159）：带上写的那句话摘要；v160：完整原文保留
-    if (text.trim()) addInterventionEntry('compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`, text.trim());
+    if (text.trim()) completeWithFeedback(fb, 'compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`, text.trim());
     onClose();
   };
   const copyAndGo = () => {
     try { Clipboard.setString(text.trim()); } catch { /* 复制失败不阻塞 */ }
-    if (text.trim()) addInterventionEntry('compliment', '夸一个人 · 复制去发了', text.trim());
+    if (text.trim()) completeWithFeedback(fb, 'compliment', '夸一个人 · 复制去发了', text.trim());
     onClose();
   };
 
@@ -904,6 +922,7 @@ const SAVOR_SECONDS = 20;
 const SAVOR_CHIPS = ['一口热的', '晒到了太阳', '有人等我回家'];
 
 export function EmotionSavoring({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [picked, setPicked] = useState<string | null>(null);
   const [custom, setCustom] = useState('');
   const [editingCustom, setEditingCustom] = useState(false);
@@ -929,7 +948,7 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     const what = (picked === '__custom' ? custom.trim() : picked) || '那一刻';
-    addInterventionEntry('savoring', `品味小事 · ${what.slice(0, 12)}`, what); // v160：完整原文
+    completeWithFeedback(fb, 'savoring', `品味小事 · ${what.slice(0, 12)}`, what); // v160：完整原文
     onClose();
   };
 
@@ -1027,6 +1046,7 @@ function futureDate(): string {
 }
 
 export function EmotionFuture({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [text, setText] = useState('');
   const firstInputRef = useFirstInputFocus();
   const openOn = useMemo(futureDate, []);
@@ -1034,11 +1054,7 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
   const seal = () => {
     // ★ 2026-11-29（v159）：带上信的开头摘要；v160：完整原文保留
     const excerpt = text.trim().slice(0, 14);
-    addInterventionEntry(
-      'future',
-      `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`,
-      text.trim() || undefined,
-    );
+    completeWithFeedback(fb, 'future', `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`, text.trim() || undefined);
     onClose();
   };
 
@@ -1089,6 +1105,7 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
 const OUT_SECONDS = 600;
 
 export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
+  const fb = useBeginOnMount();
   const [left, setLeft] = useState(OUT_SECONDS);
   const [running, setRunning] = useState(false);
 
@@ -1099,7 +1116,7 @@ export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
         if (s <= 1) {
           clearInterval(t);
           setRunning(false);
-          addInterventionEntry('outdoor', '到户外去 · 10 分钟待完');
+          completeWithFeedback(fb, 'outdoor', '到户外去 · 10 分钟待完');
           return 0;
         }
         return s - 1;
@@ -1149,7 +1166,7 @@ export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
         main={running ? '走着…' : left === 0 ? '记下这次' : '开始 · 10 分钟'}
         onMain={() => {
           if (running) return;
-          if (left === 0) { addInterventionEntry('outdoor', '到户外去 · 手动记下'); onClose(); return; }
+          if (left === 0) { completeWithFeedback(fb, 'outdoor', '到户外去 · 手动记下'); onClose(); return; }
           setLeft(OUT_SECONDS);
           setRunning(true);
         }}

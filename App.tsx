@@ -11,6 +11,7 @@ import ErrorBoundary, { reportGlobalError } from './src/components/ErrorBoundary
 import { postLog } from './src/lib/logger';
 import { VoiceTriggerProvider } from './src/hooks/useVoiceTrigger';
 import VoiceQuickOverlay from './src/components/VoiceQuickOverlay';
+import CompletionFeedbackProvider from './src/components/CompletionFeedbackProvider';
 import { warmupModel } from './src/ai/model'; // ★ 2026-11-08 恢复：newArchEnabled=true 已开启，
 //   llama.rn codegen 库（libreact_codegen_RNLlamaSpec.so 等）已确认打入 APK（295 个 .so），
 //   旧注释「需新架构与 false 冲突」的前提已不成立。AI 伴侣不再依赖云端 cloudAsk。
@@ -141,8 +142,11 @@ export default function App() {
             <AppStateProvider>
               <NavigationContainer theme={navTheme}>
                 <VoiceTriggerProvider>
-                  {/* ★ 登录门禁：未登录→Login，未填资料→Onboarding，否则→主页 */}
-                  <AuthGate />
+                  {/* ★ 2026-11-29：全局工具完成反馈（撒花+真实指标对比），包住 AuthGate 覆盖所有工具页 */}
+                  <CompletionFeedbackProvider>
+                    {/* ★ 登录门禁：未登录→Login，未填资料→Onboarding，否则→主页 */}
+                    <AuthGate />
+                  </CompletionFeedbackProvider>
                   <VoiceQuickOverlay />
                 </VoiceTriggerProvider>
               </NavigationContainer>

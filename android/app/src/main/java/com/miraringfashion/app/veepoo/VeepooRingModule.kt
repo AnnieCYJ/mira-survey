@@ -2040,7 +2040,7 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
                 log("[VeepooRing ANDROID] SNAPSHOT ROTATION #$idx timeout → release")
                 snapshotTestInProgress = false
             }
-        }, 55_000L)
+        }, 30_000L) // ★ 2026-11-29：55s→30s，缩短卡死窗口
     }
 
     /** GSR 点测完成/失败后归还通道：停检测 + 恢复血氧流 + 前移脱手锚点（参考 HRV/BP 模板）。 */
@@ -2196,14 +2196,16 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
             armGsrStallGuard()
             // 兜底看门狗：150s 极端情况（连进度都没有）自动收口，绝不永久卡死通道。
             // ★ v89：改为可取消句柄，finishGsrDetect 会撤掉它，避免误杀快速重试的新一轮。
+            // ★ 2026-11-29：150s→45s。GSR 正常全程约 33s，45s 足够；不支持的固件不再空占通道
+            //   两分半（真机实测 9 次 stall 全失败），避免 PPG 停摆过久与主线程长时占用。
             val wd = Runnable {
                 if (gsrDetectListener != null) {
-                    android.util.Log.e("SNAPDG", "GSR watchdog 150s FIRED (no callback)")
-                    finishGsrDetect("watchdog 150s")
+                    android.util.Log.e("SNAPDG", "GSR watchdog 45s FIRED (no callback)")
+                    finishGsrDetect("watchdog 45s")
                 }
             }
             gsrWatchdog = wd
-            Handler(Looper.getMainLooper()).postDelayed(wd, 150_000L)
+            Handler(Looper.getMainLooper()).postDelayed(wd, 45_000L)
         } catch (e: Throwable) {
             log("[VeepooRing ANDROID] GSR detect FAILED(exception): ${e.javaClass.simpleName}: ${e.message}")
             finishGsrDetect("exception")
@@ -2212,10 +2214,16 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
 
     /** 微体检点测完成/失败后归还通道 + 恢复血氧流。 */
     private fun finishMiniCheckup(reason: String) {
-        miniCheckupListener?.let { l ->
+        // ★★ 2026-11-29 ANR 根因修复：先摘 listener 再调 stopMiniCheckup。
+        //   不支持微体检的固件上，stopMiniCheckup 会**同步**回调 onMiniCheckupTestFailed，
+        //   旧代码在 stop 之后才置 null，回调里又走 finish → 再 stop → 无限递归，
+        //   主线程被死循环占满 → 系统弹「应用无响应/等待」。真机堆栈实锤 32 层递归。
+        //   先把字段置空，同步回调进来时 if (miniCheckupListener == null) 直接返回，递归被切断。
+        val listenerToStop = miniCheckupListener
+        miniCheckupListener = null
+        listenerToStop?.let { l ->
             try { manager.stopMiniCheckup(IBleWriteResponse { _ -> }, l) } catch (_: Throwable) {}
         }
-        miniCheckupListener = null
         val doneAt = System.currentTimeMillis()
         if (lastAnySpo2FrameAt < doneAt - WEAR_OFF_SILENCE_MS) lastAnySpo2FrameAt = doneAt
         if (monitorOn && ready.get() && !ppgReleaseActive) startSpo2hOnly()
@@ -2239,9 +2247,15 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
         try {
             val support = VpSpGetUtil.getVpSpVariInstance(reactContext.applicationContext).isSupportMiniCheckup()
             if (!support) {
-                // ★ 2026-11-21（用户纠正）：不再用 SP 能力位拒绝，记录后继续真正发起测量。
-                log("[VeepooRing ANDROID] miniCheckup isSupportMiniCheckup=false（记录但继续尝试测量）")
-                android.util.Log.e("GATECAP", "miniCheckup isSupportMiniCheckup=false -> PROCEED")
+                // ★ 2026-11-29 ANR 修复：能力位明确不支持时直接跳过，不再强发注定失败的命令。
+                //   旧版 2026-11-21 改成 PROCEED 后，实测固件回 FUNCTION_NOT_SUPPORT，
+                //   stop 又同步回调 failed → 递归卡死主线程（Skipped 2878 帧 / ANR）。
+                //   若以后某固件 SP 位误报但实际支持，可靠路径是固件能力回调里的 caps，
+                //   而不是对不支持设备反复强发命令。这里立即归还通道，不占用主线程。
+                log("[VeepooRing ANDROID] miniCheckup unsupported by device -> SKIP (avoid ANR)")
+                android.util.Log.e("GATECAP", "miniCheckup isSupportMiniCheckup=false -> SKIP")
+                snapshotTestInProgress = false
+                return
             }
         } catch (e: Throwable) {
             log("[VeepooRing ANDROID] miniCheckup cap check failed: ${e.message}")
@@ -2254,18 +2268,27 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
                     log("[VeepooRing ANDROID] miniCheckup progress=$progress%")
                 }
                 override fun onMiniCheckupStopSuccess() {
+                    if (miniCheckupListener == null) return // 迟到回调，已收口
                     log("[VeepooRing ANDROID] miniCheckup stop success")
                     finishMiniCheckup("stop success")
                 }
                 override fun onMiniCheckupTestFailed(code: EMiniCheckupTestErrorCode) {
+                    // ★ 迟到/同步回调守卫：stop 触发的同步 failed 或已结束后到达的回调，
+                    //   listener 已被 finish 置空 → 直接返回，杜绝递归与重复收口。
+                    if (miniCheckupListener == null) {
+                        log("[VeepooRing ANDROID] miniCheckup FAILED ignored (already finished): $code")
+                        return
+                    }
                     log("[VeepooRing ANDROID] miniCheckup FAILED: $code")
                     finishMiniCheckup("failed $code")
                 }
                 override fun onMiniCheckupSuccess(data: MiniCheckupResultData) {
+                    if (miniCheckupListener == null) return // 迟到回调，已收口
                     android.util.Log.e("SNAPDG", "mini V1 callback stress=${data.stress} fatigue=${data.fatigue} emotion=${data.emotion}")
                     emitMiniCheckup(data)
                 }
                 override fun onMiniCheckupDetailTestSuccess(data: MiniCheckupDetailData) {
+                    if (miniCheckupListener == null) return // 迟到回调，已收口
                     // V2 详情优先：含皮电子对象（皮肤含水量/情绪/交感/皮质醇/抑郁风险）
                     android.util.Log.e("SNAPDG", "mini V2 callback stress=${data.stress} fatigue=${data.fatigue} emotion=${data.emotion}")
                     emitMiniCheckupDetail(data)
@@ -2277,12 +2300,13 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
             }, miniCheckupListener)
             log("[VeepooRing ANDROID] miniCheckup started")
             android.util.Log.e("SNAPDG", "miniCheckup STARTED (waiting callback)")
+            // ★ 2026-11-29：60s→25s，缩短无回调时的空等窗口，降低主线程长时间占用风险。
             Handler(Looper.getMainLooper()).postDelayed({
                 if (miniCheckupListener != null) {
-                    android.util.Log.e("SNAPDG", "mini watchdog 60s FIRED (no callback)")
-                    finishMiniCheckup("watchdog 60s")
+                    android.util.Log.e("SNAPDG", "mini watchdog 25s FIRED (no callback)")
+                    finishMiniCheckup("watchdog 25s")
                 }
-            }, 60_000L)
+            }, 25_000L)
         } catch (e: Throwable) {
             log("[VeepooRing ANDROID] miniCheckup FAILED(exception): ${e.javaClass.simpleName}: ${e.message}")
             finishMiniCheckup("exception")

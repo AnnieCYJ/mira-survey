@@ -13,7 +13,7 @@ const TAB_ICON: Record<string, IconName> = {
   Profile: 'calendar',
   __voice__: 'orb',
 };
-const TAB_LABEL: Record<string, string> = { Today: '今日', Insight: '洞察', Meditation: '工具', Profile: '我的' };
+const TAB_LABEL: Record<string, string> = { Today: '今日', Insight: '洞察', Meditation: '行动', Profile: '我的' };
 const VOICE_ROUTE = '__voice__'; // 虚拟路由, 不对应真实 tab
 const LEFT_ROUTES = ['Today', 'Insight', 'Meditation', 'Profile'];
 /** 真实存在但不渲染图标的 tab：
