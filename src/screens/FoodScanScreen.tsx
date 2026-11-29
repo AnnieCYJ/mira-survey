@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Modal,
+  View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Animated, BackHandler, Easing, Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -697,7 +697,7 @@ export default function FoodScanScreen() {
 
     {/* ★ 2026-11-03：识别中全屏浮层 —— 成功路径不进 detail 页，之前 home 模式下识别毫无反馈（用户：响应非常慢的体感来源之一） */}
     <ScanOverlay visible={scanning} />
-    {/* ★ 本轮：拍照识别成功 → 餐食分析弹卡（Modal） */}
+      {/* ★ 本轮：拍照识别成功 → 餐食分析弹卡（v167 改 BottomSheetOverlay 上滑面板） */}
     <MealModal
       visible={mealModal}
       items={currentItems}
@@ -716,8 +716,11 @@ export default function FoodScanScreen() {
 
 /* ══════════════════ 通用小组件 ══════════════════ */
 
-/** ★ 2026-11-03：识别中全屏浮层 —— 已用秒数 + 分阶段提示，让 3~10s 的等待有明确预期 */
 const SCAN_HINTS = ['正在上传照片…', 'AI 正在看这餐吃了什么…', '正在估算热量和营养素…', '马上就好，正在整理分析…'];
+/** ★ 2026-11-03：识别中全屏浮层 —— 已用秒数 + 分阶段提示，让 3~10s 的等待有明确预期
+ *  ★ 2026-11-29（v167，用户：识别卡片太浅、底下文字透出来）：① Modal → 页内 absoluteFill
+ *  遮罩（RN 0.74 Modal 盖不住底部导航条 inset，v161/v163 同款根因）；② 卡底从半透明
+ *  cardBg 改为实底 bgBottom，底层文字不再透出来。 */
 function ScanOverlay({ visible }: { visible: boolean }) {
   const [sec, setSec] = useState(0);
   useEffect(() => {
@@ -726,16 +729,47 @@ function ScanOverlay({ visible }: { visible: boolean }) {
     return () => clearInterval(t);
   }, [visible]);
   const hint = SCAN_HINTS[Math.min(SCAN_HINTS.length - 1, Math.floor(sec / 3))];
+  if (!visible) return null;
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: theme.colors.ui.scrimDark, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ alignItems: 'center', paddingVertical: theme.sp(6), paddingHorizontal: theme.sp(8), borderRadius: theme.radius.card, backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder }}>
-          <ActivityIndicator size="large" color={mm.colors.btnGradFrom} />
-          <Text style={{ color: theme.colors.textTitle, fontSize: theme.fontSize.body, fontWeight: '600', marginTop: theme.sp(4) }}>AI 正在识别餐食</Text>
-          <Text style={{ color: theme.colors.textSub, fontSize: theme.fontSize.sm, marginTop: theme.sp(2) }}>{hint}（{sec}s）</Text>
-        </View>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ui.scrimDark, alignItems: 'center', justifyContent: 'center' }]}>
+      <View style={{ alignItems: 'center', paddingVertical: theme.sp(6), paddingHorizontal: theme.sp(8), borderRadius: theme.radius.card, backgroundColor: theme.colors.bgBottom, borderWidth: 1, borderColor: theme.colors.cardBorder }}>
+        <ActivityIndicator size="large" color={mm.colors.btnGradFrom} />
+        <Text style={{ color: theme.colors.textTitle, fontSize: theme.fontSize.body, fontWeight: '600', marginTop: theme.sp(4) }}>AI 正在识别餐食</Text>
+        <Text style={{ color: theme.colors.textSub, fontSize: theme.fontSize.sm, marginTop: theme.sp(2) }}>{hint}（{sec}s）</Text>
       </View>
-    </Modal>
+    </View>
+  );
+}
+
+/** ★ 2026-11-29（v167）：底部弹层容器 —— 页内 absoluteFill（盖满整屏含导航条 inset），
+ *  背景遮罩 200ms 淡入 + 面板 320ms 从屏幕底 translateY 上滑（真正的 bottom-sheet 层次，
+ *  替换 Modal animationType="slide" 的「整块 mask 一起平移」体感）。返回键关闭。
+ *  挂载点在根 fragment（styles.page 外），与 v163 呼吸页 FullOverlay 同款纪律。 */
+function BottomSheetOverlay({ children, onRequestClose }: { children: React.ReactNode; onRequestClose: () => void }) {
+  const fade = useRef(new Animated.Value(0)).current;
+  const rise = useRef(new Animated.Value(1)).current;
+  const winH = useRef(Dimensions.get('window').height).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.timing(rise, { toValue: 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start();
+  }, [fade, rise]);
+  const closeRef = useRef(onRequestClose);
+  closeRef.current = onRequestClose;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
+    return () => sub.remove();
+  }, []);
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ui.scrim, opacity: fade }]}>
+        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onRequestClose} accessibilityLabel="关闭餐食分析" />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', transform: [{ translateY: Animated.multiply(rise, winH) }] }]}>
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -1045,11 +1079,11 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
     { k: 'fat', pct: fPct, grams: Math.round(macros.fat) },
   ];
 
+  // ★ 2026-11-29（v167）：Modal → BottomSheetOverlay（盖满导航条 inset + 真·上滑动效）
+  if (!visible) return null;
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <View style={mm_m.mask}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} accessibilityLabel="关闭餐食分析" />
-        <View style={mm_m.sheet}>
+    <BottomSheetOverlay onRequestClose={onClose}>
+      <View style={mm_m.sheet}>
           <View style={mm_m.grabber} />
           {/* 头部 */}
           <View style={mm_m.head}>
@@ -1137,14 +1171,12 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
             </TouchableOpacity>
           </View>
         </View>
-      </View>
-    </Modal>
+      </BottomSheetOverlay>
   );
 }
 
 /* ── 餐食分析弹卡样式 ── */
 const mm_m = StyleSheet.create({
-  mask: { flex: 1, backgroundColor: theme.colors.ui.scrim, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: theme.colors.bgBottom, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.cardBorder,
     borderTopLeftRadius: theme.radius.xl, borderTopRightRadius: theme.radius.xl,
