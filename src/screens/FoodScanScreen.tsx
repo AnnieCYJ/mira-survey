@@ -362,10 +362,12 @@ export default function FoodScanScreen() {
     setMode('home');
   };
 
-  /* ★ 本轮：餐食分析卡「了解了」→ 保存这餐并关闭弹卡回主页；「重拍」→ 关弹卡重新拍照 */
-  const onUnderstood = async () => {
-    await onSave();
+  /* ★ 本轮：餐食分析卡「了解了」→ 保存这餐并关闭弹卡回主页；「重拍」→ 关弹卡重新拍照
+   * ★ v168（用户：点了没反应）：了解了先关面板再后台保存 —— 原来等 copyAsync+入库
+   *   完成（真机 1~2.5s）面板才消失，体感就是「点了没反应」。闭包捕获当前值，无时序问题。 */
+  const onUnderstood = () => {
     setMealModal(false);
+    void onSave();
   };
   const onRetake = () => {
     setMealModal(false);
@@ -762,11 +764,13 @@ function BottomSheetOverlay({ children, onRequestClose }: { children: React.Reac
     return () => sub.remove();
   }, []);
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* ★ box-none：容器自身不做触摸目标，顶部暗区点击才落到底部背景关闭层。
+          实测（v167 真机）不加这属性时，上滑层的透明区域会拦住背景点击 → 点暗区没反应。 */}
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ui.scrim, opacity: fade }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onRequestClose} accessibilityLabel="关闭餐食分析" />
       </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', transform: [{ translateY: Animated.multiply(rise, winH) }] }]}>
+      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', transform: [{ translateY: Animated.multiply(rise, winH) }] }]}>
         {children}
       </Animated.View>
     </View>
