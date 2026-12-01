@@ -3,6 +3,7 @@ import { StatusBar, View, StyleSheet, Linking } from 'react-native';  // LogBox 
 import { RingBle } from './src/ble/RingBleManager';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { navRef } from './src/navigation/navRef'; // ★ 2026-11-30：全局导航引用（dev 深链自测入口）
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from './src/theme/theme';
 import { AppStateProvider } from './src/state/AppState';
@@ -140,7 +141,7 @@ export default function App() {
         <ErrorBoundary>
           <SafeAreaProvider>
             <AppStateProvider>
-              <NavigationContainer theme={navTheme}>
+              <NavigationContainer theme={navTheme} ref={navRef}>
                 <VoiceTriggerProvider>
                   {/* ★ 2026-11-29：全局工具完成反馈（撒花+真实指标对比），包住 AuthGate 覆盖所有工具页 */}
                   <CompletionFeedbackProvider>

@@ -12,26 +12,34 @@
  *   3. 无可用对比时只撒花 + 朴素完成语，绝不为凑数显示假数值。
  */
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Confetti from './Confetti';
 import { RingBle } from '../ble/RingBleManager';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 
-type RingLike = {
+export type RingLike = {
   curveStatus: { level?: string | null; value?: number | null } | null;
   metrics: { hr: number | null; spo2: number | null; hrv: number | null; rr: number | null; temp: number | null; eda: number | null };
   daily: Record<string, number | null>;
 };
 
-type Snapshot = {
+export type Snapshot = {
   at: number;
   curveLevel: string | null;
+  /** 今日状态分值（0–100）——只展示数值，不贴「偏低/偏高」档位标签 */
+  curveValue: number | null;
   metrics: RingLike['metrics'];
   daily: Record<string, number | null>;
 };
 
-type ShowArgs = { title: string; subtitle?: string; autoCloseMs?: number };
+type ShowArgs = {
+  title: string;
+  subtitle?: string;
+  autoCloseMs?: number;
+  /** ★ 2026-11-30：基于用户所写内容的温和回应（模板秒出 + AI 到货无声替换） */
+  response?: import('../lib/completionResponse').CompletionResponse;
+};
 
 interface Ctx {
   begin: () => void;
@@ -43,7 +51,26 @@ export function useCompletionFeedback(): Ctx {
   return useContext(CompletionCtx);
 }
 
-type Diff = { label: string; before: string; after: string; direction: 'up' | 'down' };
+export type Diff = { label: string; before: string; after: string; direction: 'up' | 'down' };
+
+/** 供内联完成卡复用：抓一份戒指当前指标快照 */
+export function takeRingSnapshot(): Snapshot | null {
+  let r: RingLike | null = null;
+  try { r = RingBle.getState() as unknown as RingLike; } catch { r = null; }
+  if (!r) return null;
+  return {
+    at: Date.now(),
+    curveLevel: r.curveStatus?.level ?? null,
+    curveValue: r.curveStatus?.value ?? null,
+    metrics: { ...r.metrics },
+    daily: { ...(r.daily ?? {}) },
+  };
+}
+
+/** 供内联完成卡复用：计算前后真实指标变化（只陈述事实，不评分） */
+export function computeRingDiff(snap: Snapshot | null, now: RingLike | null): { diffs: Diff[]; curve: string } {
+  return compute(snap, now);
+}
 
 const METRIC_DEFS: Array<{ key: keyof RingLike['metrics']; label: string; unit: string }> = [
   { key: 'hr', label: '心率', unit: 'bpm' },
@@ -79,11 +106,20 @@ function compute(snap: Snapshot | null, now: RingLike | null): { diffs: Diff[]; 
   if (bs != null && as != null && Number.isFinite(bs) && Number.isFinite(as) && Math.abs(as - bs) >= 1) {
     diffs.push({ label: '压力', before: String(Math.round(bs)), after: String(Math.round(as)), direction: as > bs ? 'up' : 'down' });
   }
+  // ★ 2026-11-30：数值 + 四档等级词（充沛/平稳/偏低/不足）——光给分数看不出好坏，带上等级
+  //   等级直接取 curveStatus.level（与首页同一套判定：≥76 充沛 / ≥51 平稳 / ≥26 偏低 / <26 不足）
+  const bV = snap.curveValue;
+  const aV = now.curveStatus?.value ?? null;
   const bL = snap.curveLevel;
   const aL = now.curveStatus?.level ?? null;
   let curve = '';
-  if (bL && aL && bL !== aL) curve = `状态从「${bL}」到了「${aL}」。`;
-  else if (aL) curve = `当下还是「${aL}」，慢慢来。`;
+  const fmt = (v: number) => String(Math.round(v));
+  if (bV != null && aV != null && Number.isFinite(bV) && Number.isFinite(aV) && Math.abs(aV - bV) >= 1) {
+    const levels = bL && aL && bL !== aL ? `（${bL} → ${aL}）` : (aL ? `（${aL}）` : '');
+    curve = `今日状态 ${fmt(bV)} → ${fmt(aV)}${levels}`;
+  } else if (aV != null && Number.isFinite(aV)) {
+    curve = `今日状态 ${fmt(aV)}${aL ? ` · ${aL}` : ''}`;
+  }
   return { diffs, curve };
 }
 
@@ -99,6 +135,9 @@ export default function CompletionFeedbackProvider({ children }: { children: Rea
   const [diffs, setDiffs] = useState<Diff[]>([]);
   const [curve, setCurve] = useState('');
   const [line, setLine] = useState(GENTLE_LINES[0]);
+  const [showClose, setShowClose] = useState(false);
+  // 每次 show 递增，AI 回包时比对，防止旧回应覆盖新一轮弹卡
+  const showSeq = useRef(0);
 
   const begin = useCallback(() => {
     let r: RingLike | null = null;
@@ -107,6 +146,7 @@ export default function CompletionFeedbackProvider({ children }: { children: Rea
     snapRef.current = {
       at: Date.now(),
       curveLevel: r.curveStatus?.level ?? null,
+      curveValue: r.curveStatus?.value ?? null,
       metrics: { ...r.metrics },
       daily: { ...(r.daily ?? {}) },
     };
@@ -116,14 +156,31 @@ export default function CompletionFeedbackProvider({ children }: { children: Rea
     let r: RingLike | null = null;
     try { r = RingBle.getState() as unknown as RingLike; } catch { r = null; }
     const result = compute(snapRef.current, r);
+    const seq = ++showSeq.current;
     setTitle(args.title);
     setSubtitle(args.subtitle ?? '');
     setDiffs(result.diffs);
     setCurve(result.curve);
-    setLine(GENTLE_LINES[Math.floor(Math.random() * GENTLE_LINES.length)]);
-    setVisible(true);
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setVisible(false), args.autoCloseMs ?? 3200);
+
+    if (args.response) {
+      // 模板秒出；内容回应期间卡片不自动消失（AI 15s 内到货无声替换），用户可随时点 ✕ 关闭
+      setLine(args.response.fallback);
+      setShowClose(true);
+      setVisible(true);
+      args.response.ai.then((text) => {
+        if (showSeq.current !== seq) return; // 已被新一轮 show 覆盖
+        if (text) setLine(text);
+        // AI 回包后（或超时兜底）给 3.2s 阅读时间再自动收起
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setVisible(false), 3200);
+      });
+    } else {
+      setLine(GENTLE_LINES[Math.floor(Math.random() * GENTLE_LINES.length)]);
+      setShowClose(false);
+      setVisible(true);
+      timerRef.current = setTimeout(() => setVisible(false), args.autoCloseMs ?? 3200);
+    }
   }, []);
 
   return (
@@ -133,7 +190,17 @@ export default function CompletionFeedbackProvider({ children }: { children: Rea
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Confetti visible duration={2800} count={90} />
           <View style={styles.center}>
-            <View style={styles.card}>
+            <View style={styles.card} pointerEvents={showClose ? 'box-none' : 'none'}>
+              {showClose ? (
+                <TouchableOpacity
+                  style={styles.closeBtn}
+                  onPress={() => { showSeq.current++; if (timerRef.current) clearTimeout(timerRef.current); setVisible(false); }}
+                  accessibilityLabel="收起完成卡"
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Text style={styles.closeX}>×</Text>
+                </TouchableOpacity>
+              ) : null}
               <View style={styles.badge}><Text style={styles.check}>✓</Text></View>
               <Text style={styles.title}>完成 · {title}</Text>
               {subtitle ? <Text style={styles.sub}>{subtitle}</Text> : null}
@@ -149,7 +216,7 @@ export default function CompletionFeedbackProvider({ children }: { children: Rea
                   ))}
                 </View>
               ) : null}
-              <Text style={styles.line}>{line}</Text>
+              <Text style={showClose ? styles.responseLine : styles.line}>{line}</Text>
             </View>
           </View>
         </View>
@@ -183,4 +250,11 @@ const styles = StyleSheet.create({
   metricAfter: { color: '#C9E88A', fontSize: 15, fontWeight: '600' as any },
   metricDown: { color: '#F2B8D0' },
   line: { color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 16, textAlign: 'center', lineHeight: 21 },
+  // ★ 基于所写内容的回应：视觉上是主角，稍微放大提亮
+  responseLine: {
+    color: '#F0F7DF', fontSize: 15, marginTop: 18, textAlign: 'center', lineHeight: 24,
+    paddingHorizontal: 4, fontWeight: '400' as any,
+  },
+  closeBtn: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  closeX: { color: 'rgba(255,255,255,0.55)', fontSize: 22, lineHeight: 24 },
 });

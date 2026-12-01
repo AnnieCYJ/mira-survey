@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Animated, BackHandler, Easing, Dimensions,
+  View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Animated, BackHandler, Easing, Dimensions, TextInput,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
+import { CameraView, useCameraPermissions } from 'expo-camera'; // ★ 2026-12-01（用户）：应用内相机，跳过系统相机确认页
 import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -33,8 +34,14 @@ import { phaseOfDay } from '../lib/hormoneTrend';
 import { PHASE_LABEL, type PhaseKey } from '../lib/phaseColors';
 import {
   cycleNutritionTarget,
+  scalePhaseTarget,
   type PhaseNutritionTarget,
 } from '../lib/cycleNutrition';
+import {
+  computeKcalBase, getKcalOverride, setKcalOverride, FALLBACK_BASE_KCAL,
+  type KcalBaseResult,
+} from '../lib/nutritionTarget';
+import { getCachedSession } from '../data/userStore';
 import {
   buildHormoneNutritionSnapshot,
   type HormoneNutritionSnapshot,
@@ -48,8 +55,12 @@ import { releaseLlama, warmupModel, suspendModel, resumeModel } from '../ai/mode
  * 版式 = mira-diet-v1.html（Cal AI 框逻辑 · 2 屏）：
  *  · home   「今日记录」：日期导航 → 热量环 hero（还能吃 + 三大营养素 3 列条 + 激素矿物质已补/还缺）
  *           → Mira AI 建议/不建议 → 餐次分组卡（缩略图四角标 + 明细行 + 元素标签）→ 科普 / 拍一餐
- *  · detail 「拍照识别」：取景框（四角角标 + AI 渐变 pill）→ 识别结果卡（大字 kcal + 占预算
- *           + 三大营养素行 + 元素提示）→ 识别明细（行元素标签）→ 确认记录 / 重拍
+ *  · detail 「拍照识别」：取景框（四角角标）→ 识别结果卡 → 识别明细（手动兜底路径用）
+ *
+ * ★ 2026-12-01（用户）：拍照流程改为 ——
+ *  拍完照 → 全屏照片预览（底部 ✕ 重拍 / ✓ 记录）→ ✓ 才开始 AI 识别 →
+ *  识别成功直接入库并弹「这一餐分析」卡（卡内不再放 重拍/确认记录，那对按钮属于预览步骤）；
+ *  识别失败仍走手动选菜兜底。
  *
  * 色彩口径：热量/能量 = honey（蜜）；三大营养素分类编码色 蛋白=蓝 · 碳水=蜜 · 脂肪=粉；
  * AI 徽章 = 紫→蓝渐变；主 CTA = 黄绿→粉渐变。卡底一律白，颜色只上图形。
@@ -141,6 +152,11 @@ export default function FoodScanScreen() {
   const recap = (route.params as { recap?: { time?: string; title?: string; sub?: string; analysis?: string; imageUri?: string } } | undefined)?.recap;
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  /** ★ 2026-12-01（用户）：拍完照的全屏预览态（✕ 重拍 / ✓ 记录），确认前不做任何识别 */
+  const [previewing, setPreviewing] = useState(false);
+  /** ★ 2026-12-01（用户「都说了不要这一页了」）：应用内相机态 —— 不再拉系统相机，
+   *  系统相机自己的确认页（顶角 ✕/✓、照片缩中间）从流程里彻底移除。 */
+  const [camOpen, setCamOpen] = useState(false);
   const [items, setItems] = useState<MealItem[]>([]);
   const [source, setSource] = useState<'ai' | 'manual'>('manual');
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -180,7 +196,22 @@ export default function FoodScanScreen() {
     void loadCycleLog().then((l) => setCycleLog(l));
   }, [showCycle]);
   const phase: PhaseKey = showCycle ? phaseOfDay(cycleLog, new Date(), ring) : 'unknown';
-  const target: PhaseNutritionTarget = cycleNutritionTarget(phase, showCycle);
+
+  // ★ 2026-12-01（用户：每日目标要可改）目标基准三级来源：
+  //   手动覆盖 > 档案 Mifflin-St Jeor TDEE > 1800 通用参考；阶段目标按基准等比缩放。
+  const [kcalOverride, setKcalOverrideState] = useState<number | null>(null);
+  const [kcalBase, setKcalBase] = useState<KcalBaseResult | null>(null);
+  useEffect(() => {
+    void getKcalOverride().then(setKcalOverrideState);
+    try {
+      setKcalBase(computeKcalBase(getCachedSession()?.profile));
+    } catch { setKcalBase(null); }
+  }, []);
+  const baseKcal = kcalOverride ?? kcalBase?.kcal ?? FALLBACK_BASE_KCAL;
+  const target: PhaseNutritionTarget = scalePhaseTarget(cycleNutritionTarget(phase, showCycle), baseKcal);
+  // 目标编辑卡：输入 + 来源说明（手动 > 档案推算 > 通用参考），口径如实
+  const [targetModalVisible, setTargetModalVisible] = useState(false);
+  const [targetInput, setTargetInput] = useState('');
   const phaseLabel = showCycle ? PHASE_LABEL[phase] : GENERAL_PHASE_LABEL;
 
   // 激素 × 饮食营养：把皮质醇 / 雌激素 / 孕激素的真实推算状态接到饮食建议
@@ -226,6 +257,8 @@ export default function FoodScanScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.autoCamera]);
 
+  // ★ 2026-12-01 发版清理：dev/foodmock 假识别深链已摘除（TC-N-001~006 真机验收归档）。
+
   const mealItemsForAnalysis: MealItem[] = source === 'ai'
     ? items
     : [...picked].map((name) => {
@@ -241,106 +274,22 @@ export default function FoodScanScreen() {
         };
       });
 
-  const pickImage = useCallback(async (useCamera: boolean) => {
-    try {
-      const perm = useCamera
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert('需要权限', useCamera ? '请在系统设置里允许使用相机' : '请在系统设置里允许访问相册');
-        return;
-      }
-      const options = { quality: 0.6, base64: false, exif: false } as const;
-      const res = useCamera
-        ? await ImagePicker.launchCameraAsync(options)
-        : await ImagePicker.launchImageLibraryAsync(options);
-      if (res.canceled || !res.assets?.[0]) return;
-      const a = res.assets[0];
-      setPhotoUri(a.uri);
-      setItems([]);
-      setPicked(new Set());
-
-      /* ★ 2026-11-03（用户：识别非常慢）：先压缩再上云。iPhone 相机原图 12MP（quality 0.6 仍 1~3MB），
-       * base64 后 2~4MB 直接传 VLM —— 上传占掉大头耗时。压到 ≤1280px / q0.7（约 150~300KB），
-       * 上传快 10 倍，且小图识别率更高（flash 模型对大图反而更慢更差）。 */
-      let workUri = a.uri;
-      try {
-        const acts: ImageManipulator.Action[] = [];
-        if ((a.width ?? 0) > 1280) acts.push({ resize: { width: 1280 } });
-        const comp = await ImageManipulator.manipulateAsync(
-          workUri,
-          acts,
-          { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
-        );
-        workUri = comp.uri;
-      } catch (me) { console.warn('[FoodScan] 压缩失败，用原图:', me); }
-      setPhotoUri(workUri);
-
-      const vlmReady = Boolean(FOOD_VLM.endpoint && FOOD_VLM.apiKey && FOOD_VLM.model);
-      if (!vlmReady) {
-        setSource('manual');
-        setMode('detail');
-        return;
-      }
-      setScanning(true);
-      let aiItems: MealItem[] | null = null;
-      try {
-        const b64 = await FileSystem.readAsStringAsync(workUri, { encoding: FileSystem.EncodingType.Base64 });
-        aiItems = await recognizeMeal(b64);
-      } catch { aiItems = null; }
-      setScanning(false);
-      if (aiItems && aiItems.length > 0) {
-        setItems(aiItems);
-        setSource('ai');
-        setMealModal(true); // ★ 拍照识别成功 → 弹出这一餐的分析与建议卡，关掉后回营养主页
-      } else {
-        setSource('manual');
-        setMode('detail'); // 没认出来 → 手动选菜页（不编造分析）
-        // ★ 2026-11-14：按真实失败原因给提示，不再一律甩锅给「照片太暗」。
-        const reason = getLastRecognizeFailure();
-        const msg =
-          reason === 'auth' ? '识别服务鉴权失效，请联系客服更新；这一餐可以先手动选一下。'
-          : reason === 'quota' ? '识别服务繁忙，稍后再试；这一餐可以先手动选一下。'
-          : reason === 'timeout' || reason === 'network' ? '网络似乎不稳定，识别没连上；检查网络后可重拍，或直接手动选你吃了什么。'
-          : reason === 'config' ? '识别服务暂未启用，请手动选你吃了什么。'
-          : '照片可能太暗、太远或角度太斜。可以重拍一张（离食物近一点），或直接手动选你吃了什么。';
-        Alert.alert('这次没认出来', msg);
-      }
-    } catch (e) {
-      setScanning(false);
-      console.warn('[FoodScan] 拍照/读图失败:', e);
-      Alert.alert('出错了', '拍照或读取照片失败，请重试');
-    }
-  }, []);
-
-  const togglePick = (name: string) => {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name); else next.add(name);
-      return next;
-    });
-  };
-
-  const onSave = async () => {
-    const finalItems = source === 'ai'
-      ? items
-      : [...picked].map((name) => {
-          const f = BUILT_IN_FOODS.find((x) => x.name === name)!;
-          return { name: `${f.emoji} ${f.name}`, portion: f.portion, kcal: Math.round(f.kcal * PORTION_FACTORS[portionIdx].factor) };
-        });
+  /* ★ 2026-12-01（用户）：入库逻辑抽出来复用 —— 手动选菜「确认记录」和 拍照✓→识别成功 两条路都走它 */
+  const saveMeal = useCallback(async (finalItems: MealItem[], src: 'ai' | 'manual', photo?: string | null) => {
     if (!finalItems.length) return;
+    const photoSrc = photo ?? photoUri;
     // 照片持久化：拷进沙盒 document 再入库。**只存文件名**——绝对路径里的容器 UUID
     // 在 iOS 重装/迁移后会变，存了必失效；读取侧（rowToLog.resolvePhotoUri）按当前容器重建。
     let persistUri: string | undefined;
-    if (photoUri) {
+    if (photoSrc) {
       try {
         const name = `food_${Date.now()}.jpg`;
-        await FileSystem.copyAsync({ from: photoUri, to: `${FileSystem.documentDirectory}${name}` });
+        await FileSystem.copyAsync({ from: photoSrc, to: `${FileSystem.documentDirectory}${name}` });
         persistUri = name;
-      } catch { persistUri = photoUri; }
+      } catch { persistUri = photoSrc; }
     }
     const total = finalItems.reduce((s, it) => s + it.kcal, 0);
-    setLogs(saveFoodLog({ dateKey: todayKey, source, items: finalItems, totalKcal: total, photoUri: persistUri }));
+    setLogs(saveFoodLog({ dateKey: todayKey, source: src, items: finalItems, totalKcal: total, photoUri: persistUri }));
     // ★ 本轮（用户）：保存这餐时，同时写一条回顾摘要（带图 + 鼓励句），让「刚记的饮食」立刻出现在回顾·今日。
     const now = new Date();
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -359,6 +308,117 @@ export default function FoodScanScreen() {
       emoji: '🍽️',
       color: mm.colors.honeyCore,
     });
+    return total;
+  }, [photoUri, todayKey]);
+
+  /* ★ 2026-12-01：识别 + 分流（从 pickImage 拆出，供全屏预览 ✓ 之后调用）。
+   *  ★ v3（用户）：识别成功 → 先弹「这一餐分析」卡展示结果（不入库）——卡内可手动修改
+   *  （改千卡 / 删条目），底部「记录 / 重拍」两个按钮，点「记录」才入库。
+   *  失败 → 手动选菜兜底。 */
+  const recognizeFromUri = useCallback(async (workUri: string) => {
+    const vlmReady = Boolean(FOOD_VLM.endpoint && FOOD_VLM.apiKey && FOOD_VLM.model);
+    if (!vlmReady) {
+      setSource('manual');
+      setMode('detail');
+      return;
+    }
+    setScanning(true);
+    let aiItems: MealItem[] | null = null;
+    try {
+      const b64 = await FileSystem.readAsStringAsync(workUri, { encoding: FileSystem.EncodingType.Base64 });
+      console.log('[FoodScan] 识别 base64 长度:', b64.length, 'uri=', workUri);
+      aiItems = await recognizeMeal(b64);
+    } catch { aiItems = null; }
+    setScanning(false);
+    if (aiItems && aiItems.length > 0) {
+      setItems(aiItems);
+      setSource('ai');
+      setPreviewing(false); // 照片预览收起 → 结果卡无缝接上（照片在卡顶继续展示）
+      setMealModal(true); // 先展示，等用户在卡内确认「记录」才入库
+    } else {
+      setPreviewing(false);
+      setSource('manual');
+      setMode('detail'); // 没认出来 → 手动选菜页（不编造分析）
+      // ★ 2026-11-14：按真实失败原因给提示，不再一律甩锅给「照片太暗」。
+      const reason = getLastRecognizeFailure();
+      const msg =
+        reason === 'auth' ? '识别服务鉴权失效，请联系客服更新；这一餐可以先手动选一下。'
+        : reason === 'quota' ? '识别服务繁忙，稍后再试；这一餐可以先手动选一下。'
+        : reason === 'timeout' || reason === 'network' ? '网络似乎不稳定，识别没连上；检查网络后可重拍，或直接手动选你吃了什么。'
+        : reason === 'config' ? '识别服务暂未启用，请手动选你吃了什么。'
+        : '照片可能太暗、太远或角度太斜。可以重拍一张（离食物近一点），或直接手动选你吃了什么。';
+      Alert.alert('这次没认出来', msg);
+    }
+  }, [saveMeal]);
+
+  /* ★ 2026-12-01（用户「都说了不要这一页了」）：拍照改走应用内相机（FoodCamera）——
+   *  不再拉系统相机，系统相机自己的确认页（顶角 ✕/✓、照片缩中间）彻底移除。
+   *  流程：应用内取景 → 快门 → 直接进全屏照片预览（底部 ✕ 重拍 / ✓ 记录）→ ✓ 才识别。
+   *  相册选图仍走 ImagePicker（没有确认页问题），保持立即识别。 */
+  const pickImage = useCallback(async (useCamera: boolean) => {
+    if (useCamera) {
+      setCamOpen(true);
+      return;
+    }
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('需要权限', '请在系统设置里允许访问相册');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.6, base64: false, exif: false });
+      if (res.canceled || !res.assets?.[0]) return;
+      /* ★ v6：相册选图与拍照同一条管线 —— 照片先进全屏预览、内联识别指示，结果卡无缝接上 */
+      setPhotoUri(res.assets[0].uri);
+      setPreviewing(true);
+      await recognizeFromUri(res.assets[0].uri);
+    } catch (e) {
+      setScanning(false);
+      console.warn('[FoodScan] 读图失败:', e);
+      Alert.alert('出错了', '读取照片失败，请重试');
+    }
+  }, [recognizeFromUri]);
+
+  /* 应用内相机快门回调：压图 → 关相机 → 全屏预览。压缩原因见历史注释（2026-11-03 识别提速）。 */
+  const onCameraShot = useCallback(async (shotUri: string) => {
+    setItems([]);
+    setPicked(new Set());
+    setPhotoUri(shotUri);
+    let workUri = shotUri;
+    try {
+      // ★ 2026-12-01（黑图修复）：原图 4000×3000 在华为 Fresco 显示全黑（skipProcessing
+      //   叠加加重），压到 1600px 后显示正常且 VLM 识别更快更省流量。
+      const acts: ImageManipulator.Action[] = [{ resize: { width: 1600 } }];
+      const comp = await ImageManipulator.manipulateAsync(
+        workUri,
+        acts,
+        { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
+      );
+      workUri = comp.uri;
+    } catch (me) { console.warn('[FoodScan] 压缩失败，用原图:', me); }
+    setPhotoUri(workUri);
+    setCamOpen(false);
+    setPreviewing(true); // 应用内相机无外部 Activity 关闭动画，直接淡入即可，无需延时
+  }, []);
+
+  const togglePick = (name: string) => {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name); else next.add(name);
+      return next;
+    });
+  };
+
+  /* 手动选菜兜底路径的「确认记录」（detail 模式底栏）——AI 路径的保存已在识别成功时完成 */
+  const onSave = async () => {
+    const finalItems = source === 'ai'
+      ? items
+      : [...picked].map((name) => {
+          const f = BUILT_IN_FOODS.find((x) => x.name === name)!;
+          return { name: `${f.emoji} ${f.name}`, portion: f.portion, kcal: Math.round(f.kcal * PORTION_FACTORS[portionIdx].factor) };
+        });
+    if (!finalItems.length) return;
+    const total = await saveMeal(finalItems, source);
     setItems([]);
     setPicked(new Set());
     setPhotoUri(null);
@@ -367,24 +427,45 @@ export default function FoodScanScreen() {
     fb.show({ title: '记下这一餐', subtitle: `${total} 千卡 · 吃进肚子的，身体都记得`, autoCloseMs: 3000 });
   };
 
-  /* ★ 本轮：餐食分析卡「了解了」→ 保存这餐并关闭弹卡回主页；「重拍」→ 关弹卡重新拍照
-   * ★ v168（用户：点了没反应）：了解了先关面板再后台保存 —— 原来等 copyAsync+入库
-   *   完成（真机 1~2.5s）面板才消失，体感就是「点了没反应」。闭包捕获当前值，无时序问题。 */
-  const onUnderstood = () => {
-    setMealModal(false);
-    void onSave();
-  };
-  const onRetake = () => {
-    setMealModal(false);
-    setItems([]);
-    setPicked(new Set());
+  /* ★ 2026-12-01（用户）：全屏预览的两个动作 ——
+   *  ✕ 重拍：清掉这张，重新拉起相机；
+   *  ✓ 记录：关闭预览 → 开始 AI 识别（识别成功自动入库，不再二次确认）。 */
+  const retakePreview = () => {
+    setPreviewing(false);
+    setPhotoUri(null);
     void pickImage(true);
   };
-  const onDismissMeal = () => {
+  /* ★ v6（用户「不连贯」）：✓ 确认后照片不消失 —— 预览原地变成「识别中」（内联 pill），
+   *  识别完结果卡直接上滑，中间不再有独立的全屏识别弹窗。 */
+  const confirmPreview = () => {
+    if (photoUri) void recognizeFromUri(photoUri);
+  };
+  /* ★ v3（用户）：「这一餐分析」卡的两个动作 ——
+   *  记录：以卡内（可能被用户手动改过）的条目入库 → 撒花反馈 → 回主页；
+   *  重拍：丢弃这张，重新拉起相机。下滑关闭（onClose）等同放弃这一餐。 */
+  const onSaveFromCard = async (edited: MealItem[]) => {
+    const total = await saveMeal(edited, 'ai');
     setMealModal(false);
     setItems([]);
     setPicked(new Set());
     setPhotoUri(null);
+    setMode('home');
+    fb.show({ title: '记下这一餐', subtitle: `${total} 千卡 · 吃进肚子的，身体都记得`, autoCloseMs: 3000 });
+  };
+  const onRetakeFromCard = () => {
+    setMealModal(false);
+    setItems([]);
+    setPicked(new Set());
+    setPhotoUri(null);
+    void pickImage(true);
+  };
+  /* 「这一餐分析」卡下滑关闭：未记录 → 放弃这一餐 */
+  const closeMealModal = () => {
+    setMealModal(false);
+    setItems([]);
+    setPicked(new Set());
+    setPhotoUri(null);
+    setMode('home');
   };
 
   const hasResult = source === 'ai' ? items.length > 0 : picked.size > 0;
@@ -439,6 +520,10 @@ export default function FoodScanScreen() {
                     kcal={dayKcal}
                     pct={target.kcal > 0 ? (dayKcal / target.kcal) * 100 : 0}
                     targetKcal={target.kcal}
+                    onEditTarget={() => {
+                      setTargetInput(String(baseKcal));
+                      setTargetModalVisible(true);
+                    }}
                   />
                 </View>
                 {/* 环下行：还剩 X · N 餐（数字来自真实记录，不编） */}
@@ -573,14 +658,19 @@ export default function FoodScanScreen() {
                 >
                   <Text style={hs.sciPillText}>科普</Text>
                 </TouchableOpacity>
-                <TouchableOpacity activeOpacity={0.7} style={{ flex: 1 }} onPress={() => pickImage(true)}>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={{ flex: 1 }}
+                  onPress={() => pickImage(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="拍一餐"
+                >
                   <LinearGradient
                     colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]}
                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                     style={styles.scanBtnGrad}
                   >
                     <Text style={styles.scanBtnIco}>📷</Text>
-                    <Text style={styles.scanBtnText}>拍一餐</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
@@ -702,9 +792,16 @@ export default function FoodScanScreen() {
       </View>
     </View>
 
-    {/* ★ 2026-11-03：识别中全屏浮层 —— 成功路径不进 detail 页，之前 home 模式下识别毫无反馈（用户：响应非常慢的体感来源之一） */}
-    <ScanOverlay visible={scanning} />
-      {/* ★ 本轮：拍照识别成功 → 餐食分析弹卡（v167 改 BottomSheetOverlay 上滑面板） */}
+    {/* ★ v6（用户「不连贯」）：独立的全屏识别浮层已移除 —— 识别中照片留在全屏预览上、指示内联（见 PhotoPreview scanning） */}
+      {/* ★ 2026-12-01（用户）：应用内相机 —— 快门后直接进全屏预览，跳过系统相机确认页 */}
+      {camOpen ? (
+        <FoodCamera onShot={(uri) => void onCameraShot(uri)} onCancel={() => setCamOpen(false)} />
+      ) : null}
+      {/* ★ v6：拍完照的全屏预览 —— ✕ 重拍 / ✓ 记录；确认后照片不消失，原地变成「识别中」 */}
+      {previewing && photoUri ? (
+        <PhotoPreview uri={photoUri} scanning={scanning} onRetake={retakePreview} onConfirm={confirmPreview} />
+      ) : null}
+      {/* ★ v3（用户）：识别成功 → 分析卡先展示不入库，卡内可手动改（千卡/删条目），底部「记录/重拍」 */}
     <MealModal
       visible={mealModal}
       items={currentItems}
@@ -713,15 +810,117 @@ export default function FoodScanScreen() {
       phaseLabel={phaseLabel}
       hormoneSnap={hormoneSnap}
       photoUri={photoUri}
-      onUnderstood={onUnderstood}
-      onRetake={onRetake}
-      onClose={onDismissMeal}
+      onSave={onSaveFromCard}
+      onRetake={onRetakeFromCard}
+      onClose={closeMealModal}
+    />
+    {/* ★ 2026-12-01（用户）：每日热量目标编辑卡（absoluteFill 覆层，不用 Modal——RN Modal 盖不住底部导航条，v6 实锤） */}
+    <TargetEditCard
+      visible={targetModalVisible}
+      baseKcal={baseKcal}
+      kcalOverride={kcalOverride}
+      kcalBase={kcalBase}
+      input={targetInput}
+      onInputChange={setTargetInput}
+      onClose={() => setTargetModalVisible(false)}
+      onSave={async (v) => {
+        await setKcalOverride(v);
+        setKcalOverrideState(v);
+        setTargetModalVisible(false);
+      }}
+      onReset={async () => {
+        await setKcalOverride(null);
+        setKcalOverrideState(null);
+        setTargetModalVisible(false);
+      }}
     />
     </>
   );
 }
 
 /* ══════════════════ 通用小组件 ══════════════════ */
+
+/** ★ 2026-12-01（用户：每日目标要可改）热量目标编辑卡。
+ *  三级来源如实说明：手动设置 > 档案推算（Mifflin-St Jeor TDEE）> 1800 通用参考。
+ *  保存后按新基准等比缩放阶段目标；「恢复自动计算」清除手动覆盖。 */
+const tet = StyleSheet.create({
+  absFill: { ...StyleSheet.absoluteFillObject, zIndex: 60, backgroundColor: 'rgba(10,18,36,0.72)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.sp(6) },
+  card: { width: '100%', backgroundColor: theme.colors.bgBottom, borderRadius: mm.radius.card, padding: theme.sp(5), borderWidth: 1, borderColor: theme.colors.cardBorder },
+  title: { fontSize: theme.fontSize.lg, fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
+  source: { fontSize: theme.fontSize.sm, color: theme.colors.textSub, marginTop: theme.sp(2), lineHeight: theme.fontSize.sm * 1.5 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', marginTop: theme.sp(4) },
+  input: { flex: 1, backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: theme.radius.md, color: theme.colors.textWhite, fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold as any, paddingHorizontal: theme.sp(3), paddingVertical: theme.sp(2.5) },
+  unit: { color: theme.colors.textSub, fontSize: theme.fontSize.card, marginLeft: theme.sp(2) },
+  btnRow: { flexDirection: 'row', marginTop: theme.sp(5) },
+  ghost: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.colors.cardBorder, paddingVertical: theme.sp(3), marginRight: theme.sp(3) },
+  ghostTxt: { color: theme.colors.textSub, fontSize: theme.fontSize.card },
+  primary: { flex: 1.4, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.pill, backgroundColor: '#FFFFFF', paddingVertical: theme.sp(3) },
+  primaryTxt: { color: '#1B2240', fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any },
+  err: { color: mm.colors.roseDeep, fontSize: theme.fontSize.sm, marginTop: theme.sp(2) },
+});
+
+function TargetEditCard({ visible, baseKcal, kcalOverride, kcalBase, input, onInputChange, onClose, onSave, onReset }: {
+  visible: boolean;
+  baseKcal: number;
+  kcalOverride: number | null;
+  kcalBase: KcalBaseResult | null;
+  input: string;
+  onInputChange: (v: string) => void;
+  onClose: () => void;
+  onSave: (kcal: number) => void | Promise<void>;
+  onReset: () => void | Promise<void>;
+}) {
+  const [err, setErr] = useState('');
+  if (!visible) return null;
+  const sourceNote = kcalOverride != null
+    ? `当前目标：手动设置 ${kcalOverride} kcal（周期阶段按此基准等比调整）`
+    : kcalBase
+      ? `按你的档案推算（Mifflin-St Jeor 公式）：${kcalBase.sex === 'female' ? '女' : '男'} · ${kcalBase.age} 岁 · 基础代谢约 ${kcalBase.bmr} kcal × 活动系数 ${kcalBase.activityFactor} ≈ ${kcalBase.kcal} kcal。填体重变化后可在账户页更新档案。`
+      : `还没填身高体重，按通用参考 ${FALLBACK_BASE_KCAL} kcal。填写档案后可按身体数据自动计算。`;
+  const save = () => {
+    const n = Number(input.replace(/[^\d]/g, ''));
+    if (!Number.isFinite(n) || n < 800 || n > 6000) {
+      setErr('请输入 800–6000 之间的数值');
+      return;
+    }
+    setErr('');
+    void onSave(n);
+  };
+  return (
+    <View style={tet.absFill}>
+      <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={tet.card}>
+        <Text style={tet.title}>每日热量目标</Text>
+        <Text style={tet.source}>{sourceNote}</Text>
+        <View style={tet.inputRow}>
+          <TextInput
+            style={tet.input}
+            value={input}
+            onChangeText={(v) => { setErr(''); onInputChange(v.replace(/[^\d]/g, '').slice(0, 4)); }}
+            keyboardType="number-pad"
+            maxLength={4}
+          />
+          <Text style={tet.unit}>kcal / 天</Text>
+        </View>
+        {err ? <Text style={tet.err}>{err}</Text> : null}
+        <View style={tet.btnRow}>
+          {kcalOverride != null ? (
+            <TouchableOpacity style={tet.ghost} activeOpacity={0.7} onPress={() => void onReset()}>
+              <Text style={tet.ghostTxt}>恢复自动计算</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={tet.ghost} activeOpacity={0.7} onPress={onClose}>
+              <Text style={tet.ghostTxt}>取消</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={tet.primary} activeOpacity={0.8} onPress={save}>
+            <Text style={tet.primaryTxt}>保存（当前 {baseKcal}）</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 const SCAN_HINTS = ['正在上传照片…', 'AI 正在看这餐吃了什么…', '正在估算热量和营养素…', '马上就好，正在整理分析…'];
 /** ★ 2026-11-03：识别中全屏浮层 —— 已用秒数 + 分阶段提示，让 3~10s 的等待有明确预期
@@ -783,15 +982,20 @@ function BottomSheetOverlay({ children, onRequestClose }: { children: React.Reac
 }
 
 /** 卡路里弧（★ 2026-10-11 改：整圈圆环 → 宽扁大弧，样式对齐身体年龄）：弧 = 已摄入/目标，轨道 emptyFill。
- *  内容不变：中央仍是「kcal / target kcal」。 */
-function CalorieRing({ kcal, pct, targetKcal }: {
-  kcal: number; pct: number; targetKcal: number;
+ *  内容不变：中央仍是「kcal / target kcal」。
+ *  ★ 2026-12-01（用户：目标要可改）：目标数字可点，弹编辑卡。 */
+function CalorieRing({ kcal, pct, targetKcal, onEditTarget }: {
+  kcal: number; pct: number; targetKcal: number; onEditTarget: () => void;
 }) {
   return (
     <ArcGauge pct={pct} color={mm.colors.honeyCore}>
       <View style={{ alignItems: 'center' }}>
         <Text style={mc.ringKcal}>{kcal.toLocaleString('en-US')}</Text>
-        <Text style={mc.ringTarget}>/ {targetKcal} kcal</Text>
+        <TouchableOpacity activeOpacity={0.6} onPress={onEditTarget} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}>
+          <Text style={[mc.ringTarget, { textDecorationLine: 'underline', textDecorationColor: 'rgba(255,255,255,0.4)' }]}>
+            / {targetKcal} kcal
+          </Text>
+        </TouchableOpacity>
       </View>
     </ArcGauge>
   );
@@ -1025,14 +1229,203 @@ function ItemList({ items, photoUri, onRemove }: {
   );
 }
 
+/** ★ 2026-12-01（用户「都说了不要这一页了」）：应用内相机。
+ *  系统相机会自带一个确认页（✕/✓ 挂顶角、照片缩中间、黑边），样式不受我们控制，
+ *  用户明确不要这一页。改为应用内取景：全屏相机 + 底部快门，拍完直接回调 onShot，
+ *  由父级接全屏照片预览 —— 系统确认页从流程里彻底消失。
+ *  顶部左 ✕ = 取消返回；右下 = 前后摄翻转。 */
+function FoodCamera({ onShot, onCancel }: {
+  onShot: (uri: string) => void;
+  onCancel: () => void;
+}) {
+  const camRef = useRef<CameraView>(null);
+  const [perm, requestPerm] = useCameraPermissions();
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (perm && !perm.granted) void requestPerm();
+  }, [perm, requestPerm]);
+  const shoot = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      // ★ 2026-12-01：去掉 skipProcessing:true —— expo 文档明确警告部分安卓机型
+      //   （华为实测）会产出黑图/旋转图；走完整处理管线换稳定。
+      const p = await camRef.current?.takePictureAsync({ quality: 0.6 });
+      if (p?.uri) onShot(p.uri);
+    } catch (e) {
+      console.warn('[FoodScan] 拍照失败:', e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /* 权限还没拿到：给引导 + 取消 */
+  if (!perm) return null;
+  if (!perm.granted) {
+    return (
+      <View style={fc.wrap}>
+        <Text style={fc.permText}>需要相机权限才能拍一餐</Text>
+        <TouchableOpacity activeOpacity={0.7} style={fc.permBtn} onPress={() => void requestPerm()}>
+          <Text style={fc.permBtnText}>去授权</Text>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.7} onPress={onCancel} style={{ marginTop: theme.sp(3) }}>
+          <Text style={fc.permCancel}>先不拍了</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+  return (
+    <View style={fc.wrap}>
+      <CameraView ref={camRef} style={StyleSheet.absoluteFill} facing={facing} mode="picture" />
+      {/* 左上 ✕ 取消 */}
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={onCancel}
+        accessibilityRole="button" accessibilityLabel="取消拍照"
+        style={[fc.topBtn, { top: Math.max(theme.sp(3), insets.top + theme.sp(1)) }]}
+      >
+        <Icon name="close" size={22} color={theme.colors.textWhite} strokeWidth={2.2} />
+      </TouchableOpacity>
+      {/* 底部：翻转 · 快门 */}
+      <View style={[fc.bottomBar, { paddingBottom: Math.max(theme.sp(4), insets.bottom + theme.sp(3)) }]}>
+        <TouchableOpacity
+          activeOpacity={0.7} style={fc.flip}
+          onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))}
+          accessibilityRole="button" accessibilityLabel="翻转摄像头"
+        >
+          <Icon name="sync" size={20} color={theme.colors.textWhite} strokeWidth={2} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.8} onPress={() => void shoot()} disabled={busy}
+          accessibilityRole="button" accessibilityLabel="快门"
+          style={[fc.shutter, busy && { opacity: 0.5 }]}
+        >
+          <View style={fc.shutterCore} />
+        </TouchableOpacity>
+        <View style={fc.flipSpace} />
+      </View>
+    </View>
+  );
+}
+
+/* ── 应用内相机样式 ── */
+const fc = StyleSheet.create({
+  wrap: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000000', justifyContent: 'center', alignItems: 'center' },
+  topBtn: {
+    position: 'absolute', left: theme.sp(3),
+    width: theme.sp(11), height: theme.sp(11), borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  bottomBar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    flexDirection: 'row', alignItems: 'center',
+  },
+  /* 快门：外圈白环 + 内芯白圆（拍照通用语言），按下时内芯可用 busy 变灰 */
+  shutter: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+  },
+  shutterCore: {
+    width: theme.sp(16), height: theme.sp(16), borderRadius: theme.radius.pill,
+    backgroundColor: '#FFFFFF',
+    borderWidth: theme.sp(0.7), borderColor: 'rgba(255,255,255,0.9)',
+  },
+  flip: {
+    width: theme.sp(11), height: theme.sp(11), borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)', marginHorizontal: theme.sp(3),
+  },
+  flipSpace: { width: theme.sp(17), marginHorizontal: theme.sp(3) },
+  permText: { color: theme.colors.textWhite, fontSize: theme.fontSize.body, textAlign: 'center' },
+  permBtn: {
+    marginTop: theme.sp(4), alignSelf: 'center',
+    paddingHorizontal: theme.sp(6), height: theme.sp(12), borderRadius: theme.radius.pill,
+    backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
+  },
+  permBtnText: { color: '#111111', fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any },
+  permCancel: { color: 'rgba(255,255,255,0.7)', fontSize: theme.fontSize.sm },
+  /* perm wrap 复用 fc.wrap（居中由 justifyContent 处理不了 → 单独一行） */
+});
+
+/** ★ 2026-12-01（用户）：拍完照的全屏照片预览 —— 照片铺满全屏，底部 ✕ 重拍 / ✓ 记录。
+ *  重拍/确认是「这张照片要不要用」的决策，属于拍照步骤；识别分析卡不再重复问。
+ *  ★ v2：挂载时机已延迟到相机页完全关闭（见 pickImage），这里再做 240ms 淡入，
+ *  杜绝「半个照片叠在相机页上」的重影。 */
+/* ★ v6（用户「不连贯」）：照片确认后不再切到独立的全屏识别弹窗 —— 照片留在全屏预览上，
+ *  识别中在照片中央叠一枚半透明小 pill（转圈 + 一行字），识别完结果卡直接上滑 —— Cal AI 式连贯流程。
+ *  scanning=true 时隐藏 ✕/✓（已经确认过了）。 */
+function PhotoPreview({ uri, scanning, onRetake, onConfirm }: {
+  uri: string;
+  scanning?: boolean;
+  onRetake: () => void;
+  onConfirm: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const fade = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(fade, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [fade]);
+  return (
+    <Animated.View style={[pv.wrap, { opacity: fade }]}>
+      <Image
+        source={{ uri }}
+        style={pv.photo}
+        resizeMode="contain"
+        onError={(e) => console.warn('[FoodScan] 预览图加载失败:', e.nativeEvent?.error)}
+        onLoad={() => console.log('[FoodScan] 预览图加载成功 uri=', uri)}
+      />
+      {scanning ? (
+        <View style={pv.scanPill} pointerEvents="none">
+          <ActivityIndicator size="small" color={theme.colors.textWhite} />
+          <Text style={pv.scanText}>正在识别这一餐…</Text>
+        </View>
+      ) : (
+        <View style={[pv.btnRow, { paddingBottom: Math.max(theme.sp(4), insets.bottom + theme.sp(3)) }]}>
+          <TouchableOpacity activeOpacity={0.7} style={[pv.circle, pv.cross]} onPress={onRetake} accessibilityRole="button" accessibilityLabel="重拍">
+            <Icon name="close" size={22} color={theme.colors.textWhite} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity activeOpacity={0.7} style={[pv.circle, pv.check]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel="确认记录">
+            <Icon name="check" size={24} color="#111111" strokeWidth={2.6} />
+          </TouchableOpacity>
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
+/* ── 全屏照片预览样式 ── */
+const pv = StyleSheet.create({
+  wrap: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000000', justifyContent: 'center' },
+  photo: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  btnRow: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly',
+  },
+  circle: { width: theme.sp(15), height: theme.sp(15), borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  /* ✕ = 重拍：半透明磨砂圆，白描边白叉（相机复查的通用语言） */
+  cross: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
+  /* ✓ = 记录：实心白圆 + 深色对勾，视觉权重明显高于 ✕（主操作） */
+  check: { backgroundColor: '#FFFFFF' },
+  /* ★ v6：识别中的内联指示 pill（照片中央，半透明，不遮挡整个画面） */
+  scanPill: {
+    position: 'absolute', alignSelf: 'center', top: '50%',
+    flexDirection: 'row', alignItems: 'center', gap: theme.sp(2),
+    backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.sp(4), paddingVertical: theme.sp(2.5),
+  },
+  scanText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
+});
+
 /* ══════════════════ 餐食分析弹卡（Modal）══════════════════ */
 /**
  * ★ 本轮（用户：「拍照之后要先弹出卡片展示这一餐的分析结果……了解了之后再回到营养搭配主页」）：
  * 拍照识别成功后弹出的半屏分析卡。内容：吃了什么 / 营养含量（蛋白·碳水·脂肪 g + 占比）/
  * 矿物质（镁锌铁钙 有/无）/ 适不适合现在吃（结合剩余预算 + 皮质醇）/ 建议。
- * 底部「重拍」（重拍）与「了解了」（保存并回主页）。
+ * ★ v3（用户）：识别成功**先不入库**。「吃了什么」每条可手动改（改千卡 / 删条目），
+ * 底部「重拍 / 记录」两个按钮 —— 记录才入库，重拍丢弃重拍。
  */
-function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, photoUri, onUnderstood, onRetake, onClose }: {
+function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, photoUri, onSave, onRetake, onClose }: {
   visible: boolean;
   items: MealItem[];
   target: PhaseNutritionTarget;
@@ -1040,23 +1433,37 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
   phaseLabel: string;
   hormoneSnap: HormoneNutritionSnapshot | null;
   photoUri: string | null;
-  onUnderstood: () => void;
+  onSave: (items: MealItem[]) => void;
   onRetake: () => void;
   onClose: () => void;
 }) {
-  const mealKcal = items.reduce((s, it) => s + it.kcal, 0);
+  /* 可编辑副本：卡片打开时从识别结果同步；用户改千卡 / 删条目只动这份 */
+  const [editItems, setEditItems] = useState<MealItem[]>(items);
+  /* ★ v5：当前正在编辑的条目下标（点 chip 弹输入框，blur 收起） */
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  useEffect(() => {
+    if (visible) { setEditItems(items); setEditingIdx(null); }
+  }, [visible, items]);
+  /* ★ v5.1：编辑态按返回 = 只收起输入框，不丢弃整卡（BottomSheetOverlay 的返回是关卡=放弃这餐，
+   *  用户改数字时按返回想收键盘会把整卡丢掉——本 handler 后订阅、先触发，编辑态拦截返回） */
+  useEffect(() => {
+    if (!visible || editingIdx === null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setEditingIdx(null); return true; });
+    return () => sub.remove();
+  }, [visible, editingIdx]);
+
+  const mealKcal = editItems.reduce((s, it) => s + it.kcal, 0);
   const remaining = Math.max(0, target.kcal - dayKcal);
   const overBudget = mealKcal > remaining;
-  const macros = sumMacros(items);
+  const macros = sumMacros(editItems);
   const c = macroCals(macros);
   const total = Math.max(1, c.total);
   const pPct = Math.round((c.protein / total) * 100);
   const cPct = Math.round((c.carbs / total) * 100);
   const fPct = Math.max(0, 100 - pPct - cPct);
-  const names = items.map((it) => stripEmoji(it.name)).filter(Boolean);
 
-  // 矿物质（镁·锌·铁·钙，有/无）
-  const elRes = analyzeElements(items);
+  // 矿物质（镁·锌·铁·钙，有/无）—— 用 editItems，编辑后实时重算
+  const elRes = analyzeElements(editItems);
   const elems = TAG_KEYS.map((k) => {
     const r = elRes.find((x) => x.key === k);
     return { key: k, label: ELEMENT_META[k].label, on: Boolean(r?.present) };
@@ -1067,14 +1474,44 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
   let verdict: string; let verdictTone: 'good' | 'warn'; let verdictSub: string;
   if (overBudget) {
     verdict = '这餐热量偏高'; verdictTone = 'warn';
-    verdictSub = `约 ${mealKcal} kcal，今天还剩 ${remaining} kcal 预算，吃下去会超出一点。`;
+    verdictSub = `这一餐约 ${mealKcal} 千卡，今天还剩 ${remaining} 千卡，超了一点。`;
   } else if (cortisol?.ready && cortisol?.level === 'high') {
     verdict = '适合，但少吃一点'; verdictTone = 'warn';
-    verdictSub = '今天皮质醇偏高，分量轻一点、少刺激会更稳。';
+    verdictSub = `这一餐约 ${mealKcal} 千卡。今天皮质醇偏高，分量轻一点、少刺激会更稳。`;
   } else {
     verdict = '适合现在吃'; verdictTone = 'good';
-    verdictSub = `约 ${mealKcal} kcal，今天还剩 ${remaining} kcal 预算，可以放心吃。`;
+    verdictSub = `这一餐约 ${mealKcal} 千卡，今天还剩 ${remaining} 千卡，可以放心吃。`;
   }
+
+  /* ★ v9（用户「别重复说千卡」）：热量只在上面 verdictSub 说一次；下面几行只讲
+   *  哪样食物占大头 / 哪些吃得比较好 / 油炸·高糖等健康提醒，不再重复餐热量。 */
+  const allNames = editItems.map((it) => stripEmoji(it.name));
+  const friedNames = allNames.filter((n) => /炸|油|薯|肥|五花|腊|辣条|方便面/.test(n));
+  const sweetNames = allNames.filter((n) => /糖|甜|蛋糕|奶茶|饮料|可乐|巧克力|冰淇淋|蜜/.test(n));
+  const goodNames = allNames.filter((n) => /菜|蔬菜|沙拉|西兰花|番茄|菇|蛋|豆腐|豆|酸奶|牛奶|燕麦|鱼|虾|鸡胸|瘦肉|水果|杂粮|全麦/.test(n));
+  const mealAnalysis: string[] = [];
+  // 哪样食物热量占大头（只点名真正占大头的：单条 ≥55% 点一条；否则两三条并列才一起点）
+  const ranked = [...editItems].sort((a, b) => b.kcal - a.kcal);
+  const totalItemKcal = Math.max(1, ranked.reduce((s, x) => s + x.kcal, 0));
+  if (ranked.length === 1) {
+    mealAnalysis.push(`这餐基本就是${stripEmoji(ranked[0].name)}，热量都来自它。`);
+  } else if (ranked.length && ranked[0].kcal / totalItemKcal >= 0.55) {
+    mealAnalysis.push(`热量大头是${stripEmoji(ranked[0].name)}，约占这餐 ${Math.round((ranked[0].kcal / totalItemKcal) * 100)}%。`);
+  } else if (ranked.length) {
+    mealAnalysis.push(`热量比较分散，主要来自${ranked.slice(0, 3).map((x) => stripEmoji(x.name)).join('、')}。`);
+  }
+  // 哪些吃得比较好
+  if (goodNames.length) mealAnalysis.push(`${goodNames.join('、')}吃得不错，蛋白质和膳食纤维都在。`);
+  // 宏量点评：识别结果有克数才评（只有千卡没有克数时不瞎说）
+  const totalGrams = macros.protein + macros.carbs + macros.fat;
+  if (totalGrams > 0) {
+    if (fPct >= 45) mealAnalysis.push(`脂肪占了大头（${Math.round(macros.fat)} g），下一餐吃清淡些、多配蔬菜。`);
+    if (cPct >= 55) mealAnalysis.push(`碳水占比偏高（${Math.round(macros.carbs)} g），配点蛋白质更顶饱、血糖也更稳。`);
+    if (pPct < 15 && mealKcal >= 200) mealAnalysis.push(`蛋白质偏少（${Math.round(macros.protein)} g），加个蛋、豆腐或酸奶会更均衡。`);
+  }
+  if (friedNames.length) mealAnalysis.push(`${friedNames.join('、')}偏油炸油腻，注意别天天吃。`);
+  if (sweetNames.length) mealAnalysis.push(`${sweetNames.join('、')}含糖偏多，跟着正餐吃比空腹吃更稳。`);
+  if (mealAnalysis.length === 0) mealAnalysis.push('搭配挺均衡，没有特别需要注意的。');
 
   // 建议（来自当前阶段营养目标）
   const advice: string[] = [];
@@ -1100,34 +1537,76 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
             <Text style={mm_m.title}>这餐分析</Text>
           </View>
 
-          <ScrollView style={mm_m.scroll} contentContainerStyle={mm_m.scrollContent} showsVerticalScrollIndicator={false} bounces>
+          <ScrollView style={mm_m.scroll} contentContainerStyle={mm_m.scrollContent} showsVerticalScrollIndicator={false} bounces keyboardShouldPersistTaps="handled">
             {/* 照片 */}
             {photoUri ? (
               <Image source={{ uri: photoUri }} style={mm_m.photo} resizeMode="cover" />
             ) : null}
+            {/* ★ 2026-12-01（用户）：重拍/确认记录已移到全屏照片预览，卡内不再放 ✓/✕ 对 */}
 
-            {/* ★ v170（用户）：✓/✕ 紧贴图片正下方，大按钮好点 —— 重拍=✕ 重拍，确认=✓ 确认记录 */}
-            <View style={mm_m.btnRow}>
-              <TouchableOpacity activeOpacity={0.7} style={mm_m.retake} onPress={onRetake} accessibilityRole="button" accessibilityLabel="重拍">
-                <Icon name="close" size={20} color={mm.colors.ink} strokeWidth={2.2} />
-                <Text style={mm_m.retakeText}>重拍</Text>
-              </TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.7} style={{ flex: 1.6 }} onPress={onUnderstood} accessibilityRole="button" accessibilityLabel="确认记录">
-                <LinearGradient colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={mm_m.understoodGrad}>
-                  <Icon name="check" size={20} color={mm.colors.btnTextOnGrad} strokeWidth={2.4} />
-                  <Text style={mm_m.understoodText}>确认记录</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
-
-            {/* 吃了什么 */}
-            <Text style={mm_m.sectionTitle}>吃了什么</Text>
-            <View style={mm_m.nameWrap}>
-              {names.map((n, i) => (
-                <View key={`${n}-${i}`} style={mm_m.nameChip}>
-                  <Text style={mm_m.nameText}>{n}</Text>
+            {/* 吃了什么（★ v7 用户：紧凑 chip = 名称+千卡+书写图标；
+             *  点击后 chip 原地变成编辑态（名称/千卡直接变输入框），名称千卡都能改。
+             *  ★ 2026-12-01（用户）：删掉「点一下改」提示行——编辑入口保留、文案不用教；
+             *  菜名加大、千卡缩小（名称 18 > 数字 15，主次反转） */}
+            <View style={[mm_m.editList, { marginTop: theme.sp(3) }]}>
+              {editItems.map((it, i) => (
+                <View key={`${it.name}-${i}`} style={mm_m.editItem}>
+                  {editingIdx === i ? (
+                    /* ★ v7（用户「就在原先的框里改」）：点击后 chip 原地变成编辑态 ——
+                     *  同一个 pill 里名称/千卡直接变输入框（描边高亮），不再另起一行 */
+                    <View style={[mm_m.chip, mm_m.chipEditing]}>
+                      <TextInput
+                        style={mm_m.chipNameInput}
+                        value={stripEmoji(it.name)}
+                        maxLength={16}
+                        autoFocus
+                        onChangeText={(t) => {
+                          const name = t.trim();
+                          setEditItems((prev) => prev.map((x, xi) => (xi === i ? { ...x, name: name || x.name } : x)));
+                        }}
+                        accessibilityLabel={`${stripEmoji(it.name)} 名称输入框`}
+                      />
+                      <TextInput
+                        style={mm_m.chipKcalInput}
+                        value={String(it.kcal)}
+                        keyboardType="number-pad"
+                        maxLength={5}
+                        onChangeText={(t) => {
+                          const n = Math.max(0, Math.min(99999, parseInt(t.replace(/[^0-9]/g, ''), 10) || 0));
+                          setEditItems((prev) => prev.map((x, xi) => (xi === i ? { ...x, kcal: n } : x)));
+                        }}
+                        accessibilityLabel={`${stripEmoji(it.name)} 千卡输入框`}
+                      />
+                      <Text style={mm_m.chipUnit}>千卡</Text>
+                      <TouchableOpacity
+                        activeOpacity={0.6}
+                        style={mm_m.editDel}
+                        onPress={() => { setEditItems((prev) => prev.filter((_, xi) => xi !== i)); setEditingIdx(null); }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`删除${stripEmoji(it.name)}`}
+                      >
+                        <Icon name="close" size={14} color={mm.colors.inkSoft} strokeWidth={2.4} />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      style={mm_m.chip}
+                      onPress={() => setEditingIdx(editingIdx === i ? null : i)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${stripEmoji(it.name)} ${it.kcal} 千卡，点按修改`}
+                    >
+                      <Text style={mm_m.chipName} numberOfLines={1}>{stripEmoji(it.name)}</Text>
+                      <Text style={mm_m.chipKcal}>{it.kcal}</Text>
+                      <Text style={mm_m.chipUnit}>千卡</Text>
+                      <Icon name="pen" size={13} color={mm.colors.honeyDeep} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  )}
                 </View>
               ))}
+              {editItems.length === 0 ? (
+                <Text style={mm_m.editEmpty}>都删掉了 · 点「重拍」重新拍一张</Text>
+              ) : null}
             </View>
 
             {/* 营养含量 */}
@@ -1168,6 +1647,10 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
                 <Text style={mm_m.verdictTitle}>{verdict}</Text>
               </View>
               <Text style={mm_m.verdictSub}>{verdictSub}</Text>
+              {/* ★ v8（用户）：多分析几行 —— 热量占比 / 宏量点评 / 油炸·高糖提示 */}
+              {mealAnalysis.map((a, i) => (
+                <Text key={i} style={mm_m.verdictLine}>· {a}</Text>
+              ))}
               <View style={mm_m.verdictPhase}>
                 <Text style={mm_m.verdictPhaseText}>当前阶段 · {phaseLabel}</Text>
               </View>
@@ -1178,6 +1661,35 @@ function MealModal({ visible, items, target, dayKcal, phaseLabel, hormoneSnap, p
             {advice.map((a, i) => (
               <Text key={i} style={mm_m.adviceLine}>· {a}</Text>
             ))}
+
+            {/* ★ v3（用户）：底部「重拍 / 记录」——记录才入库，重拍丢弃重新拍 */}
+            <View style={mm_m.btnRow}>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                style={mm_m.retakeBtn}
+                onPress={onRetake}
+                accessibilityRole="button"
+                accessibilityLabel="重拍"
+              >
+                <Text style={mm_m.retakeBtnText}>重拍</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                style={{ flex: 1.6 }}
+                disabled={editItems.length === 0}
+                onPress={() => onSave(editItems)}
+                accessibilityRole="button"
+                accessibilityLabel="记录"
+              >
+                <LinearGradient
+                  colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  style={[mm_m.okGrad, editItems.length === 0 && { opacity: 0.4 }]}
+                >
+                  <Text style={mm_m.okText}>记录</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
           </ScrollView>
         </View>
       </BottomSheetOverlay>
@@ -1194,21 +1706,55 @@ const mm_m = StyleSheet.create({
   },
   grabber: { alignSelf: 'center', width: theme.sp(9), height: theme.sp(1), borderRadius: theme.radius.pill, backgroundColor: theme.colors.cardBorder, marginBottom: theme.sp(2.5) },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.sp(2) },
-  title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
+  title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold as any, color: mm.colors.ink },
   scroll: { width: '100%' },
   scrollContent: { paddingBottom: theme.sp(2) },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: mm.radius.card, overflow: 'hidden', marginBottom: theme.space.md },
-  sectionTitle: { fontSize: theme.fontSize.card, lineHeight: theme.fontSize.orb, fontWeight: theme.weight.semibold as never, color: mm.colors.ink, marginBottom: theme.sp(2), marginTop: theme.sp(2) },
-  nameWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.sp(1.5) },
-  nameChip: { backgroundColor: mm.colors.honeyTint, borderRadius: theme.radius.pill, paddingHorizontal: theme.sp(3), paddingVertical: theme.sp(1.5) },
-  nameText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: mm.colors.honeyDeep },
+  sectionTitle: { fontSize: theme.fontSize.card, lineHeight: theme.fontSize.orb, fontWeight: theme.weight.semibold as any, color: mm.colors.ink, marginBottom: theme.sp(2), marginTop: theme.sp(2) },
+  /* ★ v5（用户）：紧凑 chip = 名称+千卡+书写图标，点一下底下才弹输入框，不用长条框。
+   *  深色主题里 mm.colors.ink 是浅奶油色，白底输入框上必须用真深色（#1C1C1E） */
+  editList: { gap: theme.sp(1.5) },
+  editItem: { width: '100%' },
+  chip: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.5),
+    backgroundColor: mm.colors.honeyTint, borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.sp(3), paddingVertical: theme.sp(2), maxWidth: '100%',
+  },
+  chipName: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any, color: mm.colors.honeyDeep, flexShrink: 1 },
+  chipKcal: { fontSize: theme.fontSize.body, fontWeight: theme.weight.bold as never, color: '#1C1C1E' },
+  chipUnit: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as any, color: mm.colors.honeyDeep },
+  editInputRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.5), marginTop: theme.sp(1.5) },
+  /* ★ v7（用户「就在原先的框里改」）：编辑态 = 同一个 chip 原地变输入（描边高亮），不另起一行 */
+  chipEditing: { borderWidth: 1.5, borderColor: mm.colors.honeyDeep },
+  chipNameInput: {
+    flexShrink: 1, minWidth: theme.sp(8), padding: 0,
+    fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: mm.colors.honeyDeep,
+  },
+  chipKcalInput: {
+    width: theme.sp(8), textAlign: 'center', padding: 0,
+    fontSize: theme.fontSize.card, fontWeight: theme.weight.bold as never, color: '#1C1C1E',
+  },
+  editUnit: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: mm.colors.honeyDeep },
+  editDel: {
+    width: theme.sp(5), height: theme.sp(5), borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.ui.borderSoft,
+  },
+  editEmpty: { fontSize: theme.fontSize.sm, color: mm.colors.inkFaint, paddingVertical: theme.sp(2) },
+  /* ★ v3（用户）：底部「重拍 / 记录」按钮对 */
+  btnRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginTop: theme.sp(4) },
+  retakeBtn: {
+    flex: 1, height: theme.sp(13), borderRadius: theme.radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
+  },
+  retakeBtnText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any, color: mm.colors.ink },
   kcalBig: { flexDirection: 'row', alignItems: 'flex-end', gap: theme.sp(1.5), marginBottom: theme.sp(2) },
   kcalNum: { fontSize: theme.fs(38), fontWeight: theme.weight.medium as never, color: mm.colors.honeyDeep, lineHeight: theme.fs(40), letterSpacing: -0.5 },
   kcalUnit: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.medium as never, color: mm.colors.honeyDeep, paddingBottom: theme.sp(0.75) },
   macroList: { gap: theme.sp(2.5) },
   mrow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5) },
   md: { width: theme.sp(2.25), height: theme.sp(2.25), borderRadius: theme.radius.xs },
-  ml: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkSoft, width: theme.sp(11.5) },
+  ml: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as any, color: mm.colors.inkSoft, width: theme.sp(11.5) },
   track: { flex: 1, height: theme.sp(2), borderRadius: theme.radius.pill, backgroundColor: theme.colors.ui.borderSoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: theme.radius.pill },
   mv: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.bold as never, width: theme.sp(20), textAlign: 'right' },
@@ -1223,21 +1769,16 @@ const mm_m = StyleSheet.create({
   verdictWarn: { backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder },
   verdictTop: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2) },
   verdictDot: { width: theme.sp(2.5), height: theme.sp(2.5), borderRadius: theme.radius.pill },
-  verdictTitle: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
+  verdictTitle: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any, color: mm.colors.ink },
   verdictSub: { marginTop: theme.sp(1), fontSize: theme.fontSize.sm, lineHeight: theme.fs(19), color: mm.colors.inkSoft },
+  /* ★ v8：评价区分析行（编辑条目后实时重算） */
+  verdictLine: { marginTop: theme.sp(1.5), fontSize: theme.fontSize.sm, lineHeight: theme.fs(19), color: mm.colors.inkSoft },
   verdictPhase: { marginTop: theme.sp(2), paddingTop: theme.sp(2), borderTopWidth: 1, borderTopColor: theme.colors.ui.borderSoft },
   verdictPhaseText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.medium as never, color: mm.colors.inkFaint },
   adviceLine: { fontSize: theme.fontSize.sm, lineHeight: theme.fontSize.lg, color: mm.colors.inkSoft, marginTop: theme.sp(1) },
-  btnRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginTop: 0, marginBottom: theme.sp(1) },
-  /* ★ v169（用户）：✓/✕ 加大好点 —— 重拍带 ✕ 图标、确认记录带 ✓ 图标，高度加大、字升 body/ink */
-  retake: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5),
-    height: theme.sp(13), flex: 1, borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
-  },
-  retakeText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
-  understoodGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5), height: theme.sp(13), borderRadius: theme.radius.pill },
-  understoodText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.btnTextOnGrad },
+  /* ★ v3：记录按钮（在 btnRow 内，边距由 btnRow 管） */
+  okGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: theme.sp(13), borderRadius: theme.radius.pill },
+  okText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any, color: mm.colors.btnTextOnGrad },
 });
 
 /* ══════════════════ 样式 ══════════════════ */
@@ -1275,7 +1816,7 @@ const hs = StyleSheet.create({
   aiSep: { borderTopWidth: 1, borderTopColor: theme.colors.ui.borderSoft, marginBottom: theme.sp(3) },
   aiTag: { marginBottom: theme.sp(3) },
   conclusion: { marginBottom: theme.sp(2), alignItems: 'flex-start' },
-  conclusionTitle: { fontSize: theme.fontSize.card, lineHeight: theme.fontSize.orb, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
+  conclusionTitle: { fontSize: theme.fontSize.card, lineHeight: theme.fontSize.orb, fontWeight: theme.weight.semibold as any, color: mm.colors.ink },
   conclusionSub: { marginTop: theme.sp(1), fontSize: theme.fontSize.xs, lineHeight: theme.fs(17), color: mm.colors.inkFaint },
   /* 状态胶囊行：你处于 X · 皮质醇 · 今天状态 */
   statusTags: { flexDirection: 'row', flexWrap: 'nowrap', gap: theme.sp(1) },
@@ -1295,14 +1836,14 @@ const hs = StyleSheet.create({
   adviceAvoidLine: { color: mm.colors.inkSoft },
   /* 餐次卡（SPEC §3.5） */
   mealTitle: { fontSize: theme.fontSize.body, fontWeight: '700' as never, color: mm.colors.ink, marginBottom: theme.sp(1) },
-  emptyTitle: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
+  emptyTitle: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any, color: mm.colors.ink },
   emptySub: { fontSize: theme.fontSize.xs, color: theme.colors.textSub, marginTop: theme.sp(1), lineHeight: theme.fs(17) },
   sciPill: {
     width: theme.sp(18.5), height: theme.sp(12), borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
     alignItems: 'center', justifyContent: 'center',
   },
-  sciPillText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkFaint },
+  sciPillText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as any, color: mm.colors.inkFaint },
 });
 
 /* ── 元素小标签 ── */
@@ -1334,7 +1875,7 @@ const rc = StyleSheet.create({
   macros: { marginTop: theme.sp(3.5), paddingTop: theme.sp(3), borderTopWidth: 1, borderTopColor: theme.colors.ui.borderSoft, gap: theme.sp(2.5) },
   mrow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5) },
   md: { width: theme.sp(2.25), height: theme.sp(2.25), borderRadius: theme.radius.xs },
-  ml: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkSoft, width: theme.sp(11.5) },
+  ml: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as any, color: mm.colors.inkSoft, width: theme.sp(11.5) },
   track: { flex: 1, height: theme.sp(2), borderRadius: theme.radius.pill, backgroundColor: theme.colors.ui.borderSoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: theme.radius.pill },
   mv: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.bold as never, width: theme.sp(17.5), textAlign: 'right' },
@@ -1351,9 +1892,9 @@ const il = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.75), paddingVertical: theme.sp(2.75), borderBottomWidth: 1, borderBottomColor: theme.colors.ui.borderSoft },
   thumb: { width: theme.sp(9.5), height: theme.sp(9.5), borderRadius: mm.radius.iconSqMd, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.ui.borderSoft },
   thumbImg: { width: '100%', height: '100%' },
-  thumbInitial: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: mm.colors.honeyDeep },
+  thumbInitial: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: mm.colors.honeyDeep },
   box: { flex: 1, minWidth: 0 },
-  name: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: mm.colors.ink, lineHeight: theme.fs(16) },
+  name: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: mm.colors.ink, lineHeight: theme.fs(16) },
   portion: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.medium as never, color: mm.colors.inkFaint, marginTop: 1 },
   kcal: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.bold as never, color: mm.colors.honeyDeep },
   kcalUnit: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.medium as never, color: mm.colors.inkFaint },
@@ -1375,14 +1916,14 @@ const dt = StyleSheet.create({
   ckBL: { left: theme.sp(3), bottom: theme.sp(3), borderBottomWidth: 2.6, borderLeftWidth: 2.6, borderBottomLeftRadius: 8 },
   ckBR: { right: theme.sp(3), bottom: theme.sp(3), borderBottomWidth: 2.6, borderRightWidth: 2.6, borderBottomRightRadius: 8 },
   vfScanning: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.ui.scrimSoft, gap: theme.sp(2) },
-  vfScanningText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: theme.colors.textWhite },
+  vfScanningText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
   ctaRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginTop: theme.sp(1) },
   retakePill: {
     height: theme.sp(12), paddingHorizontal: theme.sp(3.25), borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder,
     alignItems: 'center', justifyContent: 'center',
   },
-  retakeText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkFaint },
+  retakeText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as any, color: mm.colors.inkFaint },
 });
 
 /* ── 页面骨架（沿用）── */
@@ -1402,7 +1943,7 @@ const styles = StyleSheet.create({
   headText: { flex: 1 },
   subtitle: { fontSize: theme.fontSize.body, color: theme.colors.textSub, marginTop: theme.sp(1) },
   resultCard: { padding: theme.space.cardPadCompact, marginBottom: theme.space.md },
-  resultTitle: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
+  resultTitle: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any, color: mm.colors.ink },
   pickerHead: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.5), marginBottom: theme.sp(1) },
   pickerCount: { fontSize: theme.fontSize.xs, color: mm.colors.honeyDeep, fontWeight: theme.weight.medium as never, marginLeft: 'auto' },
   chev: { transform: [{ rotate: '0deg' }] },
@@ -1420,7 +1961,7 @@ const styles = StyleSheet.create({
   },
   portionChipOn: { backgroundColor: mm.colors.honeySoft, borderWidth: 1, borderColor: mm.colors.honeyDeep },
   portionText: { fontSize: theme.fontSize.xs, color: theme.colors.textBody },
-  portionTextOn: { color: mm.colors.honeyDeep, fontWeight: theme.weight.semibold as never },
+  portionTextOn: { color: mm.colors.honeyDeep, fontWeight: theme.weight.semibold as any },
   bodyScroll: { flex: 1, width: '100%' },
   bodyScrollContent: { paddingBottom: theme.sp(4) },
   homeStack: { flex: 1, width: '100%', position: 'relative' },
@@ -1432,8 +1973,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(2),
     paddingVertical: theme.sp(3.5), borderRadius: theme.radius.pill,
   },
-  scanBtnText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.btnTextOnGrad },
-  scanBtnIco: { fontSize: theme.fs(16) },
+  scanBtnText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any, color: mm.colors.btnTextOnGrad },
+  scanBtnIco: { fontSize: theme.fs(20) },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5) },
 });
 

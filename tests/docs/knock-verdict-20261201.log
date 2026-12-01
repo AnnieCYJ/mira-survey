@@ -1,0 +1,932 @@
+--------- beginning of system
+--------- beginning of main
+12-01 10:59:33.181 I/ReactNativeJS( 7355): [RingBle] [Batch.slots] dk=2026-11-30 n=121 keys=step,temp,time,ts
+12-01 10:59:34.130 I/ReactNativeJS( 8176): Bridgeless mode is enabled
+12-01 10:59:34.277 I/ReactNativeJS( 8176): '[BOOT-CHECK] App.tsx 顶层执行, warmupModel type =', 'function'
+12-01 10:59:34.277 I/ReactNativeJS( 8176): Running "main
+12-01 10:59:34.278 I/ReactNativeJS( 8176): [RingBle] [FOREGROUND_RECOMPUTE] App 回到前台已重算今日状态
+12-01 10:59:34.281 I/ReactNativeJS( 8176): '[DIAG] applyPatch status:', 'scanning'
+12-01 10:59:34.322 E/RINGPROBE( 8176): registered IDeviceControlPhoneModelState (knock/sos/call/ptt/music)
+12-01 10:59:34.322 E/RINGPROBE( 8176): registered IFindPhonelistener
+12-01 10:59:34.323 E/RINGGESTURE( 8176): camera gesture OPEN
+12-01 10:59:34.325 E/RINGPROBE( 8176): ALL GESTURE CHANNELS ARMED — 请开始做动作
+12-01 10:59:34.341 I/ReactNativeJS( 8176): '[GESTUREPROBE] startGestureProbe →', true
+12-01 10:59:34.349 I/ReactNativeJS( 8176): '[WEAR-FACTS]', '["2026-12-01 supp=0 total=497 sleep=00:42 wake=08:59 HR=316 EDA=265 HRV=28 SpO2=3495","2026-11-30 supp=0 total=- sleep=- wake=- HR=566 EDA=212 HRV=170 SpO2=4155","2026-11-29 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-28 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-27 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-26 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-25 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-24 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-23 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-22 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0"]'
+12-01 10:59:34.350 I/ReactNativeJS( 8176): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 10:59:35.151 I/ReactNativeJS( 8176): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=316 hrv=28 met=0 eda=265 steps=0
+12-01 10:59:35.717 I/ReactNativeJS( 8176): [RingBle] [Scan] 1 台: Luna Mira@41:42:14:AE:49:C9
+12-01 10:59:35.976 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.15,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 10:59:38.152 I/ReactNativeJS( 8176): [RingBle] [Scan] 2 台: Luna Mira@41:42:14:AE:49:C9 | Lunamira Pro@F0:77:5D:ED:A8:5B
+12-01 10:59:39.166 I/ReactNativeJS( 8176): [PROFILE-FIX] 冷启动补识别定时器触发
+12-01 10:59:39.171 E/RINGINFO( 8176): getConnectedRingInfo: connectedMac='' resolvedMac='F0:77:5D:ED:A8:5B' connected=false
+12-01 10:59:39.171 I/ReactNativeJS( 8176): [PROFILE-FIX] getConnectedRingInfo → connected=false mac='F0:77:5D:ED:A8:5B'
+12-01 10:59:39.171 I/ReactNativeJS( 8176): [PROFILE-FIX] state.deviceId='F0:77:5D:ED:A8:5B' → 一致，跳过补写
+12-01 10:59:39.177 I/ReactNativeJS( 8176): [PROFILE-FIX] applyProfileFromDevice → PRO_UI
+12-01 10:59:39.311 I/ReactNativeJS( 8176): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=316 hrv=28 met=0 eda=265 steps=0
+12-01 10:59:39.406 I/ReactNativeJS( 8176): [autoUpload] ✅ cold-start 上传成功 count=5
+12-01 10:59:41.796 I/ReactNativeJS( 8176): [RingBle] [Scan] 2 台: Lunamira Pro@F0:77:5D:ED:A8:5B | Luna Mira@41:42:14:AE:49:C9
+12-01 10:59:44.207 I/ReactNativeJS( 8176): [RingBle] [Scan] 2 台: Luna Mira@41:42:14:AE:49:C9 | Lunamira Pro@F0:77:5D:ED:A8:5B
+12-01 10:59:44.795 I/ReactNativeJS( 8176): '[DIAG] applyPatch status:', 'idle'
+12-01 10:59:44.823 I/ReactNativeJS( 8176): [RingBle] [Scan] 2 台: Lunamira Pro@F0:77:5D:ED:A8:5B | Luna Mira@41:42:14:AE:49:C9
+12-01 10:59:46.286 I/ReactNativeJS( 8176): [RingBle] [Scan] ⏱ 未收到原生 scanFinished，用兜底定时器决策
+12-01 10:59:46.287 I/ReactNativeJS( 8176): '[DIAG] applyPatch status:', 'connecting'
+12-01 10:59:46.287 I/ReactNativeJS( 8176): '[DIAG] applyPatch status:', 'connecting'
+12-01 10:59:49.155 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"calorie":0,"distance":0},"hrv":64.15,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 10:59:50.821 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] connStatus mac=F0:77:5D:ED:A8:5B status=16 (CONNECTED=16 DISCONNECTED=32)
+12-01 10:59:51.493 I/ReactNativeJS( 8176): [RingBle] [DeviceName] raw=- → 广播名=Lunamira Pro(live)
+12-01 10:59:51.493 I/ReactNativeJS( 8176): '[DIAG] applyPatch status:', 'connected'
+12-01 10:59:51.570 E/GESTURECAP( 8176): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=UNSUPPORT screenlight=false screenlightTime=false
+12-01 10:59:51.670 E/GESTURECAP( 8176): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=UNSUPPORT screenlight=false screenlightTime=false
+12-01 10:59:51.680 E/GESTURECAP( 8176): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=SUPPORT screenlight=false screenlightTime=false
+12-01 10:59:51.695 E/GESTURECAP( 8176): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=SUPPORT screenlight=false screenlightTime=false
+12-01 10:59:51.704 E/RINGPROBE( 8176): force reset stale camera gesture state
+12-01 10:59:51.704 E/RINGPROBE( 8176): registered IDeviceControlPhoneModelState (knock/sos/call/ptt/music)
+12-01 10:59:51.704 E/RINGPROBE( 8176): registered IFindPhonelistener
+12-01 10:59:51.704 E/RINGGESTURE( 8176): camera gesture OPEN
+12-01 10:59:51.708 E/RINGPROBE( 8176): ALL GESTURE CHANNELS ARMED — 请开始做动作
+12-01 10:59:51.709 E/GESTURECAP( 8176): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=SUPPORT screenlight=false screenlightTime=false
+12-01 10:59:51.754 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] function support: 功能列表{血压检测=SUPPORT, 饮酒检测=UNSUPPORT, 久坐提醒=UNSUPPORT, 肤色类型=0, 健康提醒=UNSUPPORT, 心率警告=UNSUPPORT, 微信运动=SUPPORT, 摇一摇拍照=SUPPORT, 疲劳度检测=UNSUPPORT, 夜间转腕=UNSUPPORT, 运动模式类型=5, 
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  血氧检测=SUPPORT, 血氧功能类型=8, 血氧值为0=UNSUPPORT, 血氧主界面显示=UNSUPPORT, 女性提醒=UNSUPPORT, 第2版本的路程/卡路里算法=SUPPORT, 血压动态调整=UNSUPPORT, 倒计时=UNSUPPORT, 手表存储的数据天数=3,
+12-01 10:59:51.754 I/ReactNativeJS( 8176):   第二版的闹钟=UNSUPPORT, 屏幕亮度调节=UNSUPPORT, 信息推送第一部分的长度=4, 信息推送总共的长度=20, 心率功能=SUPPORT, 运动模式功能=SUPPORT, 运动模式功能【天数】=3, HID功能=UNSUPPORT，屏幕样式功能=UNSUPPORT，呼吸率功能=UNSUPPORT，HRV功能=SUPPORT，HRV类型=6，
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  天气功能=UNSUPPORT，天气功能类型=0，血氧呼吸暂停提醒=UNSUPPORT，亮屏时长=UNSUPPORT，精准睡眠=SUPPORT，睡眠标记=6，
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  ECG=SUPPORT，多运动模式=SUPPORT，低功耗=UNSUPPORT，协议版本=5，音乐功能类型=0，
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  手机查找设备=UNSUPPORT，AGPS=UNSUPPORT，体温类型=0，血糖功能=UNSUPPORT，市场表盘数量=0，系统表盘数量=0，
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  cpuType=0，血糖校准功能=UNSUPPORT，重置数据=UNSUPPORT，血液成分=UNSUPPORT，血液成分单校准=UNSUPPORT，
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  身体成分=UNSUPPORT，血糖多校准=UNSUPPORT，血糖风险评估=UNSUPPORT，血糖类型=0，世界时钟=UNSUPPORT，压力=UNSUPPORT，梅脱=UNSUPPORT，自动测量=UNSUPPORT，体温报警=UNSUPPORT，钱包收款码=UNSUPPORT，名片=UNSUPPORT，距离卡路里目标=UNSUPPORT，游戏=UNSUPPORT，视频表盘=UNSUPPORT，
+12-01 10:59:51.754 I/ReactNativeJS( 8176):  ai表盘=UNSUPPORT，ai问答=UNSUPPORT，相册=UNSUPPORT，4g=UNSUPPORT，健康辅助评估=UNSUPPORT，健康辅助评估Tag=0，微体检=UNSUPPORT，图文推送=UNSUPPORT，皮电=UNSUPPORT，安全守护=UNSUPPORT，屏幕类型=未知屏型，气压计=UNSUPPORT，触摸IC类型=UNSUPPORT，新产测协议标识=UNSUPPORT，PTT控制功能=UNSUPPORT，运动状态功能=UNSUPPORT，提醒事件功能=UNSUPPORT，情绪=UNSUPPORT，健康燈=UNSUPPORT}
+12-01 10:59:51.816 E/RINGGESTURE( 8176): camera status=CLOSE_SUCCESS
+12-01 10:59:51.818 E/RINGGESTURE( 8176): camera status=OPEN_SUCCESS
+12-01 10:59:52.201 I/ReactNativeJS( 8176): [RingBle] [Sync] 增量回填 from=2026-12-01 → 今天（来源=ready）
+12-01 10:59:52.473 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] defer BLE write 'syncDeviceTime' until sync settles
+12-01 10:59:52.972 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] defer BLE write 'startRealtimeIfNeeded' until sync settles
+12-01 10:59:53.575 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] defer BLE write 'ensureAutoMeasure' until sync settles
+12-01 10:59:54.172 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] defer BLE write 'startPpgReleaseCycle' until sync settles
+12-01 10:59:54.548 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] scan stopped
+12-01 10:59:54.811 I/ReactNativeJS( 8176): [Wear] 佩戴状态 null -> false（deviceState=UNPASS_WEAR）→ 冻结实时写入与派生重算
+12-01 10:59:55.142 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.15,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 10:59:56.511 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=
+12-01 10:59:57.258 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.15,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 10:59:58.116 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-12-01 n=111 keys=hr,time,ts,spo2
+12-01 10:59:58.712 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] flushed 25 deferred BLE writes after sync settled
+12-01 10:59:59.099 I/ReactNativeJS( 8176): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 10:59:59.108 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.15,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 10:59:59.411 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] device time synced -> 2026-12-1 10:59:59
+12-01 10:59:59.686 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=
+12-01 11:00:00.002 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] PPG release: paused 120s for HRV/BP auto measure (HR timer kept)
+12-01 11:00:00.408 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] device time SET resp=1
+12-01 11:00:00.810 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] PPG release in progress, skip realtime restart
+12-01 11:00:01.452 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.15,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 11:00:01.860 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] PPG release in progress, skip realtime restart
+12-01 11:00:02.213 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] autoMeasure read requested (wanted=[PULSE_RATE, HRV, BLOOD_PRESSURE, BLOOD_OXYGEN, BLOOD_GLUCOSE, BLOOD_COMPOSITION])
+12-01 11:00:02.769 I/ReactNativeJS( 8176): [RingBle] [Sync] 增量回填 from=2026-11-30 → 今天（来源=缺口自愈）
+12-01 11:00:03.106 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] autoMeasure type=PULSE_RATE open=true interval=30 window=[0,0] support=[0,0] slotModify=true intervalModify=true step=5 proto=0
+12-01 11:00:03.363 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] autoMeasure type=BLOOD_PRESSURE open=true interval=30 window=[0,0] support=[0,0] slotModify=true intervalModify=true step=5 proto=0
+12-01 11:00:03.613 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] autoMeasure read requested (wanted=[PULSE_RATE, HRV, BLOOD_PRESSURE, BLOOD_OXYGEN, BLOOD_GLUCOSE, BLOOD_COMPOSITION])
+12-01 11:00:04.159 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.15,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:00:05.710 E/RINGGESTURE( 8176): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:00:06.059 E/RINGGESTURE( 8176): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:00:06.293 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-11-30 n=121 keys=step,temp,time,ts
+12-01 11:00:06.409 E/RINGGESTURE( 8176): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:00:06.640 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] origin3 requested days=2
+12-01 11:00:06.759 E/RINGGESTURE( 8176): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:00:07.110 E/RINGGESTURE( 8176): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:00:07.960 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=step,temp,time,ts,bpDia,bpSys
+12-01 11:00:11.977 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-11-30 n=232 keys=hr,time,ts,spo2
+12-01 11:00:12.229 I/ReactNativeJS( 8176): [RingBle] [Batch.daily] date=2026-12-01 step=- spo2=96.2 hrv=64.89 sleep=- patchKeys=hrvDaily,hrDaily,spo2Daily,bpSysDaily,bpDiaDaily,daily,seriesByDay
+12-01 11:00:13.157 I/ReactNativeJS( 8176): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:00:13.170 I/ReactNativeJS( 8176): [RingBle] [State] ✅ requestFlush (rebuild+recompute) after backfill (settled)
+12-01 11:00:13.721 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=hr,time,ts,spo2
+12-01 11:00:14.475 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read already running, skip
+12-01 11:00:15.611 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:00:19.167 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:00:21.498 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] PPG release canceled: AUTO bloodcomp wins (user measure wins)
+12-01 11:00:22.642 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BloodComponent detecting progress=0
+12-01 11:00:24.648 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BloodComponent detect failed: WEAR_ERROR
+12-01 11:00:29.497 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:00:29.865 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:00:32.659 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:00:34.180 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:00:37.033 I/ReactNativeJS( 8176): [RingBle] [Sync] 增量回填 from=2026-12-01 → 今天（来源=SDK 初始化 45s 兜底）
+12-01 11:00:38.984 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-12-01 n=71 keys=step,temp,time,ts,bpDia,bpSys
+12-01 11:00:39.281 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] origin3 requested days=1
+12-01 11:00:40.536 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=step,temp,time,ts,bpDia,bpSys,hr,spo2
+12-01 11:00:41.640 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-12-01 n=110 keys=hr,time,ts,spo2
+12-01 11:00:42.684 I/ReactNativeJS( 8176): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:00:42.695 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 11:00:43.218 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=hr,time,ts,spo2
+12-01 11:00:44.140 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read started from=1795489244 (7d, glucose+bloodcomp)
+12-01 11:00:44.962 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":265,"hrvPts":28,"statusDaily":69.25201334123273,"stlByDay":0,"stlHasVals":0}]
+12-01 11:00:45.613 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read already running, skip
+12-01 11:00:49.187 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:00:52.875 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:00:59.139 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:00:59.511 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:00:59.899 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:01:02.674 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:01:03.350 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:01:04.200 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:01:06.683 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:01:07.039 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:01:09.659 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:01:10.340 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:01:13.670 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:01:14.630 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:01:16.670 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:01:17.330 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:01:19.202 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:01:29.141 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read started from=1795489289 (7d, glucose+bloodcomp)
+12-01 11:01:29.525 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:01:29.929 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:01:32.660 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:01:34.216 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:01:44.138 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:01:49.217 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:01:51.499 I/ReactNativeJS( 8176): [HR-REALTIME]  🧟 丢弃迟到/无会话的 bloodcomp 错误帧：血液成分检测超时，请保持佩戴静止后重试
+12-01 11:01:52.877 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:01:56.712 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] PPG release: SPO2H restored, HR catch-up queued
+12-01 11:01:59.536 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:01:59.930 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:02:02.669 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:02:03.349 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:02:04.225 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:02:04.722 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:02:05.358 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:02:06.676 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:02:10.754 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:02:11.028 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:02:13.675 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:02:19.236 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:02:21.724 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect started (20s window)
+12-01 11:02:24.710 I/ReactNativeJS( 8176): [HR-REALTIME]  🧊 脱手冻结：丢弃 hr=1（worn=false，保持最后一笔）
+12-01 11:02:29.733 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup finished (watchdog 25s), spo2h resumed
+12-01 11:02:34.238 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:02:41.732 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect done, spo2h resumed
+12-01 11:02:49.250 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:02:52.429 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:02:59.546 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:03:00.139 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:03:02.670 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:03:03.320 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:03:04.252 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:03:06.680 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:03:06.978 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:03:09.691 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:03:10.369 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:03:13.701 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:03:14.000 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:03:16.669 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:03:17.359 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:03:19.259 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:03:29.559 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:03:29.900 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:03:32.660 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:03:34.267 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:03:49.281 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:03:52.848 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:03:59.570 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:03:59.901 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:04:02.671 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:04:03.349 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:04:04.283 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:04:06.681 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:04:06.979 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:04:09.690 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:04:10.370 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:04:13.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:04:14.660 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:04:16.677 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:04:17.359 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:04:19.295 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:04:29.583 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:04:29.840 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:04:32.692 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:04:34.300 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:04:49.303 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:04:51.715 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect started (20s window)
+12-01 11:04:52.342 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:04:54.679 I/ReactNativeJS( 8176): [HR-REALTIME]  🧊 脱手冻结：丢弃 hr=1（worn=false，保持最后一笔）
+12-01 11:05:04.320 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:05:11.724 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect done, spo2h resumed
+12-01 11:05:19.334 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:05:29.595 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:05:30.138 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:05:32.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:05:33.378 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:05:34.348 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:05:36.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:05:37.008 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:05:39.687 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:05:40.369 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:05:43.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:05:43.998 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:05:46.669 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:05:47.360 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:05:49.352 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:05:52.878 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:05:59.608 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:05:59.958 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:06:02.690 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:06:04.356 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:06:19.363 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:06:29.618 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:06:30.529 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:06:32.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:06:33.379 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:06:34.366 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:06:36.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:06:37.038 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:06:39.689 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:06:40.340 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:06:43.701 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:06:43.999 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:06:46.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:06:47.389 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:06:49.371 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:06:52.881 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:06:59.630 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:06:59.900 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:07:02.689 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:07:04.376 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:07:19.394 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:07:29.641 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:07:30.678 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:07:32.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:07:33.378 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:07:34.394 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:07:36.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:07:37.008 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:07:39.689 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:07:40.369 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:07:43.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:07:44.028 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:07:46.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:07:47.389 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:07:49.407 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:07:52.879 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:07:59.654 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:07:59.959 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:08:02.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:08:04.412 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:08:19.417 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:08:29.664 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:08:30.678 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:08:32.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:08:33.379 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:08:34.424 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:08:36.707 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:08:37.971 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:08:38.714 E/RINGGESTURE( 8176): camera status=TAKEPHOTO_CAN
+12-01 11:08:38.714 E/RINGGESTURE( 8176): event=shake
+12-01 11:08:38.724 I/ReactNativeJS( 8176): [RingGesture] event=shake ts=1796094518714
+12-01 11:08:38.786 I/ReactNativeJS( 8176): [AIMeditate] shake action=idle playing=false enabled=true since=-1ms
+12-01 11:08:39.689 E/RINGGESTURE( 8176): camera status=TAKEPHOTO_CAN
+12-01 11:08:39.689 E/RINGGESTURE( 8176): event=shake
+12-01 11:08:39.706 I/ReactNativeJS( 8176): [RingGesture] event=shake ts=1796094519689
+12-01 11:08:39.706 I/ReactNativeJS( 8176): [AIMeditate] shake action=debounced playing=false enabled=true since=982ms
+12-01 11:08:40.693 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:08:41.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=6%
+12-01 11:08:42.677 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=10%
+12-01 11:08:43.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=13%
+12-01 11:08:44.688 E/RINGGESTURE( 8176): camera status=TAKEPHOTO_CAN
+12-01 11:08:44.688 E/RINGGESTURE( 8176): event=shake
+12-01 11:08:44.690 I/ReactNativeJS( 8176): [RingGesture] event=shake ts=1796094524688
+12-01 11:08:44.690 I/ReactNativeJS( 8176): [AIMeditate] shake action=debounced playing=false enabled=true since=4984ms
+12-01 11:08:45.707 E/RINGGESTURE( 8176): camera status=TAKEPHOTO_CAN
+12-01 11:08:45.707 E/RINGGESTURE( 8176): event=shake
+12-01 11:08:45.710 I/ReactNativeJS( 8176): [RingGesture] event=shake ts=1796094525707
+12-01 11:08:45.710 I/ReactNativeJS( 8176): [AIMeditate] shake action=debounced playing=false enabled=true since=1020ms
+12-01 11:08:46.697 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=23%
+12-01 11:08:47.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=26%
+12-01 11:08:48.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=30%
+12-01 11:08:49.438 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:08:49.697 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=33%
+12-01 11:08:50.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=36%
+12-01 11:08:51.710 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=40%
+12-01 11:08:52.699 E/RINGGESTURE( 8176): camera status=TAKEPHOTO_CAN
+12-01 11:08:52.699 E/RINGGESTURE( 8176): event=shake
+12-01 11:08:52.702 I/ReactNativeJS( 8176): [RingGesture] event=shake ts=1796094532699
+12-01 11:08:52.702 I/ReactNativeJS( 8176): [AIMeditate] shake action=idle playing=false enabled=true since=6992ms
+12-01 11:08:53.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=46%
+12-01 11:08:54.707 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=50%
+12-01 11:08:55.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=53%
+12-01 11:08:56.689 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=56%
+12-01 11:08:57.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=60%
+12-01 11:08:58.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=63%
+12-01 11:08:59.664 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION #1 timeout → release
+12-01 11:09:00.707 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=70%
+12-01 11:09:01.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=73%
+12-01 11:09:02.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=76%
+12-01 11:09:03.706 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=80%
+12-01 11:09:04.451 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":39,"sns":28,"snsActivation":32,"cortisol":23,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:09:05.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=86%
+12-01 11:09:06.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=90%
+12-01 11:09:07.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=93%
+12-01 11:09:08.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=96%
+12-01 11:09:09.717 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=100%
+12-01 11:09:09.718 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: eda=59
+12-01 11:09:09.782 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: skin=59
+12-01 11:09:09.814 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: sns=25
+12-01 11:09:09.837 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: cortisol=64
+12-01 11:09:09.860 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: emotion=4
+12-01 11:09:10.399 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:09:11.306 I/ReactNativeJS( 8176): [JS-RATE] recv=6/2s eda=1 skin=1 sns=1 cortisol=1 emotion=1 depressionRisk=1
+12-01 11:09:12.034 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":266,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:09:19.452 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58539626001782,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":59,"sns":25,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:09:26.719 I/ReactNativeJS( 8176): [Wear] 佩戴状态 false -> true（valid spo2=97）→ 恢复正常更新
+12-01 11:09:26.720 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:09:27.347 I/ReactNativeJS( 8176): [JS-RATE] recv=1/2s spo2=1
+12-01 11:09:27.708 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:09:27.736 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=98 queued=false
+12-01 11:09:28.470 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":266,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:09:28.699 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:09:28.730 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=97 queued=false
+12-01 11:09:29.347 I/ReactNativeJS( 8176): [JS-RATE] recv=2/2s spo2=2
+12-01 11:09:29.680 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:09:30.566 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":266,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:09:31.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:09:32.691 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:09:33.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=6%
+12-01 11:09:34.350 I/ReactNativeJS( 8176): [RingBle] [Emotion] NULL
+12-01 11:09:34.679 I/ReactNativeJS( 8176): [RingBle] [Sync] 增量回填 from=2026-12-01 → 今天（来源=10min 周期）
+12-01 11:09:35.761 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=13%
+12-01 11:09:36.409 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-12-01 n=71 keys=step,temp,time,ts,bpDia,bpSys
+12-01 11:09:36.701 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] origin3 requested days=1
+12-01 11:09:37.771 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=20%
+12-01 11:09:38.115 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":266,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:09:38.680 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-12-01 n=110 keys=hr,time,ts,spo2
+12-01 11:09:39.782 I/ReactNativeJS( 8176): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:09:39.791 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":266,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:09:40.293 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=hr,time,ts,spo2
+12-01 11:09:40.728 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=30%
+12-01 11:09:41.166 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read started from=1795489781 (7d, glucose+bloodcomp)
+12-01 11:09:41.687 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=33%
+12-01 11:09:42.038 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":266,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:09:42.707 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=36%
+12-01 11:09:43.697 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=40%
+12-01 11:09:44.689 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=43%
+12-01 11:09:45.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=46%
+12-01 11:09:46.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=50%
+12-01 11:09:47.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=53%
+12-01 11:09:48.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=56%
+12-01 11:09:49.480 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58632965468138,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":59,"sns":25,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:09:49.758 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=60%
+12-01 11:09:50.688 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=63%
+12-01 11:09:51.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=66%
+12-01 11:09:52.397 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=72 state=0 lowBattery=false
+12-01 11:09:54.694 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup finished (watchdog 25s), spo2h resumed
+12-01 11:09:56.165 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:10:04.355 I/ReactNativeJS( 8176): [RingBle] [Emotion] NULL
+12-01 11:10:11.736 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect done, spo2h resumed
+12-01 11:10:19.490 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58632965468138,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":59,"sns":25,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:10:26.166 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read started from=1795489826 (7d, glucose+bloodcomp)
+12-01 11:10:29.693 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:10:30.380 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:10:32.689 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:10:33.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=6%
+12-01 11:10:34.357 I/ReactNativeJS( 8176): [RingBle] [Emotion] NULL
+12-01 11:10:34.697 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=10%
+12-01 11:10:35.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=13%
+12-01 11:10:36.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=16%
+12-01 11:10:37.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=20%
+12-01 11:10:38.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=23%
+12-01 11:10:39.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=26%
+12-01 11:10:40.700 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=30%
+12-01 11:10:41.164 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:10:41.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=33%
+12-01 11:10:42.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=36%
+12-01 11:10:43.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=40%
+12-01 11:10:44.748 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=43%
+12-01 11:10:45.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=46%
+12-01 11:10:46.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=50%
+12-01 11:10:47.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=53%
+12-01 11:10:48.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=56%
+12-01 11:10:49.518 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58632965468138,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":59,"sns":25,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:10:50.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=63%
+12-01 11:10:51.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=66%
+12-01 11:10:52.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=70%
+12-01 11:10:53.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=73%
+12-01 11:10:54.706 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=76%
+12-01 11:10:55.700 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=80%
+12-01 11:10:56.717 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=83%
+12-01 11:10:57.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=86%
+12-01 11:10:58.697 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=90%
+12-01 11:10:59.693 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION #1 timeout → release
+12-01 11:11:00.706 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=96%
+12-01 11:11:01.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=100%
+12-01 11:11:01.709 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: eda=48
+12-01 11:11:01.763 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: skin=48
+12-01 11:11:01.791 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: sns=30
+12-01 11:11:01.817 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: cortisol=94
+12-01 11:11:01.839 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: emotion=3
+12-01 11:11:02.403 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:11:03.544 I/ReactNativeJS( 8176): [JS-RATE] recv=6/2s eda=1 skin=1 sns=1 cortisol=1 emotion=1 depressionRisk=1
+12-01 11:11:04.007 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:04.521 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58632965468138,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":48,"sns":30,"snsActivation":32,"cortisol":94,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:11:18.709 I/ReactNativeJS( 8176): [Wear] 佩戴状态 false -> true（valid spo2=96）→ 恢复正常更新
+12-01 11:11:18.710 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:11:19.524 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58640327460402,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":48,"sns":30,"snsActivation":32,"cortisol":94,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:11:19.700 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:11:20.473 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:20.719 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:11:20.750 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=96 queued=false
+12-01 11:11:21.609 I/ReactNativeJS( 8176): [JS-RATE] recv=2/2s spo2=2
+12-01 11:11:21.709 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:11:22.027 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:22.699 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:11:22.730 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=97 queued=false
+12-01 11:11:23.573 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:23.720 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:11:24.709 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:11:24.739 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=96 queued=false
+12-01 11:11:25.120 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:25.595 I/ReactNativeJS( 8176): [JS-RATE] recv=2/2s spo2=2
+12-01 11:11:25.699 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:11:26.654 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:26.719 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:11:27.604 I/ReactNativeJS( 8176): [JS-RATE] recv=2/2s spo2=2
+12-01 11:11:27.715 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:11:28.201 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:28.708 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:11:28.726 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=98 queued=false
+12-01 11:11:29.602 I/ReactNativeJS( 8176): [JS-RATE] recv=2/2s spo2=2
+12-01 11:11:30.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:11:32.218 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":267,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:11:32.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:11:33.710 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=6%
+12-01 11:11:34.361 I/ReactNativeJS( 8176): [RingBle] [Emotion] NULL
+12-01 11:11:34.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=10%
+12-01 11:11:35.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=13%
+12-01 11:11:36.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=16%
+12-01 11:11:37.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=20%
+12-01 11:11:38.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=23%
+12-01 11:11:39.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=26%
+12-01 11:11:40.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=30%
+12-01 11:11:41.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=33%
+12-01 11:11:42.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=36%
+12-01 11:11:43.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=40%
+12-01 11:11:44.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=43%
+12-01 11:11:45.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=46%
+12-01 11:11:46.698 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=50%
+12-01 11:11:47.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=53%
+12-01 11:11:48.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=56%
+12-01 11:11:49.552 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58873689820572,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":48,"sns":30,"snsActivation":32,"cortisol":94,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:11:50.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=63%
+12-01 11:11:51.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=66%
+12-01 11:11:52.369 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=71 state=0 lowBattery=false
+12-01 11:11:52.704 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=70%
+12-01 11:11:53.868 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=73%
+12-01 11:11:54.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup finished (watchdog 25s), spo2h resumed
+12-01 11:11:59.716 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:12:00.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:12:02.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:12:03.889 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=6%
+12-01 11:12:04.557 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58873689820572,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":48,"sns":30,"snsActivation":32,"cortisol":94,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:12:04.849 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=10%
+12-01 11:12:06.662 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=13%
+12-01 11:12:07.759 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=20%
+12-01 11:12:09.021 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=23%
+12-01 11:12:09.799 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=26%
+12-01 11:12:10.910 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=30%
+12-01 11:12:12.507 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=33%
+12-01 11:12:13.609 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=36%
+12-01 11:12:14.839 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=43%
+12-01 11:12:15.738 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=46%
+12-01 11:12:16.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=50%
+12-01 11:12:17.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=53%
+12-01 11:12:18.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=56%
+12-01 11:12:19.559 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58873689820572,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":48,"sns":30,"snsActivation":32,"cortisol":94,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:12:20.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=63%
+12-01 11:12:21.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=66%
+12-01 11:12:22.730 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=70%
+12-01 11:12:23.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=73%
+12-01 11:12:24.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=76%
+12-01 11:12:25.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=80%
+12-01 11:12:26.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=83%
+12-01 11:12:27.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=86%
+12-01 11:12:28.728 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=90%
+12-01 11:12:29.717 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION #1 timeout → release
+12-01 11:12:30.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=96%
+12-01 11:12:31.741 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=100%
+12-01 11:12:31.742 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: eda=57
+12-01 11:12:31.820 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: skin=57
+12-01 11:12:31.849 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: sns=26
+12-01 11:12:31.873 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: cortisol=61
+12-01 11:12:31.897 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: emotion=3
+12-01 11:12:32.391 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:12:33.710 I/ReactNativeJS( 8176): [JS-RATE] recv=6/2s eda=1 skin=1 sns=1 cortisol=1 emotion=1 depressionRisk=1
+12-01 11:12:34.068 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:34.571 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58873689820572,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":57,"sns":26,"snsActivation":32,"cortisol":61,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:12:48.709 I/ReactNativeJS( 8176): [Wear] 佩戴状态 false -> true（valid spo2=98）→ 恢复正常更新
+12-01 11:12:48.710 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:12:49.599 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.58916518650089,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":57,"sns":26,"snsActivation":32,"cortisol":61,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:12:49.731 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:12:50.514 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:50.719 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:12:51.733 I/ReactNativeJS( 8176): [JS-RATE] recv=1/2s spo2=1
+12-01 11:12:51.740 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:12:52.066 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:52.501 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=71 state=0 lowBattery=false
+12-01 11:12:52.728 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:12:52.769 I/ReactNativeJS( 8176): [JS] [FLUSH-LU] hr=10:36(2213s前) spo2=11:12(0s前) temp=10:50(1373s前) eda=11:12(21s前) hrv=10:36(2213s前)
+12-01 11:12:53.622 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:53.719 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:12:54.708 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:12:54.726 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=96 queued=false
+12-01 11:12:55.164 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:55.730 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=97
+12-01 11:12:55.753 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=97 queued=false
+12-01 11:12:56.689 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:56.730 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:12:57.753 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:12:57.771 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=98 queued=false
+12-01 11:12:58.234 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":268,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:12:58.729 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=98
+12-01 11:12:58.747 I/ReactNativeJS( 8176): [JS] [applyMetric] ENTER key=spo2 v=98 queued=false
+12-01 11:12:59.730 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:13:00.410 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:13:02.720 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:13:03.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=6%
+12-01 11:13:04.385 I/ReactNativeJS( 8176): [RingBle] [Emotion] NULL
+12-01 11:13:04.728 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=10%
+12-01 11:13:05.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=13%
+12-01 11:13:06.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=16%
+12-01 11:13:07.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=20%
+12-01 11:13:08.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=23%
+12-01 11:13:09.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=26%
+12-01 11:13:10.730 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=30%
+12-01 11:13:11.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=33%
+12-01 11:13:12.740 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=36%
+12-01 11:13:13.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=40%
+12-01 11:13:14.720 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=43%
+12-01 11:13:15.708 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=46%
+12-01 11:13:16.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=50%
+12-01 11:13:17.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=53%
+12-01 11:13:18.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=56%
+12-01 11:13:19.611 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":57,"sns":26,"snsActivation":32,"cortisol":61,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:13:20.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=63%
+12-01 11:13:21.707 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=66%
+12-01 11:13:22.728 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=70%
+12-01 11:13:23.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=73%
+12-01 11:13:24.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=76%
+12-01 11:13:29.740 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:13:30.409 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:13:32.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:13:33.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=6%
+12-01 11:13:34.612 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":57,"sns":26,"snsActivation":32,"cortisol":61,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:13:35.720 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=13%
+12-01 11:13:36.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=16%
+12-01 11:13:37.759 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=20%
+12-01 11:13:38.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=23%
+12-01 11:13:39.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=26%
+12-01 11:13:40.730 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=30%
+12-01 11:13:41.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=33%
+12-01 11:13:42.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=36%
+12-01 11:13:43.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=40%
+12-01 11:13:44.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=43%
+12-01 11:13:45.799 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=46%
+12-01 11:13:46.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=50%
+12-01 11:13:47.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=53%
+12-01 11:13:48.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=56%
+12-01 11:13:49.620 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":57,"sns":26,"snsActivation":32,"cortisol":61,"emotion":3,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:13:50.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=63%
+12-01 11:13:51.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=66%
+12-01 11:13:52.370 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=71 state=0 lowBattery=false
+12-01 11:13:52.730 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=70%
+12-01 11:13:53.720 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=73%
+12-01 11:13:54.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=76%
+12-01 11:13:55.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=80%
+12-01 11:13:56.720 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=83%
+12-01 11:13:57.710 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=86%
+12-01 11:13:58.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=90%
+12-01 11:13:59.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=93%
+12-01 11:14:00.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=96%
+12-01 11:14:01.741 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=100%
+12-01 11:14:01.743 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: eda=53
+12-01 11:14:01.820 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: skin=53
+12-01 11:14:01.850 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: sns=24
+12-01 11:14:01.874 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: cortisol=64
+12-01 11:14:01.902 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: emotion=4
+12-01 11:14:02.417 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:14:04.068 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":269,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:14:04.635 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:14:19.642 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:14:29.753 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:14:30.411 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:14:32.718 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:14:33.800 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=6%
+12-01 11:14:34.652 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:14:35.716 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=13%
+12-01 11:14:36.738 E/RINGGESTURE( 8176): camera status=TAKEPHOTO_CAN
+12-01 11:14:36.738 E/RINGGESTURE( 8176): event=shake
+12-01 11:14:36.740 I/ReactNativeJS( 8176): [RingGesture] event=shake ts=1796094876738
+12-01 11:14:36.741 I/ReactNativeJS( 8176): [AIMeditate] shake action=idle playing=false enabled=true since=344039ms
+12-01 11:14:37.728 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=20%
+12-01 11:14:38.722 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=23%
+12-01 11:14:39.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=26%
+12-01 11:14:40.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=30%
+12-01 11:14:41.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=33%
+12-01 11:14:42.738 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=36%
+12-01 11:14:43.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=40%
+12-01 11:14:44.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=43%
+12-01 11:14:45.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=46%
+12-01 11:14:46.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=50%
+12-01 11:14:47.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=53%
+12-01 11:14:48.740 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=56%
+12-01 11:14:49.664 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:14:50.719 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=63%
+12-01 11:14:51.742 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect started (20s window)
+12-01 11:14:52.758 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=70 state=0 lowBattery=false
+12-01 11:14:54.762 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup finished (watchdog 25s), spo2h resumed
+12-01 11:15:04.668 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59148936170213,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:15:11.718 I/ReactNativeJS( 8176): [Wear] 佩戴状态 false -> true（valid spo2=96）→ 恢复正常更新
+12-01 11:15:11.719 I/ReactNativeJS( 8176): [QuickCheck][not-worn] LIVE WEAR FRAME: spo2=96
+12-01 11:15:12.016 I/ReactNativeJS( 8176): [JS-RATE] recv=1/2s spo2=1
+12-01 11:15:13.934 I/ReactNativeJS( 8176): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":316,"steps":0,"met":0,"eda":269,"hrvPts":28,"statusDaily":69.73940960517386,"stlByDay":0,"stlHasVals":0}]
+12-01 11:15:19.682 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:15:29.764 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:15:30.982 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:15:33.751 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:15:34.400 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:15:34.692 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:15:37.761 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:15:38.089 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:15:40.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:15:44.750 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:15:45.709 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:15:47.731 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:15:48.409 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:15:49.706 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:15:52.699 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=70 state=0 lowBattery=false
+12-01 11:15:59.777 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:16:00.408 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:16:02.720 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:16:04.721 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:16:19.736 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:16:29.788 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:16:30.738 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:16:32.761 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:16:33.408 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:16:34.738 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:16:36.772 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:16:37.100 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:16:39.750 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:16:40.429 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:16:43.761 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:16:44.060 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:16:46.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:16:47.419 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:16:49.752 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:16:52.940 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=70 state=0 lowBattery=false
+12-01 11:16:59.802 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:17:00.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:17:02.752 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:17:04.755 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:17:19.759 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:17:29.813 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:17:30.738 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:17:32.759 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:17:33.439 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:17:34.772 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:17:36.770 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:17:37.069 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:17:39.749 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:17:40.429 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:17:43.762 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:17:44.059 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:17:46.729 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:17:47.419 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:17:49.782 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:17:52.969 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=70 state=0 lowBattery=false
+12-01 11:17:59.826 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:18:00.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:18:02.750 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:18:04.799 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:18:19.814 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:18:29.836 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:18:30.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:18:32.766 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:18:33.470 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:18:34.819 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:18:36.778 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:18:37.069 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:18:39.750 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:18:40.430 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:18:43.762 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:18:44.061 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:18:46.760 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:18:47.421 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:18:49.827 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:18:52.970 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=70 state=0 lowBattery=false
+12-01 11:18:59.849 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)
+12-01 11:19:00.710 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=0%
+12-01 11:19:02.749 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] miniCheckup progress=3%
+12-01 11:19:04.830 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:19:19.841 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.155555470784506,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:19:29.860 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> GSR(EDA/皮肤含水量/交感)
+12-01 11:19:30.739 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:19:32.790 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect FAILED: WEARING_CHECK_FAILED
+12-01 11:19:34.178 I/ReactNativeJS( 8176): [RingBle] [GapRecovery] ⚠️ hrv 今日中间缺口 75min → 触发全量回补（今日第 2 次）
+12-01 11:19:34.684 I/ReactNativeJS( 8176): [RingBle] [Sync] 增量回填 from=2026-11-30 → 今天（来源=缺口自愈）
+12-01 11:19:36.801 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:19:37.796 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:19:38.059 I/ReactNativeJS( 8176): [RingBle] [Batch] ✅ steps dk=2026-11-30 n=101
+12-01 11:19:38.342 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] origin3 requested days=2
+12-01 11:19:38.748 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:19:39.666 I/ReactNativeJS( 8176): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=step,temp,time,ts,bpDia,bpSys
+12-01 11:19:41.990 I/ReactNativeJS( 8176): [RingBle] [Batch.slots] dk=2026-11-30 n=232 keys=hr,time,ts,spo2
+12-01 11:19:42.241 I/ReactNativeJS( 8176): [RingBle] [Batch.cover] dk=2026-12-01 n=114 23:31:42→11:19:42 全批 hrv=19 bpSys=19 bpDia=19 | ≥20点 slots=0 hrv时刻=[-] bpSys时刻=[-] bpDia时刻=[-]
+12-01 11:19:43.312 I/ReactNativeJS( 8176): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:19:43.326 I/ReactNativeJS( 8176): [RingBle] [State] ✅ requestFlush (rebuild+recompute) after backfill (settled)
+12-01 11:19:43.802 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect started
+12-01 11:19:44.059 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:19:44.486 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read started from=1795490384 (7d, glucose+bloodcomp)
+12-01 11:19:44.748 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=0%
+12-01 11:19:46.760 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR progress=3%
+12-01 11:19:47.452 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] GSR detect STOP
+12-01 11:19:49.863 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.119148903704705,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:19:51.756 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect started (20s window)
+12-01 11:19:52.338 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] BatteryData -> level=0 percent=70 state=0 lowBattery=false
+12-01 11:19:54.740 I/ReactNativeJS( 8176): [HR-REALTIME]  🧊 脱手冻结：丢弃 hr=1（worn=false，保持最后一笔）
+12-01 11:19:59.484 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:20:04.875 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.119148903704705,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:20:11.768 I/ReactNativeJS( 8176): [JS] [VeepooRing ANDROID] single HR detect done, spo2h resumed
+12-01 11:20:19.879 I/ReactNativeJS( 8176): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.119148903704705,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:20:27.755 I/ReactNativeJS(10567): Bridgeless mode is enabled
+12-01 11:20:27.921 I/ReactNativeJS(10567): '[BOOT-CHECK] App.tsx 顶层执行, warmupModel type =', 'function'
+12-01 11:20:27.921 I/ReactNativeJS(10567): Running "main
+12-01 11:20:27.922 I/ReactNativeJS(10567): [RingBle] [FOREGROUND_RECOMPUTE] App 回到前台已重算今日状态
+12-01 11:20:27.924 I/ReactNativeJS(10567): '[DIAG] applyPatch status:', 'scanning'
+12-01 11:20:28.062 I/ReactNativeJS(10567): '[WEAR-FACTS]', '["2026-12-01 supp=0 total=497 sleep=00:42 wake=08:59 HR=346 EDA=269 HRV=47 SpO2=3538","2026-11-30 supp=0 total=- sleep=- wake=- HR=566 EDA=212 HRV=170 SpO2=4155","2026-11-29 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-28 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-27 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-26 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-25 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-24 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-23 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-22 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0"]'
+12-01 11:20:28.062 I/ReactNativeJS(10567): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:20:28.190 E/RINGTEST(10567): inject gesture=shake
+12-01 11:20:28.190 E/RINGGESTURE(10567): event=shake
+12-01 11:20:28.191 I/ReactNativeJS(10567): [GESTURESIM] inject shake #1 → true
+12-01 11:20:28.197 I/ReactNativeJS(10567): [RingGesture] event=shake ts=1796095228190
+12-01 11:20:28.197 I/ReactNativeJS(10567): [AIMeditate] shake action=idle playing=false enabled=true since=-1ms
+12-01 11:20:28.856 I/ReactNativeJS(10567): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:29.207 I/ReactNativeJS(10567): [GESTURESIM] status playing=false preset=- trigger=-
+12-01 11:20:29.688 I/ReactNativeJS(10567): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":346,"steps":0,"met":0,"eda":270,"hrvPts":47,"statusDaily":69.7210136760176,"stlByDay":0,"stlHasVals":0}]
+12-01 11:20:30.037 I/ReactNativeJS(10567): [RingBle] [Scan] 1 台: Luna Mira@41:42:14:AE:49:C9
+12-01 11:20:31.411 I/ReactNativeJS(10567): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:32.473 I/ReactNativeJS(10790): Bridgeless mode is enabled
+12-01 11:20:32.634 I/ReactNativeJS(10790): '[BOOT-CHECK] App.tsx 顶层执行, warmupModel type =', 'function'
+12-01 11:20:32.634 I/ReactNativeJS(10790): Running "main
+12-01 11:20:32.635 I/ReactNativeJS(10790): [RingBle] [FOREGROUND_RECOMPUTE] App 回到前台已重算今日状态
+12-01 11:20:32.641 I/ReactNativeJS(10790): '[DIAG] applyPatch status:', 'scanning'
+12-01 11:20:32.683 I/ReactNativeJS(10790): [AIMeditate] gesture channel closed=false
+12-01 11:20:32.772 I/ReactNativeJS(10790): '[WEAR-FACTS]', '["2026-12-01 supp=0 total=497 sleep=00:42 wake=08:59 HR=346 EDA=270 HRV=47 SpO2=3539","2026-11-30 supp=0 total=- sleep=- wake=- HR=566 EDA=212 HRV=170 SpO2=4155","2026-11-29 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-28 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-27 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-26 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-25 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-24 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-23 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-22 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0"]'
+12-01 11:20:32.772 I/ReactNativeJS(10790): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:20:32.897 I/ReactNativeJS(10790): '[AIMeditate] guided voice=%s → track res=%d', 'edge_xiaoxiao', 24
+12-01 11:20:33.001 I/ReactNativeJS(10790): [AIMeditate] start preset=drone_default trigger=manual rec=根据你的 当前时段，为你选了「音波平衡 · 日常」
+12-01 11:20:33.004 E/RINGGESTURE(10790): camera gesture OPEN
+12-01 11:20:33.005 I/ReactNativeJS(10790): [AIMeditate] gesture channel open=true
+12-01 11:20:33.591 I/ReactNativeJS(10790): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:34.111 I/ReactNativeJS(10790): [RingBle] 设备已绑定但最近未同步（探针未实时采集），仍展示已存真实数据。
+12-01 11:20:34.406 I/ReactNativeJS(10790): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":346,"steps":0,"met":0,"eda":270,"hrvPts":47,"statusDaily":69.70353754331916,"stlByDay":0,"stlHasVals":0}]
+12-01 11:20:34.819 E/RINGTEST(10790): inject gesture=shake
+12-01 11:20:34.819 E/RINGGESTURE(10790): event=shake
+12-01 11:20:34.820 I/ReactNativeJS(10790): [GESTURESIM] inject shake #1 → true
+12-01 11:20:34.821 I/ReactNativeJS(10790): [RingGesture] event=shake ts=1796095234819
+12-01 11:20:34.821 I/ReactNativeJS(10790): [AIMeditate] shake action=stop playing=true enabled=true since=-1ms
+12-01 11:20:34.821 I/ReactNativeJS(10790): [AIMeditate] shake → stop
+12-01 11:20:34.857 I/ReactNativeJS(10790): [AIMeditate] stopped (4000ms)
+12-01 11:20:34.858 E/RINGGESTURE(10790): camera gesture CLOSE
+12-01 11:20:34.858 I/ReactNativeJS(10790): [AIMeditate] gesture channel closed=true
+12-01 11:20:35.833 I/ReactNativeJS(10790): [GESTURESIM] status playing=false preset=- trigger=-
+12-01 11:20:37.502 I/ReactNativeJS(10790): [PROFILE-FIX] 冷启动补识别定时器触发
+12-01 11:20:37.514 E/RINGINFO(10790): getConnectedRingInfo: connectedMac='' resolvedMac='F0:77:5D:ED:A8:5B' connected=false
+12-01 11:20:37.515 I/ReactNativeJS(10790): [PROFILE-FIX] getConnectedRingInfo → connected=false mac='F0:77:5D:ED:A8:5B'
+12-01 11:20:37.515 I/ReactNativeJS(10790): [PROFILE-FIX] state.deviceId='F0:77:5D:ED:A8:5B' → 一致，跳过补写
+12-01 11:20:37.523 I/ReactNativeJS(10790): [PROFILE-FIX] applyProfileFromDevice → PRO_UI
+12-01 11:20:37.682 I/ReactNativeJS(10790): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:40.362 I/ReactNativeJS(11051): Bridgeless mode is enabled
+12-01 11:20:40.509 I/ReactNativeJS(11051): '[BOOT-CHECK] App.tsx 顶层执行, warmupModel type =', 'function'
+12-01 11:20:40.509 I/ReactNativeJS(11051): Running "main
+12-01 11:20:40.510 I/ReactNativeJS(11051): [RingBle] [FOREGROUND_RECOMPUTE] App 回到前台已重算今日状态
+12-01 11:20:40.512 I/ReactNativeJS(11051): '[DIAG] applyPatch status:', 'scanning'
+12-01 11:20:40.552 I/ReactNativeJS(11051): [AIMeditate] gesture channel closed=false
+12-01 11:20:40.622 I/ReactNativeJS(11051): '[WEAR-FACTS]', '["2026-12-01 supp=0 total=497 sleep=00:42 wake=08:59 HR=346 EDA=270 HRV=47 SpO2=3539","2026-11-30 supp=0 total=- sleep=- wake=- HR=566 EDA=212 HRV=170 SpO2=4155","2026-11-29 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-28 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-27 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-26 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-25 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-24 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-23 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-22 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0"]'
+12-01 11:20:40.622 I/ReactNativeJS(11051): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:20:40.727 I/ReactNativeJS(11051): '[AIMeditate] guided voice=%s → track res=%d', 'edge_xiaoxiao', 24
+12-01 11:20:40.808 I/ReactNativeJS(11051): [AIMeditate] start preset=drone_default trigger=manual rec=根据你的 当前时段，为你选了「音波平衡 · 日常」
+12-01 11:20:40.809 E/RINGGESTURE(11051): camera gesture OPEN
+12-01 11:20:40.810 I/ReactNativeJS(11051): [AIMeditate] gesture channel open=true
+12-01 11:20:41.436 I/ReactNativeJS(11051): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:41.757 I/ReactNativeJS(11051): [RingBle] 设备已绑定但最近未同步（探针未实时采集），仍展示已存真实数据。
+12-01 11:20:42.275 I/ReactNativeJS(11051): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":346,"steps":0,"met":0,"eda":270,"hrvPts":47,"statusDaily":69.68693521725564,"stlByDay":0,"stlHasVals":0}]
+12-01 11:20:42.613 E/RINGTEST(11051): inject gesture=shake
+12-01 11:20:42.613 E/RINGGESTURE(11051): event=shake
+12-01 11:20:42.614 E/RINGTEST(11051): inject gesture=shake
+12-01 11:20:42.614 E/RINGGESTURE(11051): event=shake
+12-01 11:20:42.615 I/ReactNativeJS(11051): [GESTURESIM] inject shake #1 → true
+12-01 11:20:42.615 I/ReactNativeJS(11051): [GESTURESIM] inject shake #2 → true
+12-01 11:20:42.615 I/ReactNativeJS(11051): [RingGesture] event=shake ts=1796095242613
+12-01 11:20:42.615 I/ReactNativeJS(11051): [AIMeditate] shake action=stop playing=true enabled=true since=-1ms
+12-01 11:20:42.615 I/ReactNativeJS(11051): [AIMeditate] shake → stop
+12-01 11:20:42.616 I/ReactNativeJS(11051): [AIMeditate] shake action=debounced playing=false enabled=true since=1ms
+12-01 11:20:42.650 I/ReactNativeJS(11051): [AIMeditate] stopped (4000ms)
+12-01 11:20:42.650 E/RINGGESTURE(11051): camera gesture CLOSE
+12-01 11:20:42.650 I/ReactNativeJS(11051): [AIMeditate] gesture channel closed=true
+12-01 11:20:43.612 I/ReactNativeJS(11051): [GESTURESIM] status playing=false preset=- trigger=-
+12-01 11:20:45.394 I/ReactNativeJS(11051): [PROFILE-FIX] 冷启动补识别定时器触发
+12-01 11:20:45.402 E/RINGINFO(11051): getConnectedRingInfo: connectedMac='' resolvedMac='F0:77:5D:ED:A8:5B' connected=false
+12-01 11:20:45.403 I/ReactNativeJS(11051): [PROFILE-FIX] getConnectedRingInfo → connected=false mac='F0:77:5D:ED:A8:5B'
+12-01 11:20:45.403 I/ReactNativeJS(11051): [PROFILE-FIX] state.deviceId='F0:77:5D:ED:A8:5B' → 一致，跳过补写
+12-01 11:20:45.412 I/ReactNativeJS(11051): [PROFILE-FIX] applyProfileFromDevice → PRO_UI
+12-01 11:20:45.562 I/ReactNativeJS(11051): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:46.212 I/ReactNativeJS(11051): [RingBle] [Scan] 1 台: Luna Mira@41:42:14:AE:49:C9
+12-01 11:20:48.201 I/ReactNativeJS(11229): Bridgeless mode is enabled
+12-01 11:20:48.349 I/ReactNativeJS(11229): '[BOOT-CHECK] App.tsx 顶层执行, warmupModel type =', 'function'
+12-01 11:20:48.349 I/ReactNativeJS(11229): Running "main
+12-01 11:20:48.350 I/ReactNativeJS(11229): [RingBle] [FOREGROUND_RECOMPUTE] App 回到前台已重算今日状态
+12-01 11:20:48.353 I/ReactNativeJS(11229): '[DIAG] applyPatch status:', 'scanning'
+12-01 11:20:48.466 I/ReactNativeJS(11229): '[WEAR-FACTS]', '["2026-12-01 supp=0 total=497 sleep=00:42 wake=08:59 HR=346 EDA=270 HRV=47 SpO2=3539","2026-11-30 supp=0 total=- sleep=- wake=- HR=566 EDA=212 HRV=170 SpO2=4155","2026-11-29 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-28 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-27 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-26 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-25 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-24 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-23 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-22 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0"]'
+12-01 11:20:48.466 I/ReactNativeJS(11229): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:20:48.579 E/RINGTEST(11229): inject gesture=shake
+12-01 11:20:48.579 E/RINGGESTURE(11229): event=shake
+12-01 11:20:48.579 I/ReactNativeJS(11229): [GESTURESIM] inject shake #1 → true
+12-01 11:20:48.591 I/ReactNativeJS(11229): [AIMeditate] shake action=disabled playing=false enabled=false since=-1ms
+12-01 11:20:49.272 I/ReactNativeJS(11229): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:49.584 I/ReactNativeJS(11229): [GESTURESIM] status playing=false preset=- trigger=-
+12-01 11:20:49.620 I/ReactNativeJS(11229): [RingBle] 设备已绑定但最近未同步（探针未实时采集），仍展示已存真实数据。
+12-01 11:20:50.109 I/ReactNativeJS(11229): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":346,"steps":0,"met":0,"eda":270,"hrvPts":47,"statusDaily":69.67116300749528,"stlByDay":0,"stlHasVals":0}]
+12-01 11:20:52.835 I/ReactNativeJS(11358): Bridgeless mode is enabled
+12-01 11:20:52.987 I/ReactNativeJS(11358): '[BOOT-CHECK] App.tsx 顶层执行, warmupModel type =', 'function'
+12-01 11:20:52.987 I/ReactNativeJS(11358): Running "main
+12-01 11:20:52.988 I/ReactNativeJS(11358): [RingBle] [FOREGROUND_RECOMPUTE] App 回到前台已重算今日状态
+12-01 11:20:52.991 I/ReactNativeJS(11358): '[DIAG] applyPatch status:', 'scanning'
+12-01 11:20:53.062 I/ReactNativeJS(11358): '[WEAR-FACTS]', '["2026-12-01 supp=0 total=497 sleep=00:42 wake=08:59 HR=346 EDA=270 HRV=47 SpO2=3539","2026-11-30 supp=0 total=- sleep=- wake=- HR=566 EDA=212 HRV=170 SpO2=4155","2026-11-29 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-28 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-27 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-26 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-25 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-24 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-23 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0","2026-11-22 supp=0 total=- sleep=- wake=- HR=0 EDA=0 HRV=0 SpO2=0"]'
+12-01 11:20:53.062 I/ReactNativeJS(11358): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:20:53.247 E/RINGTEST(11358): inject gesture=__none__
+12-01 11:20:53.248 E/RINGGESTURE(11358): event=__none__
+12-01 11:20:53.248 I/ReactNativeJS(11358): [GESTURESIM] inject __none__ #1 → true
+12-01 11:20:53.258 I/ReactNativeJS(11358): [RingGesture] event=__none__ ts=1796095253248
+12-01 11:20:53.861 I/ReactNativeJS(11358): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:54.240 I/ReactNativeJS(11358): [GESTURESIM] status playing=false preset=- trigger=-
+12-01 11:20:54.693 I/ReactNativeJS(11358): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":346,"steps":0,"met":0,"eda":270,"hrvPts":47,"statusDaily":69.65617940822295,"stlByDay":0,"stlHasVals":0}]
+12-01 11:20:57.860 I/ReactNativeJS(11358): [PROFILE-FIX] 冷启动补识别定时器触发
+12-01 11:20:57.868 E/RINGINFO(11358): getConnectedRingInfo: connectedMac='' resolvedMac='F0:77:5D:ED:A8:5B' connected=false
+12-01 11:20:57.869 I/ReactNativeJS(11358): [PROFILE-FIX] getConnectedRingInfo → connected=false mac='F0:77:5D:ED:A8:5B'
+12-01 11:20:57.869 I/ReactNativeJS(11358): [PROFILE-FIX] state.deviceId='F0:77:5D:ED:A8:5B' → 一致，跳过补写
+12-01 11:20:57.876 I/ReactNativeJS(11358): [PROFILE-FIX] applyProfileFromDevice → PRO_UI
+12-01 11:20:58.040 I/ReactNativeJS(11358): [RingBle] [saveSnapshot] healthStore 今日 intraday: hr=346 hrv=47 met=0 eda=270 steps=0
+12-01 11:20:59.958 I/ReactNativeJS(11358): [RingBle] [Scan] 1 台: Lunamira Pro@F0:77:5D:ED:A8:5B
+12-01 11:21:02.342 I/ReactNativeJS(11358): [RingBle] [Scan] 2 台: Lunamira Pro@F0:77:5D:ED:A8:5B | Luna Mira@41:42:14:AE:49:C9
+12-01 11:21:03.508 I/ReactNativeJS(11358): '[DIAG] applyPatch status:', 'idle'
+12-01 11:21:04.997 I/ReactNativeJS(11358): [RingBle] [Scan] ⏱ 未收到原生 scanFinished，用兜底定时器决策
+12-01 11:21:04.998 I/ReactNativeJS(11358): '[DIAG] applyPatch status:', 'connecting'
+12-01 11:21:04.998 I/ReactNativeJS(11358): '[DIAG] applyPatch status:', 'connecting'
+12-01 11:21:05.368 I/ReactNativeJS(11358): [RingBle] [Scan] 2 台: Lunamira Pro@F0:77:5D:ED:A8:5B | Luna Mira@41:42:14:AE:49:C9
+12-01 11:21:07.055 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] connStatus mac=F0:77:5D:ED:A8:5B status=16 (CONNECTED=16 DISCONNECTED=32)
+12-01 11:21:07.747 I/ReactNativeJS(11358): [RingBle] [DeviceName] raw=- → 广播名=Lunamira Pro(live)
+12-01 11:21:07.748 I/ReactNativeJS(11358): '[DIAG] applyPatch status:', 'connected'
+12-01 11:21:07.875 E/GESTURECAP(11358): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=UNSUPPORT screenlight=false screenlightTime=false
+12-01 11:21:07.943 E/GESTURECAP(11358): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=UNSUPPORT screenlight=false screenlightTime=false
+12-01 11:21:07.950 E/GESTURECAP(11358): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=SUPPORT screenlight=false screenlightTime=false
+12-01 11:21:07.959 E/GESTURECAP(11358): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=SUPPORT screenlight=false screenlightTime=false
+12-01 11:21:07.965 E/GESTURECAP(11358): musicType=0 musicControl=false music=true camera=SUPPORT nightTurn=UNSUPPORT longseat=UNSUPPORT findDeviceByPhone=SUPPORT screenlight=false screenlightTime=false
+12-01 11:21:08.002 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] caps bp=true hrv=false spo2=true pulse=true ecg=false glucose=false adjusting=false multipleAdjusting=false (privateMode=false) bloodComponent=false
+12-01 11:21:08.509 I/ReactNativeJS(11358): [RingBle] [Sync] 增量回填 from=2026-12-01 → 今天（来源=ready）
+12-01 11:21:08.760 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] defer BLE write 'syncDeviceTime' until sync settles
+12-01 11:21:09.276 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] defer BLE write 'startRealtimeIfNeeded' until sync settles
+12-01 11:21:09.876 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] defer BLE write 'ensureAutoMeasure' until sync settles
+12-01 11:21:10.137 I/ReactNativeJS(11358): [RingBle] [Batch.slots] dk=2026-12-01 n=74 keys=step,temp,time,ts,bpDia,bpSys
+12-01 11:21:10.409 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] origin3 requested days=1
+12-01 11:21:10.814 I/ReactNativeJS(11358): [Wear] 佩戴状态 null -> false（deviceState=UNPASS_WEAR）→ 冻结实时写入与派生重算
+12-01 11:21:11.077 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] defer BLE write 'setupMusicControl' until sync settles
+12-01 11:21:11.704 I/ReactNativeJS(11358): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=
+12-01 11:21:12.078 I/ReactNativeJS(11358): [RingBle] [Clock.fix] dk=2026-12-01 off=15min existingFixed=0 slots=114
+12-01 11:21:12.674 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] flushed 25 deferred BLE writes after sync settled
+12-01 11:21:13.200 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] PPG release: paused 120s for HRV/BP auto measure (HR timer kept)
+12-01 11:21:13.200 I/ReactNativeJS(11358): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:21:13.660 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] device time SET resp=1
+12-01 11:21:14.013 I/ReactNativeJS(11358): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":368,"steps":0,"met":0,"eda":270,"hrvPts":66,"statusDaily":69.65617940822295,"stlByDay":0,"stlHasVals":0}]
+12-01 11:21:14.379 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] device time SET resp=1
+12-01 11:21:14.772 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] PPG release in progress, skip realtime restart
+12-01 11:21:16.174 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] autoMeasure read requested (wanted=[PULSE_RATE, HRV, BLOOD_PRESSURE, BLOOD_OXYGEN, BLOOD_GLUCOSE, BLOOD_COMPOSITION])
+12-01 11:21:16.822 I/ReactNativeJS(11358): [RingBle] [Sync] 增量回填 from=2026-11-30 → 今天（来源=缺口自愈）
+12-01 11:21:17.223 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] autoMeasure read requested (wanted=[PULSE_RATE, HRV, BLOOD_PRESSURE, BLOOD_OXYGEN, BLOOD_GLUCOSE, BLOOD_COMPOSITION])
+12-01 11:21:17.678 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] autoMeasure type=PULSE_RATE open=true interval=30 window=[0,0] support=[0,0] slotModify=true intervalModify=true step=5 proto=0
+12-01 11:21:19.670 E/RINGGESTURE(11358): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:21:20.021 E/RINGGESTURE(11358): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:21:20.349 I/ReactNativeJS(11358): [RingBle] [Batch.slots] dk=2026-11-30 n=121 keys=step,temp,time,ts
+12-01 11:21:20.370 E/RINGGESTURE(11358): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:21:20.670 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] origin3 requested days=2
+12-01 11:21:20.721 E/RINGGESTURE(11358): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:21:21.071 E/RINGGESTURE(11358): musicType=0 (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）
+12-01 11:21:22.006 I/ReactNativeJS(11358): [RingBle] [STRESS-SYNC/BATCH] PRO_UI：保留设备实测压力链路 days=0 points=0 slotKeys=step,temp,time,ts,bpDia,bpSys
+12-01 11:21:23.031 I/ReactNativeJS(11358): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.119148903704705,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:21:25.387 I/ReactNativeJS(11358): [RingBle] [Batch.slots] dk=2026-11-30 n=232 keys=hr,time,ts,spo2
+12-01 11:21:25.638 I/ReactNativeJS(11358): [RingBle] [Batch.daily] date=2026-11-30 step=- spo2=96.77 hrv=61.67 sleep=- patchKeys=hrvDaily,hrDaily,spo2Daily,bpSysDaily,bpDiaDaily,seriesByDay
+12-01 11:21:26.694 I/ReactNativeJS(11358): '[WEAR-GATE] check', '2026-12-01', 'total<=570min'
+12-01 11:21:26.709 I/ReactNativeJS(11358): [RingBle] [State] ✅ requestFlush (rebuild+recompute) after backfill (settled)
+12-01 11:21:27.233 I/ReactNativeJS(11358): [RingBle] [rebuildHistoricalStatus] 诊断: [{"dk":"2026-11-30","hrv":61.67,"hr":566,"steps":99,"met":0,"eda":212,"hrvPts":170,"statusDaily":79.42787517122129,"stlByDay":48,"stlHasVals":48},{"dk":"2026-12-01","hrv":64.89,"sleep":497,"hr":368,"steps":0,"met":0,"eda":270,"hrvPts":66,"statusDaily":69.65617940822295,"stlByDay":0,"stlHasVals":0}]
+12-01 11:21:27.882 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] manualDetect read already running, skip
+12-01 11:21:29.574 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] manualDetect read settled (timeout 15s)
+12-01 11:21:37.755 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] PPG release canceled: AUTO bloodcomp wins (user measure wins)
+12-01 11:21:38.021 I/ReactNativeJS(11358): [STATE_DUMP] {"step":{"steps":0,"distance":0,"calorie":0},"hrv":64.89,"temp":37.119148903704705,"hr":68.01960784313725,"spo2":95.59156177982628,"sleep":{"total":497,"deep":220,"light":157,"rem":120,"score":100,"getUp":0,"sleepTime":"00:42","wakeTime":"08:59","insomnia":0,"awake":0,"sdkScore":3},"extKeys":["triglyceride","hdl","ldl","ua","uricAcid","cholesterol","bloodFat","skin","sns","snsActivation","cortisol","emotion","depressionRisk","glucose","bloodSugar"],"extValues":{"triglyceride":0.89,"hdl":0.98,"ldl":0.81,"ua":252.19,"uricAcid":252.19,"cholesterol":3.19,"bloodFat":3.19,"skin":53,"sns":24,"snsActivation":32,"cortisol":64,"emotion":4,"depressionRisk":0,"glucose":3.98,"bloodSugar":3.98},"seriesKeys":["hrv","2026-11-30","2026-12-01"],"hasHrvSeries":true}
+12-01 11:21:38.451 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] BloodComponent detecting progress=0
+12-01 11:21:40.955 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] BloodComponent detect failed: WEAR_ERROR
+12-01 11:21:41.449 I/ReactNativeJS(11358): [HR-REALTIME]  🧟 丢弃迟到/无会话的 bloodcomp 错误帧：血液成分测量失败，请重试
+12-01 11:21:42.449 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] BloodComponent detect stopped by device
+12-01 11:21:45.757 I/ReactNativeJS(11358): [JS] [VeepooRing ANDROID] SNAPSHOT ROTATION -> miniCheckup(压力/疲劳/情绪)

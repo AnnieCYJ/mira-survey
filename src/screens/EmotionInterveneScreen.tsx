@@ -14,10 +14,10 @@
  *   ③ 不做评分、不做连续天数、不做勋章；危机转介外包，不出诊断/治疗口径。
  * 数据：data/interventionLog.ts（documentDirectory/interventionLog.json，只存设备）。
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Clipboard, Image,
-  Animated, BackHandler, useWindowDimensions,
+  Animated, BackHandler, useWindowDimensions, InteractionManager, Keyboard,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,35 +29,60 @@ import Icon from '../components/Icon';
 import EmotionHistorySheet from '../components/EmotionHistorySheet';
 import { RingBle } from '../ble/RingBleManager';
 import { addInterventionEntry, ensureInterventionLogLoaded } from '../data/interventionLog';
-import { useCompletionFeedback } from '../components/CompletionFeedbackProvider';
+import { useCompletionFeedback, takeRingSnapshot, type Snapshot } from '../components/CompletionFeedbackProvider';
+import InlineCompletionCard from '../components/InlineCompletionCard';
 
 type Nav = ReturnType<typeof useNavigation<any>>;
 
-/* ★ 2026-11-29：情绪练习进入时抓指标快照，完成时统一弹「撒花+真实指标对比」反馈卡。
-   每个练习组件挂载即 begin，完成时调 completeWithFeedback(title, kind, ...)。
-   口径：只陈述真实指标变化，不打分/评级（品牌铁律）。 */
+/* ★ 2026-11-29：情绪练习进入时抓指标快照。
+   ★ 2026-11-30：完成反馈改为内联卡（见 useInlineDone），不再弹全局卡；
+     这里仍调 fb.begin() 让全局 Provider 的快照链路不中断（其它工具页还在用），
+     同时自己存一份 snapRef 给内联回应卡做「真实指标前后对比」。 */
 function useBeginOnMount() {
   const fb = useCompletionFeedback();
-  useEffect(() => { fb.begin(); }, []); // 只在挂载抓一次
-  return fb;
-}
-function completeWithFeedback(
-  fb: ReturnType<typeof useCompletionFeedback>,
-  kind: string, title: string, content?: string,
-) {
-  addInterventionEntry(kind as any, title, content);
-  fb.show({ title: title.split(' · ')[0] || title });
+  const snapRef = useRef<Snapshot | null>(null);
+  useEffect(() => {
+    fb.begin();
+    snapRef.current = takeRingSnapshot(); // 练习开始时的指标快照，供内联回应卡做对比
+  }, []); // 只在挂载抓一次
+  return { snapRef };
 }
 
-/* ★ 2026-11-29（v158）：弹窗打开后，光标自动落进第一个输入框并弹起键盘。
-   延迟 350ms —— 等弹窗 240ms 上滑动画走完再聚焦，避免键盘弹出和滑入动画打架。 */
-function useFirstInputFocus(delay = 350) {
-  const ref = useRef<TextInput | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => ref.current?.focus(), delay);
-    return () => clearTimeout(t);
-  }, [delay]);
-  return ref;
+/** ★ 2026-11-30（用户拍板）：回应从「全局弹窗」改成「写完留在页面里的内联卡」。
+ *   hook 管三件事：写历史、记录完成信息（kind/title/content）、把快照带到内联卡。
+ *   完成时只 setDone，不关 sheet、不弹全局卡；卡片由各练习在 ScrollView 末尾渲染。 */
+type DoneInfo = { kind: string; title: string; content?: string };
+function useInlineDone(snapRef: React.MutableRefObject<Snapshot | null>) {
+  const [done, setDone] = useState<DoneInfo | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const finish = useCallback((kind: string, title: string, content?: string) => {
+    addInterventionEntry(kind as any, title, content);
+    setDone({ kind, title, content });
+    // 卡片渲染在内容末尾：收起键盘 + 等布局完成后滚到底，确保用户提交后第一眼就看到回应
+    try { Keyboard.dismiss(); } catch { /* noop */ }
+    InteractionManager.runAfterInteractions(() => {
+      setTimeout(() => { try { scrollRef.current?.scrollToEnd({ animated: true }); } catch { /* noop */ } }, 160);
+    });
+  }, []);
+  const renderCard = (onClose: () => void) => done ? (
+    <InlineCompletionCard
+      kind={done.kind}
+      title={done.title.split(' · ')[0] || done.title}
+      content={done.content}
+      snapshot={snapRef.current}
+      onClose={onClose}
+    />
+  ) : null;
+  return { done, finish, renderCard, scrollRef };
+}
+
+/* ★ 2026-11-30：取消弹卡打开后的自动聚焦。
+   旧逻辑（v158）打开 350ms 后自动 focus 第一个输入框 → 系统键盘弹起，
+   在本机把弹卡下半截（睡前记两笔第三问、夸一个人说明文字、底部按钮）顶出可视区，
+   用户反馈「好几个卡片点击有问题」。改为：ref 仍给需要的地方绑定，但不再自动弹键盘；
+   用户主动点输入框时原生聚焦即可，弹卡内容先完整可见。 */
+function useFirstInputFocus(_delay = 350) {
+  return useRef<TextInput | null>(null);
 }
 
 /* ── 公共：周期相位徽标（黄体期 第 4 天 / 未记录不显示） ── */
@@ -153,7 +178,6 @@ type PlanGroup = 'emo' | 'daily';
 const PLANS: { key: string; name: string; sub: string; group: PlanGroup; grad: [string, string]; thumb: any }[] = [
   { key: 'grounding', name: '缓一缓', sub: '5-4-3-2-1 · 两三分钟', group: 'emo', grad: [mm.colors.skyMid, mm.colors.skySoft], thumb: require('../assets/breathing/thumb_calm.jpg') },
   { key: 'reframe', name: '换个说法', sub: '认知重构 · 3 步 · 约 5 分钟', group: 'emo', grad: [mm.colors.purpleMid, mm.colors.purpleSoft], thumb: require('../assets/learn/learn_cognition.jpg') },
-  { key: 'activate', name: '动一动', sub: '走一走 · 3 分钟 · 戒指记前后', group: 'emo', grad: [mm.colors.skyMid, mm.colors.skySoft], thumb: require('../assets/sport/sport_hero.jpg') },
   { key: 'gratitude', name: '睡前记两笔', sub: '两件顺的事 + 你起了什么作用', group: 'emo', grad: [mm.colors.honeyMid, mm.colors.honeyTint], thumb: require('../assets/breathing/thumb_sleep.jpg') },
   { key: 'compliment', name: '夸一个人', sub: '写一句具体的话 · 2 分钟', group: 'daily', grad: [mm.colors.roseMid, mm.colors.roseSoft], thumb: require('../assets/glow/glow_sun.jpg') },
   { key: 'savoring', name: '品味小事', sub: '把这一刻多留 20 秒', group: 'daily', grad: [mm.colors.honeyCore, mm.colors.honeySoft], thumb: require('../assets/card_relax.jpg') },
@@ -363,7 +387,8 @@ const GROUND_STEPS = [
 ];
 
 export function EmotionGrounding({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [step, setStep] = useState(0);
   /** 每步的输入：grounding[step][slot] */
   const [vals, setVals] = useState<string[][]>(GROUND_STEPS.map((s) => Array.from({ length: s.n }, () => '')));
@@ -391,8 +416,9 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
         })
         .filter(Boolean)
         .join('\n');
-      completeWithFeedback(fb, 'grounding', `缓一缓 · 写下 ${total} 样`, content || undefined);
-      onClose();
+      // ★ 内联回应：不关页，写完留在页面下方让用户看完（用户拍板不要弹窗）
+      finish('grounding', `缓一缓 · 写下 ${total} 样`, content || undefined);
+      return;
     }
   };
 
@@ -409,7 +435,7 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
         ))}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <Text style={ei.h1}>说出你{cur.sense}的 {cur.n} {cur.unit}</Text>
         <Text style={ei.h1Sub}>{cur.hint}</Text>
 
@@ -438,19 +464,26 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
         })}
 
         {/* 出口一：跳过这一步 */}
-        <TouchableOpacity activeOpacity={0.7} style={ei.skipRow} onPress={next} accessibilityRole="button" accessibilityLabel="跳过这一步">
-          <Text style={ei.skipText}>跳过这一步</Text>
-          <Icon name="chevronRight" size={theme.fs(14)} color={mm.colors.inkFaint} strokeWidth={2} />
-        </TouchableOpacity>
+        {done ? null : (
+          <TouchableOpacity activeOpacity={0.7} style={ei.skipRow} onPress={next} accessibilityRole="button" accessibilityLabel="跳过这一步">
+            <Text style={ei.skipText}>跳过这一步</Text>
+            <Icon name="chevronRight" size={theme.fs(14)} color={mm.colors.inkFaint} strokeWidth={2} />
+          </TouchableOpacity>
+        )}
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main={nextLabel}
-        onMain={next}
-        sub="先停"
-        onSub={onClose}
-        foot="做着不舒服就随时停下来。这只是把你拉回眼前，不是任务。"
-      />
+      {done ? (
+        <CtaRow main="收起，回到情绪调节" onMain={onClose} foot="想看多久看多久，看完再收起。" />
+      ) : (
+        <CtaRow
+          main={nextLabel}
+          onMain={next}
+          sub="先停"
+          onSub={onClose}
+          foot="做着不舒服就随时停下来。这只是把你拉回眼前，不是任务。"
+        />
+      )}
     </View>
   );
 }
@@ -459,7 +492,8 @@ export function EmotionGrounding({ onClose }: { onClose: () => void }) {
    ② 换个说法 · 认知重构三步（紫）
    ══════════════════════════════════════════════════════════ */
 export function EmotionReframe({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [step, setStep] = useState(0);
   const [thought, setThought] = useState('');
   /** ★ 2026-11-29：聚焦高亮（用户反馈输入框看不出能点） */
@@ -472,7 +506,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
   const [reframe, setReframe] = useState('');
   const pill = usePhasePill();
 
-  const done = () => {
+  const commit = () => {
     const short = thought.trim().slice(0, 12) || '一句话';
     const alt = reframe.trim().slice(0, 16);
     // ★ 2026-11-29（v159）：带上新说法摘要 —— 历史/回顾里能看到「从什么换成了什么」
@@ -481,8 +515,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
       thought.trim() ? `原话：${thought.trim()}` : '',
       reframe.trim() ? `换个说法：${reframe.trim()}` : '',
     ].filter(Boolean).join('\n');
-    completeWithFeedback(fb, 'reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`, content || undefined);
-    onClose();
+    finish('reframe', `换个说法 · 「${short}…」${alt ? ` → 「${alt}…」` : ''}`, content || undefined);
   };
 
   return (
@@ -501,7 +534,7 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
         ))}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         {step === 0 && (
           <>
             <Text style={ei.h1}>心里那句最难听的话，原样写下来</Text>
@@ -606,17 +639,26 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
             </View>
           </>
         )}
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main={step === 0 ? '下一步 · 找找证据' : step === 1 ? '下一步 · 换个说法' : '记下这个说法'}
-        onMain={() => {
-          if (step < 2) { setStep(step + 1); } else { done(); }
-        }}
-        sub="先不做了"
-        onSub={onClose}
-        foot="这是梳理自己想法的工具，不能替代医生的诊断或治疗。"
-      />
+      {done || step === 2 ? (
+        <CtaRow
+          main={done ? '收起，回到情绪调节' : '记下这个说法'}
+          onMain={() => { if (done) onClose(); else commit(); }}
+          sub={done ? undefined : '先不做了'}
+          onSub={onClose}
+          foot={done ? '想看多久看多久，看完再收起。' : '这是梳理自己想法的工具，不能替代医生的诊断或治疗。'}
+        />
+      ) : (
+        <CtaRow
+          main={step === 0 ? '下一步 · 找找证据' : '下一步 · 换个说法'}
+          onMain={() => setStep(step + 1)}
+          sub="先不做了"
+          onSub={onClose}
+          foot="这是梳理自己想法的工具，不能替代医生的诊断或治疗。"
+        />
+      )}
     </View>
   );
 }
@@ -625,7 +667,8 @@ export function EmotionReframe({ onClose }: { onClose: () => void }) {
    ③ 睡前记两笔 · 感恩（honey 蜜；第三问是主位）
    ══════════════════════════════════════════════════════════ */
 export function EmotionGratitude({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [you, setYou] = useState('');
@@ -642,14 +685,13 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
       b.trim() ? `发生的②：${b.trim()}` : '',
       you.trim() ? `你做的：${you.trim()}` : '',
     ].filter(Boolean).join('\n');
-    completeWithFeedback(fb, 'gratitude', `睡前记两笔 · ${you.trim() ? '写了你做的' : first ? `「${first}…」` : '空过一次'}`, content || undefined);
-    onClose();
+    finish('gratitude', `睡前记两笔 · ${you.trim() ? '写了你做的' : first ? `「${first}…」` : '空过一次'}`, content || undefined);
   };
 
   return (
     <View style={ei.sheetBody}>
       <Head title="睡前记两笔" pill={pill} onClose={onClose} />
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <Text style={ei.h1}>今天有什么是顺的?</Text>
         <Text style={ei.h1Sub}>不用是大事，两笔就够 —— 想不出来可以跳过</Text>
 
@@ -698,16 +740,21 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
           <Text style={ei.grKeyExpl}>写「你做了什么」，比写「发生了什么」有用得多 —— 前者是你带得走的东西。</Text>
         </View>
 
-        <AiNote>这一笔会跟这周的睡眠、心率放在一起看。它<Text style={{ fontWeight: theme.weight.bold as never }}>不是被打卡的东西</Text>，纯粹是给你睡前换个落点。</AiNote>
+        <AiNote>它<Text style={{ fontWeight: theme.weight.bold as never }}>不是被打卡的东西</Text>，纯粹是给你睡前换个落点。</AiNote>
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main="记下，去睡"
-        onMain={save}
-        sub="今天跳过"
-        onSub={onClose}
-        foot="只在睡前出现，不占白天的干预位。"
-      />
+      {done ? (
+        <CtaRow main="收起，去睡" onMain={onClose} foot="想看多久看多久，看完再收起。" />
+      ) : (
+        <CtaRow
+          main="记下，去睡"
+          onMain={save}
+          sub="今天跳过"
+          onSub={onClose}
+          foot="只在睡前出现，不占白天的干预位。"
+        />
+      )}
     </View>
   );
 }
@@ -718,7 +765,8 @@ export function EmotionGratitude({ onClose }: { onClose: () => void }) {
 const WALK_SECONDS = 180;
 
 export function EmotionActivate({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const navigation = useNavigation<Nav>();
   const [walking, setWalking] = useState(false);
   const [left, setLeft] = useState(WALK_SECONDS);
@@ -742,7 +790,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
           setWalking(false);
           setDoneWalk(true);
           try { hrAfter.current = RingBle.getState()?.metrics?.hr ?? null; } catch { hrAfter.current = null; }
-          completeWithFeedback(fb, 'activate', '动一动 · 3 分钟走完');
+          finish('activate', '动一动 · 3 分钟走完');
           return 0;
         }
         return s - 1;
@@ -763,7 +811,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
   return (
     <View style={ei.sheetBody}>
       <Head title="动一动 / 说出来" pill={pill} onClose={onClose} />
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: theme.sp(4) }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: theme.sp(4) }}>
         {/* 卡一：起来走一走 */}
         <View style={ei.card}>
           <View style={ei.actHead}>
@@ -848,6 +896,7 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
             保留纯文字提示、放在界面最底部 —— 这类收尾提示统一只做提示，不做入口。 */}
         <Text style={[ei.homeFoot, { marginTop: theme.sp(2) }]}>做完回来，告诉我好点没</Text>
         <Text style={ei.homeFoot}>对话与记录只存在你的设备上，不会上传。</Text>
+        {renderCard(onClose)}
       </ScrollView>
     </View>
   );
@@ -857,26 +906,27 @@ export function EmotionActivate({ onClose }: { onClose: () => void }) {
    ⑤ 夸一个人 · 具体化赞美（rose 粉；2 分钟）
    ══════════════════════════════════════════════════════════ */
 export function EmotionCompliment({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [text, setText] = useState('');
   const firstInputRef = useFirstInputFocus();
   const specific = text.trim().length >= 12; // 说到具体的事才提示可发
 
   const saveOnly = () => {
     // ★ 2026-11-29（v159）：带上写的那句话摘要；v160：完整原文保留
-    if (text.trim()) completeWithFeedback(fb, 'compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`, text.trim());
-    onClose();
+    if (text.trim()) finish('compliment', `夸一个人 · 「${text.trim().slice(0, 18)}…」`, text.trim());
+    else onClose();
   };
   const copyAndGo = () => {
     try { Clipboard.setString(text.trim()); } catch { /* 复制失败不阻塞 */ }
-    if (text.trim()) completeWithFeedback(fb, 'compliment', '夸一个人 · 复制去发了', text.trim());
-    onClose();
+    if (text.trim()) finish('compliment', '夸一个人 · 复制去发了', text.trim());
+    else onClose();
   };
 
   return (
     <View style={ei.sheetBody}>
       <Head title="夸一个人" pill="2 分钟" pillBg={mm.colors.roseSoft} pillColor={mm.colors.roseDeep} onClose={onClose} />
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <Text style={ei.h1}>想一个最近让你觉得「还好有她」的人</Text>
         <Text style={ei.h1Sub}>不用是大事，也不一定要发出去</Text>
 
@@ -902,15 +952,20 @@ export function EmotionCompliment({ onClose }: { onClose: () => void }) {
             <Text style={ei.cmpOkText}>这句里既有具体的事，也说了它对你的影响 —— 已经可以发出去了。</Text>
           </View>
         ) : null}
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main="复制，去发给 TA"
-        onMain={specific ? copyAndGo : saveOnly}
-        sub="先存着"
-        onSub={saveOnly}
-        foot="只存在你的设备上。发不发、发给谁，你自己定。"
-      />
+      {done ? (
+        <CtaRow main="收起" onMain={onClose} foot="想看多久看多久，看完再收起。" />
+      ) : (
+        <CtaRow
+          main="复制，去发给 TA"
+          onMain={specific ? copyAndGo : saveOnly}
+          sub="先存着"
+          onSub={saveOnly}
+          foot="只存在你的设备上。发不发、发给谁，你自己定。"
+        />
+      )}
     </View>
   );
 }
@@ -922,7 +977,8 @@ const SAVOR_SECONDS = 20;
 const SAVOR_CHIPS = ['一口热的', '晒到了太阳', '有人等我回家'];
 
 export function EmotionSavoring({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [picked, setPicked] = useState<string | null>(null);
   const [custom, setCustom] = useState('');
   const [editingCustom, setEditingCustom] = useState(false);
@@ -948,8 +1004,7 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     const what = (picked === '__custom' ? custom.trim() : picked) || '那一刻';
-    completeWithFeedback(fb, 'savoring', `品味小事 · ${what.slice(0, 12)}`, what); // v160：完整原文
-    onClose();
+    finish('savoring', `品味小事 · ${what.slice(0, 12)}`, what); // v160：完整原文
   };
 
   const R = 62;
@@ -959,7 +1014,7 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
   return (
     <View style={ei.sheetBody}>
       <Head title="品味小事" pill="2 分钟" onClose={onClose} />
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <Text style={ei.h1}>今天有哪一刻，是舒服的?</Text>
         <Text style={ei.h1Sub}>不用是大事 —— 一口热的、晒到的一小会儿太阳都算</Text>
 
@@ -1023,15 +1078,20 @@ export function EmotionSavoring({ onClose }: { onClose: () => void }) {
           <View style={ei.svPrompt}><Icon name="sparkle" size={theme.fs(14)} color={mm.colors.inkSoft} strokeWidth={2} /><Text style={ei.svPromptText}>是哪一下让你松了下来</Text></View>
           <View style={ei.svPrompt}><Icon name="heart" size={theme.fs(14)} color={mm.colors.inkSoft} strokeWidth={2} /><Text style={ei.svPromptText}>现在身上还剩多少那个感觉</Text></View>
         </View>
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main="把这一刻存下来"
-        onMain={save}
-        sub="再来一遍"
-        onSub={() => { setLeft(SAVOR_SECONDS); setRunning(true); }}
-        foot="这一步只是让好的感受多停一会儿，不用得出什么结论。"
-      />
+      {done ? (
+        <CtaRow main="收起" onMain={onClose} foot="想看多久看多久，看完再收起。" />
+      ) : (
+        <CtaRow
+          main="把这一刻存下来"
+          onMain={save}
+          sub="再来一遍"
+          onSub={() => { setLeft(SAVOR_SECONDS); setRunning(true); }}
+          foot="这一步只是让好的感受多停一会儿，不用得出什么结论。"
+        />
+      )}
     </View>
   );
 }
@@ -1046,7 +1106,8 @@ function futureDate(): string {
 }
 
 export function EmotionFuture({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [text, setText] = useState('');
   const firstInputRef = useFirstInputFocus();
   const openOn = useMemo(futureDate, []);
@@ -1054,14 +1115,13 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
   const seal = () => {
     // ★ 2026-11-29（v159）：带上信的开头摘要；v160：完整原文保留
     const excerpt = text.trim().slice(0, 14);
-    completeWithFeedback(fb, 'future', `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`, text.trim() || undefined);
-    onClose();
+    finish('future', `给未来写信${excerpt ? ` · 「${excerpt}…」` : ` · ${openOn} 打开`}`, text.trim() || undefined);
   };
 
   return (
     <View style={ei.sheetBody}>
       <Head title="给未来写信" pill="3 个月后打开" pillBg={mm.colors.purpleSoft} pillColor={mm.colors.purpleDeep} onClose={onClose} />
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <Text style={ei.h1}>如果三个月后的你，回来说一句话 —— 会是什么?</Text>
         <Text style={ei.h1Sub}>写给那个已经走完这段路的自己</Text>
 
@@ -1086,15 +1146,20 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
           <Icon name="calendar" size={theme.fs(14)} color={mm.colors.inkSoft} strokeWidth={2} />
           <Text style={ei.svPromptText}>这封信会在 {openOn} 的晚上给你看</Text>
         </View>
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main="封起来"
-        onMain={seal}
-        sub="先不写"
-        onSub={onClose}
-        foot="只有你能看到；想删随时删。"
-      />
+      {done ? (
+        <CtaRow main="收起" onMain={onClose} foot="想看多久看多久，看完再收起。" />
+      ) : (
+        <CtaRow
+          main="封起来"
+          onMain={seal}
+          sub="先不写"
+          onSub={onClose}
+          foot="只有你能看到；想删随时删。"
+        />
+      )}
     </View>
   );
 }
@@ -1105,7 +1170,8 @@ export function EmotionFuture({ onClose }: { onClose: () => void }) {
 const OUT_SECONDS = 600;
 
 export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
-  const fb = useBeginOnMount();
+  const { snapRef } = useBeginOnMount();
+  const { done, finish, renderCard, scrollRef } = useInlineDone(snapRef);
   const [left, setLeft] = useState(OUT_SECONDS);
   const [running, setRunning] = useState(false);
 
@@ -1116,7 +1182,7 @@ export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
         if (s <= 1) {
           clearInterval(t);
           setRunning(false);
-          completeWithFeedback(fb, 'outdoor', '到户外去 · 10 分钟待完');
+          finish('outdoor', '到户外去 · 10 分钟待完');
           return 0;
         }
         return s - 1;
@@ -1133,7 +1199,7 @@ export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
   return (
     <View style={ei.sheetBody}>
       <Head title="到户外去" pill="10 分钟" pillBg={mm.colors.skySoft} pillColor={mm.colors.skyDeep} onClose={onClose} />
-      <ScrollView showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} bounces style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <Text style={ei.h1}>出去待 10 分钟，楼下也算</Text>
         <Text style={ei.h1Sub}>不是让你去运动 —— 是换个地方待一会儿</Text>
 
@@ -1160,20 +1226,25 @@ export function EmotionOutdoor({ onClose }: { onClose: () => void }) {
           <View style={ei.svPrompt}><Icon name="ring" size={theme.fs(14)} color={mm.colors.inkSoft} strokeWidth={2} /><Text style={ei.svPromptText}>这段的步数、心率、呼吸，戒指会记下来</Text></View>
           <View style={ei.svPrompt}><Icon name="check" size={theme.fs(14)} color={mm.colors.inkSoft} strokeWidth={2} /><Text style={ei.svPromptText}>不计距离、不比步数；走两分钟就回来也算</Text></View>
         </View>
+        {renderCard(onClose)}
       </ScrollView>
 
-      <CtaRow
-        main={running ? '走着…' : left === 0 ? '记下这次' : '开始 · 10 分钟'}
-        onMain={() => {
-          if (running) return;
-          if (left === 0) { completeWithFeedback(fb, 'outdoor', '到户外去 · 手动记下'); onClose(); return; }
-          setLeft(OUT_SECONDS);
-          setRunning(true);
-        }}
-        sub="待会儿"
-        onSub={() => { setRunning(false); setLeft(OUT_SECONDS); }}
-        foot="只是换个地方待一会儿。累了就回来，没什么要完成的。"
-      />
+      {done ? (
+        <CtaRow main="收起" onMain={onClose} foot="想看多久看多久，看完再收起。" />
+      ) : (
+        <CtaRow
+          main={running ? '走着…' : left === 0 ? '记下这次' : '开始 · 10 分钟'}
+          onMain={() => {
+            if (running) return;
+            if (left === 0) { finish('outdoor', '到户外去 · 手动记下'); return; }
+            setLeft(OUT_SECONDS);
+            setRunning(true);
+          }}
+          sub="待会儿"
+          onSub={() => { setRunning(false); setLeft(OUT_SECONDS); }}
+          foot="只是换个地方待一会儿。累了就回来，没什么要完成的。"
+        />
+      )}
     </View>
   );
 }

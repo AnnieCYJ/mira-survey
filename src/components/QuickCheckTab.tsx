@@ -17,6 +17,7 @@ import { View, Text, TouchableOpacity, Alert, Modal, Animated, Easing, StyleShee
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../theme/theme';
 import { useDeviceModel, hasCap } from '../config/deviceModel';
+import { RingBle } from '../ble/RingBleManager';
 import Card from './Card';
 import {
   getLatestQuickCheck,
@@ -108,6 +109,9 @@ export default function QuickCheckTab() {
   const [phaseText, setPhaseText] = useState('正在现场测量心率，请保持手指静止…');
   // ★ 2026-11-16：摘下戒指点体检 → 浮层显示「未佩戴」提示（不启动真实测量、不造数据）
   const [notWorn, setNotWorn] = useState(false);
+  // ★ 2026-12-01（用户「问题也优化了」）：用户主动取消体检 → 浮层立即关，会话后台跑完后
+  //   **丢弃结果、不跳详情、不弹任何提示**（此前取消后会滞后弹「未佩戴戒指」，时机很怪）。
+  const cancelledRef = useRef(false);
 
   const reload = async () => {
     const [last, c] = await Promise.all([getLatestQuickCheck(), countQuickChecks()]);
@@ -180,6 +184,7 @@ export default function QuickCheckTab() {
     setBusy(true);
     setChecking(true);
     setNotWorn(false);
+    cancelledRef.current = false;
     setPhaseText(PHASE_STEPS.hr);
     // ★ 2026-11-18：重置整体进度核算（预算 = 本档位各步典型耗时之和）
     completedElapsedRef.current = 0;
@@ -217,6 +222,8 @@ export default function QuickCheckTab() {
       });
       // ★ 2026-11-18：会话结束（无论成败）→ 进度定格 100%，浮层随即关闭
       setQcProgress(100);
+      // ★ 2026-12-01：用户已取消 → 结果丢弃，不跳详情、不弹提示（测量数据照常存库，真实且无害）
+      if (cancelledRef.current) return;
       if (res.ok && res.record) {
         await reload();
         // ★ 成功不再弹 Alert，直接跳本次体检的详情页
@@ -260,7 +267,14 @@ export default function QuickCheckTab() {
             <QCta title={busy ? '体检中…' : '一键体检'} onPress={() => startCheck('fast')} disabled={busy} />
           </Card>
         </View>
-        <CheckWaitOverlay visible={checking} step={phaseText} notWorn={notWorn} stepIdx={stepIdx} totalSteps={qcSteps.length} elapsedSec={elapsedSec} qcProgress={qcProgress} qcRemain={qcRemain} />
+        <CheckWaitOverlay visible={checking} step={phaseText} notWorn={notWorn} stepIdx={stepIdx} totalSteps={qcSteps.length} elapsedSec={elapsedSec} qcProgress={qcProgress} qcRemain={qcRemain} onCancel={() => {
+          // ★ 2026-12-01（用户）：浮层内主动取消 —— 立即收浮层；后台会话跑完后结果只存库、不弹窗不跳页。
+          cancelledRef.current = true;
+          setChecking(false);
+          setBusy(false);
+          try { RingBle.stopEcg(); } catch { /* 静默 */ }
+          try { RingBle.stopMeasure('bp'); } catch { /* 静默 */ }
+        }} />
       </>
     );
   }
@@ -325,18 +339,24 @@ export default function QuickCheckTab() {
           参考区间仅供参考，Mira 不做诊断与评分。点击卡片可查看全部体检记录。
         </Text>
       </View>
-      <CheckWaitOverlay visible={checking} step={phaseText} notWorn={notWorn} stepIdx={stepIdx} totalSteps={qcSteps.length} elapsedSec={elapsedSec} qcProgress={qcProgress} qcRemain={qcRemain} />
-    </>
-  );
-}
+        <CheckWaitOverlay visible={checking} step={phaseText} notWorn={notWorn} stepIdx={stepIdx} totalSteps={qcSteps.length} elapsedSec={elapsedSec} qcProgress={qcProgress} qcRemain={qcRemain} onCancel={() => {
+          cancelledRef.current = true;
+          setChecking(false);
+          setBusy(false);
+          try { RingBle.stopEcg(); } catch { /* 静默 */ }
+          try { RingBle.stopMeasure('bp'); } catch { /* 静默 */ }
+        }} />
+      </>
+    );
+  }
 
 /**
  * ★ 2026-11-03（用户）：一键体检等待动画浮层。
  * 呼吸脉冲双环 + 🫀 核心图标 + 分步文案轮播；深色 backdrop 盖住洞察页，
  * 玻璃卡走 theme token（cardBg / cardBorder），与深海主题一致。
  */
-function CheckWaitOverlay({ visible, step, notWorn = false, stepIdx = 0, totalSteps = 0, elapsedSec = 0, qcProgress = 0, qcRemain = 0 }: {
-  visible: boolean; step: string; notWorn?: boolean; stepIdx?: number; totalSteps?: number; elapsedSec?: number; qcProgress?: number; qcRemain?: number;
+function CheckWaitOverlay({ visible, step, notWorn = false, stepIdx = 0, totalSteps = 0, elapsedSec = 0, qcProgress = 0, qcRemain = 0, onCancel }: {
+  visible: boolean; step: string; notWorn?: boolean; stepIdx?: number; totalSteps?: number; elapsedSec?: number; qcProgress?: number; qcRemain?: number; onCancel?: () => void;
 }) {
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -392,6 +412,12 @@ function CheckWaitOverlay({ visible, step, notWorn = false, stepIdx = 0, totalSt
                 </Text>
               )}
               <Text style={ov.hint}>{'请保持戒指佩戴、手指放松；测血压时手与心脏同高、不要说话'}</Text>
+              {/* ★ 2026-12-01（用户「问题也优化了」）：浮层可主动取消，取消后不再补弹任何提示 */}
+              {onCancel && (
+                <TouchableOpacity activeOpacity={0.7} style={ov.cancelBtn} onPress={onCancel} accessibilityRole="button" accessibilityLabel="取消体检">
+                  <Text style={ov.cancelTxt}>取消体检</Text>
+                </TouchableOpacity>
+              )}
             </>
           )}
         </View>
@@ -498,6 +524,20 @@ const ov = StyleSheet.create({
     fontWeight: theme.weight.medium,
     fontSize: theme.fontSize.sm,
     lineHeight: 22,
+  },
+  // ★ 2026-12-01：取消按钮（浅底上的墨色描边胶囊，次要视觉不抢进度条）
+  cancelBtn: {
+    marginTop: theme.sp(3),
+    paddingHorizontal: theme.sp(5),
+    paddingVertical: theme.sp(2),
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(46,42,58,0.35)',
+  },
+  cancelTxt: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.weight.medium,
+    color: 'rgba(46,42,58,0.85)',
   },
 });
 

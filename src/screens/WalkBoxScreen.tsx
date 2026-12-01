@@ -1,0 +1,467 @@
+/**
+ * WalkBoxScreen —— 运动盲盒（2026-12-01，用户点名参考日本 App「Dokoka」玩法）
+ *
+ * 玩法（Dokoka 同款口径）：
+ *   ① 出发前选一个步行距离（1/2/3/5 km）；
+ *   ② 系统在你周围随机方向、该距离处落一个目的地——不显示地图、不告诉你终点是哪；
+ *   ③ 屏幕上只有一个箭头 + 剩余距离，你自己选路走；
+ *   ④ 距目的地 30 米内提示「到了」，揭晓目的地名称（免费逆地理服务取名）。
+ *   ⑤ 「今天就到这里」：没走到也揭晓 + 记录本次走了多远（过程本身值得留念）。
+ *
+ * 技术口径（MVP）：
+ *   - 定位：@react-native-community/geolocation（走系统 LocationManager）。
+ *     ★ 不用 expo-location 的定位 API——首版真机冒烟实锤：这台华为的 GMS fused provider
+ *     请求悬空（dumpsys location 无注册、无回调、无报错），国产华为无完整 GMS 不可依赖。
+ *     expo-location 仅保留 requestForegroundPermissionsAsync（权限弹窗，不依赖 GMS，已验证可用）。
+ *   - 指南针：expo-sensors Magnetometer（平持手机 atan2 算航向，不依赖 GMS）。
+ *     ⚠️ 平持近似：手机立起来时航向不准；散步场景平持可接受，户外校准一次符号方向。
+ *   - 目的地 = 等距方位线（direct geodesic）落点，直线距离 = 所选档位。
+ *   - 目的地名称：Nominatim（OpenStreetMap）reverse geocode，失败回退显示坐标。
+ *   - 不做认知反馈/评分，只报事实（剩余/已走/用时）——与 Mira 产品铁律一致。
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, Image,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import Geolocation from '@react-native-community/geolocation';
+import { Magnetometer } from 'expo-sensors';
+import * as Location from 'expo-location';
+import { LinearGradient } from 'expo-linear-gradient';
+import { theme } from '../theme/theme';
+
+/* ── 几何工具：haversine 距离 / direct 落点 / 方位角（WGS84 球近似，散步精度足够）── */
+const R_EARTH = 6371008.8;
+const toRad = (d: number) => (d * Math.PI) / 180;
+const toDeg = (r: number) => (r * 180) / Math.PI;
+
+function haversine(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const dφ = toRad(b.lat - a.lat);
+  const dλ = toRad(b.lon - a.lon);
+  const s =
+    Math.sin(dφ / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dλ / 2) ** 2;
+  return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+function destinationPoint(lat: number, lon: number, bearingDeg: number, distM: number) {
+  const δ = distM / R_EARTH;
+  const θ = toRad(bearingDeg);
+  const φ1 = toRad(lat);
+  const λ1 = toRad(lon);
+  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
+  const λ2 =
+    λ1 + Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2));
+  return { lat: toDeg(φ2), lon: ((toDeg(λ2) + 540) % 360) - 180 };
+}
+
+function bearingDeg(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const φ1 = toRad(a.lat);
+  const φ2 = toRad(b.lat);
+  const dλ = toRad(b.lon - a.lon);
+  return (toDeg(Math.atan2(Math.sin(dλ) * Math.cos(φ2), Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(dλ))) + 360) % 360;
+}
+
+/* ── 到达阈值：Dokoka 同款 30 米（GPS 精度 ±10~30 m，MVP 接受）── */
+const ARRIVE_M = 30;
+const DIST_OPTS = [1, 2, 3, 5]; // km
+
+type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'denied';
+
+function fmtBig(m: number) {
+  return m >= 1000 ? (m / 1000).toFixed(2) : String(Math.round(m));
+}
+function fmtUnit(m: number) {
+  return m >= 1000 ? '还剩这么远（km）' : '还剩这么远（m）';
+}
+function fmtClock(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export default function WalkBoxScreen() {
+  const [phase, setPhase] = useState<Phase>('setup');
+  const [pickKm, setPickKm] = useState(2);
+  const [deniedOnce, setDeniedOnce] = useState(false);
+
+  // 盲盒状态
+  const destRef = useRef<{ lat: number; lon: number } | null>(null);
+  const [remainM, setRemainM] = useState(0);
+  const [walkedM, setWalkedM] = useState(0);
+  const [targetM, setTargetM] = useState(0);
+  const [revealName, setRevealName] = useState<string | null>(null);
+  const [revealSub, setRevealSub] = useState<string | null>(null);
+  const [locErr, setLocErr] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+
+  // 指南针箭头：rotate 弹簧过渡（同行动页叠牌 rotDeg 插值法）
+  const rot = useRef(new Animated.Value(0)).current;
+  const rotDeg = rot.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] });
+  const headingRef = useRef<number | null>(null);
+  const lastFixRef = useRef<{ lat: number; lon: number } | null>(null);
+  const watchIdRef = useRef<number | null>(null);
+  const headSubRef = useRef<{ remove: () => void } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startTsRef = useRef(0);
+
+  const stopAll = useCallback(() => {
+    if (watchIdRef.current != null) {
+      Geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    headSubRef.current?.remove();
+    headSubRef.current = null;
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+  }, []);
+
+  useEffect(() => () => stopAll(), [stopAll]);
+
+  /** 目的地取名：Nominatim reverse（免费无 key；失败回退坐标） */
+  const revealDestination = useCallback(async (p: { lat: number; lon: number }) => {
+    setRevealName(null);
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lon}&zoom=17&accept-language=zh-CN`,
+        { headers: { 'User-Agent': 'MiraRingApp/1.0 (walk blind box)' }, signal: ctrl.signal },
+      );
+      clearTimeout(t);
+      const j: any = await res.json();
+      const name: string | undefined = j?.name || j?.address?.road || j?.address?.suburb || j?.address?.city;
+      if (name) setRevealName(name);
+      else setRevealSub(`坐标 ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} 附近`);
+    } catch {
+      setRevealSub(`坐标 ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} 附近`);
+    }
+  }, []);
+
+  /** 每个定位点：累计已走 + 更新剩余 + 到达判定（首点在 start 里先落盲盒） */
+  const onFix = useCallback((p: { lat: number; lon: number }, acc: number) => {
+    const dest = destRef.current;
+    if (!dest) return;
+    // 累计已走：只在定位质量可用、步进 >5 m（滤抖动）、单跳 <200 m（滤漂移）时累计
+    const prev = lastFixRef.current;
+    if (prev && acc > 0 && acc <= 50) {
+      const step = haversine(prev, p);
+      if (step > 5 && step < 200) setWalkedM((w) => w + step);
+    }
+    lastFixRef.current = p;
+    const remain = haversine(p, dest);
+    setRemainM(remain);
+    if (remain <= ARRIVE_M) {
+      stopAll();
+      setPhase('arrived');
+      void revealDestination(dest);
+    }
+  }, [revealDestination, stopAll]);
+
+  const start = useCallback(async () => {
+    setLocErr(null);
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (perm.status !== 'granted') {
+      setDeniedOnce(true);
+      setPhase('denied');
+      return;
+    }
+    // 重置状态后先进「等待定位」态：首点到了才落盲盒（阻塞式 getCurrentPositionAsync 在室内冷启动会挂死）
+    destRef.current = null;
+    lastFixRef.current = null;
+    setRemainM(0);
+    setWalkedM(0);
+    setElapsed(0);
+    setRevealName(null);
+    setRevealSub(null);
+    setPhase('waiting');
+
+    // 定位流（系统 LocationManager，不依赖 GMS）：第一个 fix 落盲盒 → walking；后续 fix 走 onFix
+    console.log('[WalkBox] starting geolocation watch');
+    watchIdRef.current = Geolocation.watchPosition(
+      (pos) => {
+        const p = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        if (!destRef.current) {
+          const meters = pickKm * 1000;
+          const dir = Math.random() * 360;
+          destRef.current = destinationPoint(p.lat, p.lon, dir, meters);
+          setTargetM(meters);
+          setRemainM(meters);
+          lastFixRef.current = p;
+          startTsRef.current = Date.now();
+          setPhase('walking');
+          // 计时从落盲盒那一刻起（等待定位期间不计入）
+          if (!timerRef.current) {
+            timerRef.current = setInterval(() => {
+              setElapsed(Math.floor((Date.now() - startTsRef.current) / 1000));
+            }, 1000);
+          }
+          console.log(`[WalkBox] planted ${meters}m dir=${dir.toFixed(0)}° @ ${p.lat.toFixed(4)},${p.lon.toFixed(4)} acc=${pos.coords.accuracy}`);
+        }
+        onFix(p, pos.coords.accuracy ?? 0);
+      },
+      (err) => {
+        console.log(`[WalkBox] geolocation err code=${err.code} msg=${err.message}`);
+        setLocErr(`定位出问题了（${err.message}），回户外开阔处再试。`);
+      },
+      { enableHighAccuracy: true, distanceFilter: 8, timeout: 20000, maximumAge: 30000 },
+    );
+    // 指南针流（磁力计，平持近似）：航向 = atan2(mx, my)，0° = 手机顶边指北
+    Magnetometer.setUpdateInterval(100);
+    headSubRef.current = Magnetometer.addListener(({ x, y }) => {
+      const deg = (Math.atan2(x, y) * 180) / Math.PI;
+      headingRef.current = (deg + 360) % 360;
+    });
+  }, [onFix, pickKm]);
+
+  // 箭头角 = 目的地方位角 - 手机朝向（罗盘流驱动，弹簧过渡）
+  useEffect(() => {
+    if (phase !== 'walking') return;
+    let raf: number;
+    const tick = () => {
+      const dest = destRef.current;
+      const cur = lastFixRef.current;
+      const head = headingRef.current;
+      if (dest && cur && head != null) {
+        const rel = (bearingDeg(cur, dest) - head + 540) % 360 - 180;
+        Animated.spring(rot, { toValue: rel, friction: 8, tension: 60, useNativeDriver: true }).start();
+      }
+      raf = requestAnimationFrame(tick) as unknown as number;
+    };
+    raf = requestAnimationFrame(tick) as unknown as number;
+    return () => cancelAnimationFrame(raf);
+  }, [phase, rot]);
+
+  /** 「今天就到这里」：停流 + 揭晓（没走到也揭晓，过程同样值得留念） */
+  const giveUp = useCallback(() => {
+    stopAll();
+    setPhase('quit');
+    const dest = destRef.current;
+    if (dest) void revealDestination(dest);
+  }, [revealDestination, stopAll]);
+
+  const backToSetup = useCallback(() => {
+    stopAll();
+    destRef.current = null;
+    lastFixRef.current = null;
+    setPhase('setup');
+  }, [stopAll]);
+
+  const openAppSettings = useCallback(() => {
+    void Location.requestForegroundPermissionsAsync().then((r) => {
+      if (r.status === 'granted') setPhase('setup');
+      else setDeniedOnce(true);
+    });
+  }, []);
+
+  const arrowSize = useMemo(() => theme.sp(46), []);
+
+  return (
+    <View style={styles.page}>
+      <LinearGradient
+        colors={[...theme.colors.bgGradStops] as unknown as string[]}
+        locations={[...theme.colors.bgGradLocs] as unknown as number[]}
+        style={StyleSheet.absoluteFill}
+      />
+      <StatusBar barStyle="light-content" />
+      {phase === 'setup' && (
+        <View style={styles.center}>
+          <Text style={styles.h1}>运动盲盒</Text>
+          {/* ★ 2026-12-01（用户：要设计个图样）：散步主题 hero 图，与工具卡摄影风一致 */}
+          <Image
+            source={require('../assets/tool_walkbox.jpg')}
+            style={styles.hero}
+            resizeMode="cover"
+          />
+          <Text style={styles.lead}>选一个距离出发。{'\n'}屏幕上只有一个箭头，走到目的地 {ARRIVE_M} 米内，才揭晓这是哪。</Text>
+          <View style={styles.chipRow}>
+            {DIST_OPTS.map((k) => (
+              <TouchableOpacity key={k} onPress={() => setPickKm(k)} style={[styles.chip, pickKm === k && styles.chipOn]}>
+                <Text style={[styles.chipTxt, pickKm === k && styles.chipTxtOn]}>{k} km</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {locErr ? <Text style={styles.err}>{locErr}</Text> : null}
+          <TouchableOpacity style={styles.primary} onPress={start}>
+            <Text style={styles.primaryTxt}>开始散步</Text>
+          </TouchableOpacity>
+          {deniedOnce ? (
+            <TouchableOpacity onPress={openAppSettings}>
+              <Text style={styles.link}>定位权限没打开 · 再试一次</Text>
+            </TouchableOpacity>
+          ) : null}
+          <Text style={styles.note}>散步需要定位权限，仅在你走路时使用，不会在后台跟踪你。</Text>
+        </View>
+      )}
+
+      {(phase === 'waiting' || phase === 'walking') && (
+        <View style={styles.center}>
+          <Text style={styles.leadSmall}>{phase === 'waiting' ? '正在等第一个定位点…' : '跟着箭头走'}</Text>
+          <Animated.View style={{ transform: [{ rotate: rotDeg }], marginVertical: theme.sp(8), opacity: phase === 'waiting' ? 0.4 : 1 }}>
+            <Svg width={arrowSize} height={arrowSize} viewBox="0 0 24 24" fill={theme.colors.textWhite}>
+              <Path d="M12 2 L18 20 L12 16 L6 20 Z" />
+            </Svg>
+          </Animated.View>
+          {phase === 'walking' ? (
+            <>
+              <Text style={styles.bigNum}>{fmtBig(remainM)}</Text>
+              <Text style={styles.leadSmall}>{fmtUnit(remainM)}</Text>
+              <View style={styles.statRow}>
+                <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(walkedM)}</Text><Text style={styles.statLabel}>已走 {walkedM >= 1000 ? 'km' : 'm'}</Text></View>
+                <View style={styles.stat}><Text style={styles.statNum}>{fmtClock(elapsed)}</Text><Text style={styles.statLabel}>用时</Text></View>
+                <View style={styles.stat}><Text style={styles.statNum}>{String(targetM / 1000)}</Text><Text style={styles.statLabel}>盲盒距离 km</Text></View>
+              </View>
+            </>
+          ) : (
+            <Text style={styles.note}>到窗边或户外会更快；拿到位置后盲盒立刻开出。</Text>
+          )}
+          <TouchableOpacity style={styles.ghost} onPress={giveUp}>
+            <Text style={styles.ghostTxt}>{phase === 'waiting' ? '不走了' : '今天就到这里'}</Text>
+          </TouchableOpacity>
+          {phase === 'walking' ? <Text style={styles.note}>保持亮屏；熄屏后定位会暂停。</Text> : null}
+        </View>
+      )}
+
+      {(phase === 'arrived' || phase === 'quit') && (
+        <View style={styles.center}>
+          <Text style={styles.h1}>{phase === 'arrived' ? '到了' : '今天就到这里'}</Text>
+          <View style={styles.revealCard}>
+            <Text style={styles.revealLabel}>{phase === 'quit' ? '没走到也揭晓 · 目的地是' : '目的地是'}</Text>
+            <Text style={styles.revealName}>{revealName ?? revealSub ?? '正在查…'}</Text>
+          </View>
+          <View style={styles.statRow}>
+            <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(walkedM)}</Text><Text style={styles.statLabel}>已走 {walkedM >= 1000 ? 'km' : 'm'}</Text></View>
+            <View style={styles.stat}><Text style={styles.statNum}>{fmtClock(elapsed)}</Text><Text style={styles.statLabel}>用时</Text></View>
+            {phase === 'quit' ? (
+              <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(remainM)}</Text><Text style={styles.statLabel}>还差 {remainM >= 1000 ? 'km' : 'm'}</Text></View>
+            ) : null}
+          </View>
+          <Text style={styles.note}>{phase === 'arrived' ? '走到才算数，这次是完整的一程。' : '没走到也值得记录——路上看到的比终点更多。'}</Text>
+          <TouchableOpacity style={styles.primary} onPress={start}>
+            <Text style={styles.primaryTxt}>再抽一个</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={backToSetup}>
+            <Text style={styles.link}>换个距离</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {phase === 'denied' && (
+        <View style={styles.center}>
+          <Text style={styles.h1}>需要定位权限</Text>
+          <Text style={styles.lead}>盲盒散步要在你走路时读取位置和朝向，{'\n'}只在前台使用，不会后台跟踪。</Text>
+          <TouchableOpacity style={styles.primary} onPress={openAppSettings}>
+            <Text style={styles.primaryTxt}>打开定位权限</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: theme.space.screen,
+  },
+  h1: {
+    fontSize: theme.fontSize.h1,
+    fontWeight: theme.weight.semibold as any,
+    color: theme.colors.textWhite,
+  },
+  hero: {
+    width: '100%',
+    height: theme.sp(52),
+    borderRadius: theme.radius.card,
+    marginTop: theme.sp(5),
+    marginBottom: theme.sp(2),
+  },
+  lead: {
+    fontSize: theme.fontSize.card,
+    lineHeight: theme.sp(6),
+    color: theme.colors.textWhite80,
+    textAlign: 'center',
+    marginTop: theme.sp(3),
+    marginBottom: theme.sp(6),
+  },
+  leadSmall: {
+    fontSize: theme.fontSize.card,
+    color: theme.colors.textWhite70,
+  },
+  chipRow: { flexDirection: 'row', gap: theme.sp(2), marginBottom: theme.sp(6) },
+  chip: {
+    paddingHorizontal: theme.sp(4),
+    paddingVertical: theme.sp(2.5),
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.cardBg,
+    borderWidth: 1,
+    borderColor: theme.colors.ui.white22,
+  },
+  chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  chipTxt: { fontSize: theme.fontSize.card, color: theme.colors.ui.white85, fontWeight: theme.weight.semibold as any },
+  chipTxtOn: { color: '#1B2240' },
+  primary: {
+    // ★ 2026-12-01（用户：白块看不清字）：mm.colors.ink 在 mindmate 主题里是白色（白底白字实锤），
+    //   主按钮改定稿口径 = 白底 + 墨字（与选中 chip 同体系，深海底上对比最强）。
+    backgroundColor: '#FFFFFF',
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: theme.sp(10),
+    paddingVertical: theme.sp(3.5),
+    marginTop: theme.sp(4),
+  },
+  primaryTxt: { color: '#1B2240', fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any },
+  ghost: {
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.ui.white30,
+    paddingHorizontal: theme.sp(8),
+    paddingVertical: theme.sp(3),
+    marginTop: theme.sp(6),
+  },
+  ghostTxt: { color: theme.colors.textWhite80, fontSize: theme.fontSize.card },
+  link: {
+    color: theme.colors.textWhite70,
+    fontSize: theme.fontSize.sm,
+    marginTop: theme.sp(4),
+    textDecorationLine: 'underline',
+  },
+  note: {
+    color: theme.colors.textWhite70,
+    fontSize: theme.fontSize.sm,
+    textAlign: 'center',
+    marginTop: theme.sp(5),
+    paddingHorizontal: theme.sp(6),
+    lineHeight: theme.sp(5),
+  },
+  err: { color: theme.colors.danger, fontSize: theme.fontSize.sm, marginTop: theme.sp(2), marginBottom: theme.sp(2) },
+  bigNum: {
+    fontSize: theme.sp(16),
+    fontWeight: theme.weight.semibold as any,
+    color: theme.colors.textWhite,
+    marginBottom: theme.sp(1),
+  },
+  statRow: { flexDirection: 'row', gap: theme.sp(6), marginTop: theme.sp(6) },
+  stat: { alignItems: 'center' },
+  statNum: { fontSize: theme.sp(5), fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
+  statLabel: { fontSize: theme.fontSize.sm, color: theme.colors.textWhite70, marginTop: theme.sp(1) },
+  revealCard: {
+    backgroundColor: theme.colors.cardBg,
+    borderRadius: theme.radius.card,
+    paddingHorizontal: theme.sp(6),
+    paddingVertical: theme.sp(5),
+    marginTop: theme.sp(5),
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.ui.white16,
+    minWidth: theme.sp(60),
+  },
+  revealLabel: { fontSize: theme.fontSize.sm, color: theme.colors.textWhite70, marginBottom: theme.sp(2) },
+  revealName: {
+    fontSize: theme.sp(6.5),
+    fontWeight: theme.weight.semibold as any,
+    color: theme.colors.textWhite,
+    textAlign: 'center',
+  },
+});

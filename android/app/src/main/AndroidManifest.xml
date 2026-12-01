@@ -6,7 +6,10 @@
          READ/WRITE_EXTERNAL_STORAGE（后者在 targetSdk 36 下本已失效）；
          SYSTEM_ALERT_WINDOW 仍由 src/debug/AndroidManifest.xml 为开发期保留；
        - REQUEST_INSTALL_PACKAGES 保留：App 内更新需调起系统安装器，系统仍会弹一次用户确认。 -->
-  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+       - ★ 2026-12-01（运动盲盒 WalkBox）：定位权限恢复为全版本声明 ——
+         盲盒散步需要真实 GPS 定位与指南针朝向（expo-location 前台使用）；
+         BLE 侧不受影响（BLUETOOTH_SCAN 仍 neverForLocation，扫描不依赖定位权限）。 -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
   <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
@@ -36,7 +39,9 @@
        Android 12 及以下真机拍照恢复可用。 -->
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
-  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>
+  <!-- ★ 2026-12-01：COARSE_LOCATION 由 tools:node="remove" 改为正常声明（运动盲盒定位需要，
+       与 FINE_LOCATION 同时申请）；Veepoo aar 合并回来的同名权限不再冲突。 -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
   <queries>
     <intent>

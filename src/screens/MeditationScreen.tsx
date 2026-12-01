@@ -18,6 +18,7 @@ import { RingBle } from '../ble/RingBleManager';
 import { buildToolCtx } from '../lib/toolRecommend';
 import { getToolPhaseLine } from '../lib/toolTips';
 import { listHabits, undoHabit, type HabitEntry } from '../data/habitSuggestions';
+import DailyMicroTaskCard from '../components/DailyMicroTaskCard'; // ★ 2026-11-30：每日一练勾选卡
 import { useShowCycle } from '../data/cycleScope';
 
 
@@ -34,6 +35,8 @@ const TOOL_IMAGES_FALLBACK: Record<string, number> = {
   '提升颜值': require('../assets/tool_recovery.jpg'),
   '营养搭配': require('../assets/tool_food.jpg'),
   '运动建议': require('../assets/tool_activity.jpg'),
+  // ★ 2026-12-01：运动盲盒专属配图（散步背影，与工具卡摄影风一致）
+  '运动盲盒': require('../assets/tool_walkbox.jpg'),
   '稳定睡眠': require('../assets/tool_sleep.jpg'),
   '知识科普': require('../assets/tool_learn.jpg'),
 };
@@ -181,6 +184,9 @@ const CARD_RADIUS = theme.fs(26);
    三张左右居中对齐、不左右错位；后两张同向微斜、像参考图那样平行叠放。
    再往后 opacity=0。左右滑 = 前卡退回牌堆、下一张被抽到最前；
    点分类 pill / 点露出的边 = 直接把那张抽到最前。 */
+/* ★ 2026-12-01（用户「问题也优化了」回归实测）：原来 [0,-25,-50] 的露边被缩小(0.94/0.88)吃掉后
+ *  实际可点条只剩 ~10px，真机点露边会被最前卡拦截。放大到 [-44,-88]：
+ *  depth1 实际可点 ≈30px、depth2 ≈60px，露边肉眼可见且真的能点；deckH 随 STACK_Y 自适应。 */
 const STACK_Y = [0, -25, -50];
 const STACK_SCALE = [1, 0.94, 0.88];
 const STACK_ROT = [0, 1.3, 1.3];
@@ -207,22 +213,28 @@ type ToolItem = {
   route?: { name: keyof RootStackParamList | string; params?: any };
 };
 const TOOLS_CYCLE: ToolItem[] = [
+  // ★ 2026-11-30（用户：稳定睡眠放第一个 tab、进入行动页默认点亮）：稳定睡眠从末位挪到首位
+  { key: '稳定睡眠', d: '睡好，恢复更快，状态更稳。', m: '3 段助眠音 · 睡眠回顾', route: { name: 'Breathing' } },
   { key: '情绪调节', d: '缓一缓，把紧绷的情绪松下来。', m: '4 段冥想 · 3 个呼吸练习', route: { name: 'EmotionIntervene' } },
   { key: '提升颜值', d: '跟着周期养气色，状态更稳。', m: '5 个护肤提醒 · 周期建议', route: { name: 'ToolTopic', params: { topic: 'glow' } } },
   { key: '营养搭配', d: '吃对，激素稳，能量也更平稳。', m: '6 份食谱 · 经期饮食指南', route: { name: 'FoodScan' } },
   { key: '运动建议', d: '今天怎么动，看身体状态。', m: '4 类运动 · 按周期推荐', route: { name: 'ToolTopic', params: { topic: 'sport' } } },
-  { key: '稳定睡眠', d: '睡好，恢复更快，状态更稳。', m: '3 段助眠音 · 睡眠回顾', route: { name: 'Breathing' } },
   { key: '知识科普', d: '读懂身体的每个变化。', m: '12 篇科普 · 每周更新', route: { name: 'ToolTopic', params: { topic: 'learn' } } },
+  // ★ 2026-12-01（用户定稿）：运动盲盒 —— Dokoka 玩法（选距离 → 只有一个箭头 → 30 米内揭晓），放牌堆末尾
+  { key: '运动盲盒', d: '跟着箭头走，到了才知道去哪。', m: '1–5 km · 到达才揭晓', route: { name: 'WalkBox' } },
 ];
 
 /** ★ 2026-11-14（用户）：男性版工具卡 —— 入口与路由完全一致，只换掉周期/激素口径的文案。 */
 const TOOLS_GENERAL: ToolItem[] = [
+  // ★ 2026-11-30（用户：稳定睡眠放第一个 tab、进入行动页默认点亮）：稳定睡眠从末位挪到首位
+  { key: '稳定睡眠', d: '睡好，恢复更快，状态更稳。', m: '3 段助眠音 · 睡眠回顾', route: { name: 'Breathing' } },
   { key: '情绪调节', d: '缓一缓，把紧绷的情绪松下来。', m: '4 段冥想 · 3 个呼吸练习', route: { name: 'EmotionIntervene' } },
   { key: '提升颜值', d: '睡好、吃稳、防晒，状态更稳。', m: '5 个护肤提醒 · 日常建议', route: { name: 'ToolTopic', params: { topic: 'glow' } } },
   { key: '营养搭配', d: '吃对，一天的精力更平稳。', m: '6 份食谱 · 日常饮食指南', route: { name: 'FoodScan' } },
   { key: '运动建议', d: '今天怎么动，看身体状态。', m: '4 类运动 · 按恢复状态推荐', route: { name: 'ToolTopic', params: { topic: 'sport' } } },
-  { key: '稳定睡眠', d: '睡好，恢复更快，状态更稳。', m: '3 段助眠音 · 睡眠回顾', route: { name: 'Breathing' } },
   { key: '知识科普', d: '读懂身体的每个变化。', m: '12 篇科普 · 每周更新', route: { name: 'ToolTopic', params: { topic: 'learn' } } },
+  // ★ 2026-12-01：运动盲盒（男女同口径——玩法本身不涉及周期）
+  { key: '运动盲盒', d: '跟着箭头走，到了才知道去哪。', m: '1–5 km · 到达才揭晓', route: { name: 'WalkBox' } },
 ];
 
 // 与 mockup 同款线性图标（stroke=currentColor）
@@ -313,22 +325,27 @@ export default function MeditationScreen() {
   const bleedW = Math.min(winW, theme.layout.maxWidth ?? winW);
   // ★ v152（用户参考图）：前卡加宽到屏宽 ~90%（360 逻辑宽 → 324），左右各留一点边；
   //   上限按屏宽留 2×12pt 安全边，避免小屏压到底栏。
-  const cardW = Math.max(1, Math.min(bleedW - 24, Math.round(bleedW * 0.9)));
+  //   ★ 2026-11-30（用户：「底下的卡片稍微小一点往下一点」）：0.9 → 0.82，DECK_DROP 20 → 34。
+  const cardW = Math.max(1, Math.min(bleedW - 24, Math.round(bleedW * 0.82)));
   const cardH = Math.round(cardW / CARD_RATIO);
   // 容器只需容下「最上面那张露边的卡」+ 旋转外扩，隐藏位不占可视空间
   const deckH = cardH + Math.abs(STACK_Y[STACK_VISIBLE - 1]) + theme.sp(4);
 
-  // 用「标题+胶囊 tab 实测占位」和「底部悬浮 tab 预留」反推上边距：
+  // 用「标题+今日一练卡+胶囊 tab 实测占位」和「底部悬浮 tab 预留」反推上边距：
   // 保证前卡底边 + 小点都在底栏上方，不被遮住；clamp 防止极端屏高顶到分类条。
-  const HEADER_BLOCK = 210;
-  const BOTTOM_RESERVE = theme.layout.tabBarHeight + 16;
-  // ★ v153（用户：最上面那张卡离分类 tab 太近）：整组牌堆下移 20pt。
-  //   当前卡底 + 小点距底栏仍有 ~80pt 余量，下移后不会压到悬浮底栏；
-  //   同时把 clamp 上限 64→84，避免下移量被旧上限吃掉。
-  const DECK_DROP = 20;
+  // ★ 2026-11-30（用户：叠卡要放在底部 tab 的上面）：HEADER_BLOCK 210→300（补上新加的
+  //   「今日一练」卡与 tab 行的真实高度），BOTTOM_RESERVE 64→96（含下方小点行），
+  //   clamp 上限 96→150——让牌堆自然下沉到贴近底部悬浮 tab，不再悬在页面中间。
+  // ★ 2026-11-30（用户：叠卡与 tab 重叠，卡片往下）：300→270 使 deckMT 从 clamp 下限 -44 释放
+  //   约 +30pt，卡片整体下移、与胶囊 tab 拉开距离；底部小点仍留足空间。
+  const HEADER_BLOCK = 270;
+  const BOTTOM_RESERVE = theme.layout.tabBarHeight + 48; // tab 48 + 下方小点/呼吸 ~48
+  const DECK_DROP = 8;
+  // ★ 2026-11-30 实测（winH=746/deckH=435/raw=-81）：clamp 下限 -44 会把卡片顶到 tab 上、
+  //   下限 0 又让底部小点压到悬浮栏 → 折中 -20（相对原位置下移 24pt，两端都留呼吸）。
   const deckMT = Math.max(
-    -44,
-    Math.min(84, winH - insets.top - insets.bottom - BOTTOM_RESERVE - HEADER_BLOCK - deckH + DECK_DROP),
+    -20,
+    Math.min(96, winH - insets.top - insets.bottom - BOTTOM_RESERVE - HEADER_BLOCK - deckH + DECK_DROP),
   );
 
   const goTo = useCallback((i: number) => {
@@ -342,6 +359,14 @@ export default function MeditationScreen() {
   const advance = useCallback((step: number) => {
     goTo(activeRef.current + step);
   }, [goTo]);
+
+  // ★ 2026-11-30（用户：每次进入行动页首先看到「稳定睡眠」被点亮）：
+  //   tab 页面常驻不卸载，必须 focus 时主动复位到第一张（稳定睡眠），否则保留上次切到的卡。
+  useFocusEffect(useCallback(() => {
+    activeRef.current = 0;
+    setActive(0);
+    dragX.setValue(0);
+  }, [dragX]));
 
   // active 变化 → 所有卡弹簧过渡到新深度
   useEffect(() => {
@@ -413,6 +438,9 @@ export default function MeditationScreen() {
           <Text style={styles.subtitle}>小的改变积累起来也很了不起</Text>
         </Animated.View>
 
+      {/* ★ 2026-11-30（用户）：「今日一练」每日微习惯勾选卡（空圈→完成打勾），位于 type 胶囊行上方 */}
+      <DailyMicroTaskCard />
+
       {/* ★ 2026-11-03(2)：胶囊型分类 tab（情绪调节 / 营养搭配 …），位于副标题与卡片之间；
           选中 = 亮白 pill；点击滚动到对应工具卡（与下方横滑卡联动）。 */}
       <ScrollView
@@ -470,6 +498,8 @@ export default function MeditationScreen() {
                   activeOpacity={depth === 0 ? theme.press.scaleCard : 1}
                   style={[styles.card, { height: cardH }]}
                   onPress={() => (depth === 0 ? openTool(t) : goTo(i))}
+                  /* ★ 2026-12-01（用户：叠牌视觉改回 25/50）：露边条实测 41-51px（含 4° 旋转），
+                   * 人手可点；不加 hitSlop（会与上层卡 slop 区打架偷命中）。 */
                   accessibilityRole="button"
                   accessibilityLabel={depth === 0 ? `打开${t.key}` : `切换到${t.key}`}
                 >
@@ -521,7 +551,7 @@ const styles = StyleSheet.create({
   },
   // ★ 2026-11-03(2)：胶囊型分类 tab —— ★ 本轮（用户："tab 再往下一点点"）：加 marginTop 让整排 tab 下移，与上方副标题拉开距离
   //   ★ 本轮（用户："tab 往左一点"）：左内边距减半（24→12），整排往左挪约 12pt；右内边距保留 24 保证横滑不顶边
-  toolTabs: { gap: theme.sp(1.5), paddingLeft: theme.sp(3), paddingRight: theme.space.screen, paddingVertical: theme.sp(1), marginTop: theme.sp(2) },
+  toolTabs: { gap: theme.sp(1.5), paddingLeft: theme.sp(3), paddingRight: theme.space.screen, paddingVertical: theme.sp(1), marginTop: theme.sp(5) },
   toolPill: {
     paddingHorizontal: theme.sp(4),
     paddingVertical: theme.sp(2),

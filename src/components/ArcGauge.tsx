@@ -95,8 +95,11 @@ export function ArcGauge({ pct, color, trackColor, markerColor, children }: Prop
         </Svg>
       ) : null}
 
-      {/* 中央内容：绝对居中于弧内弦线 */}
-      <View style={[styles.center, { paddingTop: CONTENT_PAD_TOP }]} pointerEvents="none">
+      {/* 中央内容：绝对居中于弧内弦线
+        * ★ 2026-12-01（用户：目标数字要可点改）：none → box-none ——
+        *   none 会把子元素的触摸一并吞掉（热量环目标数字点了没反应的根因）；
+        *   box-none 保持「容器自身不挡 SVG」，但子元素（TouchableOpacity）可正常响应。 */}
+      <View style={[styles.center, { paddingTop: CONTENT_PAD_TOP }]} pointerEvents="box-none">
         {children}
       </View>
     </View>

@@ -1233,6 +1233,8 @@ class NativeRingSource {
   private gapRecoveryLastAt = 0;
   /** ★ 自动测量开关复核节流：ready 事件可能连发多次，避免重复 BLE 读请求占通道 */
   private autoMeasureCheckedAt = 0;
+  /** ★ 全手势探针重挂节流：ready 连发时一秒能重挂 289 次，敲击测试会被命令洪水污染 */
+  private lastGestureProbeArmAt = 0;
   /** 回填超时兜底：原生若不回 backfillDone，120s 后解锁，避免后续同步永久卡死 */
   // ★ 2026-11-11：全量回填（首次/手动）可能读多天，放宽到 5 分钟，避免超时强制解锁→重复触发打架。
   private static readonly SYNC_ALL_TIMEOUT_MS = 300_000;
@@ -1315,6 +1317,8 @@ class NativeRingSource {
         'onEcgDiagnosis',
         // ★ 2026-11-16：佩戴状态（摘下戒指 → JS 冻结数据，戴回恢复）
         'onWear',
+        // ★ 2026-11-30（RingMeditate）：戒指手势事件（音乐遥控按键回调：play/pause/toggle/next/previous/voiceUp/voiceDown）
+        'onRingGesture',
       ]);
       const reg = (name: string, fn: (...a: any[]) => void) => {
         if (!V2_EVENTS.has(name)) return;
@@ -1340,6 +1344,22 @@ class NativeRingSource {
 
       // ── ★ 2026-11-16：佩戴状态（原生 deviceState=UNPASS_WEAR / 血氧流静默看门狗判定）──
       reg('onWear', (raw: any) => this.handleWear(raw));
+
+      // ── ★ 2026-11-30（RingMeditate Phase 0）：戒指手势事件（音乐遥控按键 / 摇一摇拍照）──
+      //   先只打日志验证「手势 → 原生回调 → JS 送达」链路；冥想编排层后续接手。
+      reg('onRingGesture', (raw: any) => {
+        postLog('RingGesture', `event=${raw?.event} ts=${raw?.ts}`);
+        // ★ 2026-12-01（用户「先关掉摇一摇打开，实现摇一摇关闭」）：shake → AI 冥想引擎。
+        //   引擎内 6s 去抖 + 设置页开关判断；只停止正在播放的冥想，空闲摇一摇不启动任何声音。
+        //   懒加载避免循环依赖。
+        if (raw?.event === 'shake') {
+          try {
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            const { AIMeditate } = require('../meditation/AIMeditateEngine');
+            void AIMeditate.handleShake();
+          } catch (e) { /* 引擎异常不阻断手势链路 */ }
+        }
+      });
 
       // ── ★ 2026-10-10：ECG 实时测量（事件链此前两头都断，见 V2_EVENTS 注释）──
       reg('onEcg', (raw: any) => this.handleEcg(raw));
@@ -1405,6 +1425,32 @@ class NativeRingSource {
         } catch (e) {}
       };
       setInterval(() => nudgeSync('10min 周期'), 10 * 60 * 1000);
+      // ★ 2026-11-30（Pro 被当基础版 · 根因修复 JS 兜底）：冷启动补机型识别。
+      //   场景：原生层（Keepalive/闹钟）早于 JS 完成连接鉴权 → JS 的 autoLink 见
+      //   「已连接」不再发起 connect → connected 事件从未发出 → detectProfile 三触发点
+      //   （ready 能力字段 / connected MAC / 广播名）全没跑 → Profile 残留上一档
+      //   （Pro 被持久化成 BASE_UI，洞察页子 tab/功能门禁全错）。
+      //   修复：启动 5s 后主动向原生查当前连接 MAC，有就补跑一次 applyProfileFromDevice。
+      setTimeout(() => {
+        try {
+          // ★ 用 console.log 直打（postLog 有 250ms 全局节流，启动日志洪水期会被整条丢弃）
+          console.log('[PROFILE-FIX] 冷启动补识别定时器触发');
+          (VeepooNative as any)?.getConnectedRingInfo?.()?.then?.((info: any) => {
+            const mac = String(info?.mac ?? '').trim();
+            console.log(`[PROFILE-FIX] getConnectedRingInfo → connected=${info?.connected} mac='${mac}'`);
+            // ★ 只要有 MAC 就补识别（connected 标志在冷启动 GATT 未完全 up 时可能为 false，
+            //   而 detectProfile 读 MAC 表本身无副作用、随时可跑）
+            if (!mac) return;
+            const st = this.getState();
+            const same = String(st.deviceId ?? '').trim().toUpperCase() === mac.toUpperCase();
+            console.log(`[PROFILE-FIX] state.deviceId='${st.deviceId ?? '空'}' → ${same ? '一致，跳过补写' : '不一致，补写并重跑识别'}`);
+            if (!same) this.push({ deviceId: mac, status: 'connected' } as any);
+            void applyProfileFromDevice({ deviceId: mac, deviceName: st.deviceName })
+              .then((p) => console.log(`[PROFILE-FIX] applyProfileFromDevice → ${p ?? 'null（保留现档）'}`))
+              .catch((e) => console.log(`[PROFILE-FIX] applyProfileFromDevice 失败：${e}`));
+          });
+        } catch (e: any) { console.log(`[PROFILE-FIX] 补识别入口异常：${e?.message ?? e}`); }
+      }, 5000);
       // ★ 2026-11-16（用户拍板：不要把 HRV/血压更新押在「半点那一刻连接恰好活着」上）：
       //   机会式补测 —— 每 5 分钟检查一次：连接健康 + 佩戴中 + HRV/血压超过 40 分钟没新值
       //   （戒指 30 分钟自动轮 + 10 分钟余量）→ 主动下测量命令（measure('hrv')/'bp'），不等整点半点。
@@ -2488,6 +2534,23 @@ class NativeRingSource {
         } catch (e: any) {
           postLog('RingBle', `[AutoMeasure] 复核失败（忽略）：${e?.message ?? e}`);
         }
+      }
+      // ★ 2026-12-01 敲击手势判定完成（对照组有效、敲击 10 分钟 0 事件）：本戒指固件不上报 knock，
+      //   全手势探针不再自动重挂（避免命令洪水 + 常开监听误触），仅保留 dev 深链手动挂载。
+      //   手势通道改为「播放中才开」：断连重连后若正在播冥想，用 startGestureProbe 强制复位重开
+      //   （它内部会清掉假 OPEN 状态），30s 节流防 ready 连发。
+      const probeNow = Date.now();
+      if (probeNow - this.lastGestureProbeArmAt > 30_000) {
+        this.lastGestureProbeArmAt = probeNow;
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const { AIMeditate } = require('../meditation/AIMeditateEngine');
+          if (AIMeditate.getStatus().playing) {
+            (VeepooNative as any)?.startGestureProbe?.()?.then?.((ok: boolean) => {
+              postLog('RingGesture', `播放中重挂手势通道: ${ok ? 'OK' : 'FAIL'}`);
+            });
+          }
+        } catch { /* 引擎异常不阻断连接链路 */ }
       }
       // ★ 2026-11-04（用户定稿·能力字段驱动）：连接就绪后，原生透传 capabilities（SDK *Type），
       //   据此动态判定 Pro/基础版 与 展示哪些功能（有就展示）。

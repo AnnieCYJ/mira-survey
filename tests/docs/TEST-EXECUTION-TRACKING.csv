@@ -1,0 +1,3 @@
+﻿Test Case ID,Category,Priority,Test Name,Estimated Time (min),Prerequisites,Status,Result,Bug ID,Execution Date,Executed By,Notes,Screenshot/Log
+TC-A-001,摇一摇,P0,戒指摇一摇触发冥想启动全链路,5,戒指连接/开关开/音量12,Superseded,2026-12-01策略变更:摇一摇不再启动冥想,,2026-12-01,Horizon QA,由TC-L-101取代,
+TC-A-002,摇一摇,P0,摇一摇必带人声引导,4,A-001已播放/音色晓晓,Superseded,2026-12-01策略变更:摇一摇不再启动冥想,,2026-12-01,Horizon QA,由TC-L-101取代,

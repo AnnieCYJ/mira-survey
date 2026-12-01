@@ -248,6 +248,16 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
                     ready.set(false)
                     stopPpgReleaseCycle()
                     stopChronicVitals()
+                    // ★ 2026-11-30（摇一摇手势失效根因修复）：掉线会重置戒指侧拍照模式，
+                    //   但 cameraGestureOpen 若还挂着 true，重连后的 ready 分支调
+                    //   openCameraGesture() 会被幂等早退跳过 → 摇一摇永久哑掉（真机实锤：
+                    //   15:26:52 重连后摇一摇零事件）。必须在这里复位，让下次 ready 重新 startCamera。
+                    if (cameraGestureOpen) {
+                        cameraGestureOpen = false
+                        cameraGestureListener = null
+                        android.util.Log.e("RINGGESTURE", "DISCONNECTED → camera gesture reset (re-arm on next ready)")
+                        appendProbeFile("--- DISCONNECTED @ ${android.text.format.DateFormat.format("MM-dd HH:mm:ss", System.currentTimeMillis())} (手势窗口可能失效) ---")
+                    }
                     // ★ 2026-11-22（P0 死锁）：掉线时强制清掉悬挂的同步事务锁 + 暂缓写队列，
                     //   否则重连后所有写命令被误判「同步在途」永久 defer → 连着但零数据。
                     forceReleaseSyncLocksOnDisconnect()
@@ -327,6 +337,262 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
     private val manager: VPOperateManager by lazy { VPOperateManager.getMangerInstance(reactContext.applicationContext) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ready = AtomicBoolean(false)
+
+    // ★ 2026-11-30（RingMeditate 手势方案）：手势/交互类能力位缓存（onFunctionSupportDataChange 回填）。
+    private var gestureCapsMusicType: Int = -1
+    private var gestureCapsMusicControl: Boolean = false
+    private var gestureCapsCamera: Boolean = false
+    private var gestureCapsNightTurn: Boolean = false
+    private var gestureCapsLongseat: Boolean = false
+    private var gestureCapsFindDevice: Boolean = false
+
+    /** 读取手势/交互类能力位（音乐遥控 / 拍照手势 / 翻腕亮屏 / 久坐 / 查找设备）。连接后才有真实值。 */
+    @ReactMethod
+    fun dumpGestureCaps(promise: Promise) {
+        val m = Arguments.createMap()
+        m.putInt("musicType", gestureCapsMusicType)
+        m.putBoolean("musicControl", gestureCapsMusicControl)
+        m.putBoolean("camera", gestureCapsCamera)
+        m.putBoolean("nightTurn", gestureCapsNightTurn)
+        m.putBoolean("longseat", gestureCapsLongseat)
+        m.putBoolean("findDeviceByPhone", gestureCapsFindDevice)
+        promise.resolve(m)
+    }
+
+    /**
+     * ★ 2026-11-30（Pro 被当基础版 · 根因修复的 JS 兜底）：
+     *   冷启动时原生层（Keepalive/闹钟）常早于 JS 完成连接鉴权 → JS 起来后 autoLink 见
+     *   「已连接」不再发起 connect → connected 事件从未发出 → 机型识别三触发点全没跑 →
+     *   Profile 残留上一档（Pro 被持久化成 BASE_UI，洞察页/功能门禁全错）。
+     *   此接口让 JS 启动时**主动查询**当前连接 MAC，补跑一次 detectProfile。
+     */
+    @ReactMethod
+    fun getConnectedRingInfo(promise: Promise) {
+        try {
+            val m = Arguments.createMap()
+            val mac = connectedMac.ifBlank { com.miraringfashion.app.keepalive.RingReconnectAlarm.lastMac(reactContext.applicationContext) }
+            val connected = try { mac.isNotBlank() && manager.isDeviceConnected(mac) } catch (_: Throwable) { false }
+            m.putBoolean("connected", connected)
+            m.putString("mac", mac)
+            android.util.Log.e("RINGINFO", "getConnectedRingInfo: connectedMac='$connectedMac' resolvedMac='$mac' connected=$connected")
+            promise.resolve(m)
+        } catch (e: Throwable) {
+            android.util.Log.e("RINGINFO", "getConnectedRingInfo FAILED: $e")
+            promise.reject("RING_INFO_ERR", e)
+        }
+    }
+
+    // ★ 2026-11-30（RingMeditate Phase 0）：音乐遥控事件监听 = 戒指手势事件源。
+    //   戒指按键 → SDK 回调 playMusic/pauseMusic/next/previous/voiceUp/voiceDown →
+    //   emit("onRingGesture") 给 JS（后续冥想编排层消费）。仅 log，不接管系统媒体。
+    private var musicCtlRegistered = false
+
+    private fun onRingGesture(event: String) {
+        android.util.Log.e("RINGGESTURE", "event=$event")
+        try {
+            emit("onRingGesture", JSONObject().apply {
+                put("event", event)
+                put("ts", System.currentTimeMillis())
+            })
+        } catch (_: Throwable) {}
+    }
+
+    /** 连接就绪后注册音乐遥控监听（musicType==1 才下发 settingMusicData）。 */
+    private fun setupMusicControl() {
+        if (musicCtlRegistered) return
+        try {
+            val sp = VpSpGetUtil.getVpSpVariInstance(reactContext.applicationContext)
+            if (sp.musicType != 1) {
+                android.util.Log.e("RINGGESTURE", "musicType=${sp.musicType} (!=1)，音乐遥控不可用 → 走摇一摇拍照手势通道（see setupCameraGesture）")
+                return
+            }
+            val play = 1; val pause = 2
+            val musicData = com.veepoo.protocol.model.datas.MusicData("LunaMira", "Meditation", "Mira", 50, pause)
+            manager.settingMusicData(IBleWriteResponse { _ -> }, musicData, object : com.veepoo.protocol.listener.data.IMusicControlListener {
+                override fun playMusic() { onRingGesture("play") }
+                override fun pauseMusic() { onRingGesture("pause") }
+                override fun pauseAndPlayMusic() { onRingGesture("toggle") }
+                override fun nextMusic() { onRingGesture("next") }
+                override fun previousMusic() { onRingGesture("previous") }
+                override fun voiceUp() { onRingGesture("voiceUp") }
+                override fun voiceDown() { onRingGesture("voiceDown") }
+                override fun oprateMusicSuccess() { android.util.Log.e("RINGGESTURE", "listener registered OK") }
+                override fun oprateMusicFail() { android.util.Log.e("RINGGESTURE", "listener register FAIL") }
+            })
+            musicCtlRegistered = true
+            android.util.Log.e("RINGGESTURE", "settingMusicData sent (musicType=1)")
+        } catch (e: Throwable) {
+            android.util.Log.e("RINGGESTURE", "setupMusicControl failed: $e")
+        }
+    }
+
+    // ★ 2026-11-30（RingMeditate Phase 0.5）：摇一摇拍照手势通道。
+    //   ★ 真机实锤（2026-11-30）：基础版与 Pro(SK18) 的 musicType 均为 0（无音乐遥控按键事件），
+    //     两款手势能力一致：唯一可用手势 = 摇一摇拍照（camera=SUPPORT）。
+    //   做法：进入 SDK 拍照模式（不打开手机相机 UI），摇一摇时 SDK 回调
+    //     ECameraStatus.TAKEPHOTO_CAN → 拦截为手势事件 emit("onRingGesture","shake")。
+    //   冥想场景：开始冥想时 openCameraGesture()，结束/超时 stopCameraGesture()。
+    private var cameraGestureOpen = false
+    private var cameraGestureListener: com.veepoo.protocol.listener.data.ICameraDataListener? = null
+
+    private fun doOpenCameraGesture(): Boolean {
+        if (cameraGestureOpen) {
+            android.util.Log.e("RINGGESTURE", "camera gesture already OPEN (skip re-arm)")
+            return true
+        }
+        val listener = object : com.veepoo.protocol.listener.data.ICameraDataListener {
+            override fun OnCameraDataChange(status: com.veepoo.protocol.model.enums.ECameraStatus?) {
+                val name = status?.name ?: "NULL"
+                android.util.Log.e("RINGGESTURE", "camera status=$name")
+                // TAKEPHOTO_CAN = 戒指侧「摇一摇触发拍照」请求 → 映射为 shake 手势
+                if (status == com.veepoo.protocol.model.enums.ECameraStatus.TAKEPHOTO_CAN) {
+                    onRingGesture("shake")
+                }
+            }
+        }
+        cameraGestureListener = listener
+        manager.startCamera(IBleWriteResponse { _ -> }, listener)
+        cameraGestureOpen = true
+        android.util.Log.e("RINGGESTURE", "camera gesture OPEN")
+        return true
+    }
+
+    /** 开启摇一摇手势监听（幂等）。冥想开始时调用。 */
+    @ReactMethod
+    fun openCameraGesture(promise: Promise) {
+        try {
+            promise.resolve(doOpenCameraGesture())
+        } catch (e: Throwable) {
+            android.util.Log.e("RINGGESTURE", "openCameraGesture failed: $e")
+            promise.reject("CAM_GESTURE_ERR", e)
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // ★ 2026-11-30 全手势探针（QA 验证用，仅 dev 深链触发，正常用户不受影响）
+    //   目的：把 SDK 里所有手势/控制通道一次性挂上监听，戴上戒指逐个做动作，
+    //         看真机到底能收到哪些回调，钉死「还有没有摇一摇以外的手势」。
+    //   覆盖：敲击单击/双击、SOS、来电控制(拒接/静音/接听)、PTT、音乐遥控(6键)、
+    //         找手机、摇一摇拍照。全部事件统一打 RINGGESTURE 日志 + emit onRingGesture。
+    // ══════════════════════════════════════════════════════════════════════
+    private var probeDeviceControl: com.veepoo.protocol.listener.data.IDeviceControlPhoneModelState? = null
+    private var probeFindPhone: com.veepoo.protocol.listener.data.IFindPhonelistener? = null
+
+    @ReactMethod
+    fun startGestureProbe(promise: Promise) {
+        try {
+            // ★ 2026-12-01：先强制复位拍照手势的假 OPEN 状态。
+            //   强杀进程/深链冷启动时戒指断连回调没走到，cameraGestureOpen 残留 true，
+            //   doOpenCameraGesture() 幂等跳过 → startCamera 从未真正下发 → 摇一摇零事件。
+            //   测试探针必须拿到干净通道，先 stopCamera 再清标志。
+            if (cameraGestureOpen) {
+                try { cameraGestureListener?.let { manager.stopCamera(IBleWriteResponse { _ -> }, it) } } catch (_: Throwable) {}
+                cameraGestureListener = null
+                cameraGestureOpen = false
+                android.util.Log.e("RINGPROBE", "force reset stale camera gesture state")
+            }
+            // 1) 敲击 / SOS / 来电 / PTT / 音乐遥控 —— 合并在 IDeviceControlPhoneModelState
+            val ctl = object : com.veepoo.protocol.listener.data.IDeviceControlPhoneModelState {
+                override fun inMultiEcgModel() { onProbeEvent("inMultiEcg") }
+                override fun outMultiEcgModel() { onProbeEvent("outMultiEcg") }
+                override fun inPttModel() { onProbeEvent("pttIn") }
+                override fun outPttModel() { onProbeEvent("pttOut") }
+                override fun rejectPhone() { onProbeEvent("callReject") }
+                override fun cliencePhone() { onProbeEvent("callSilence") }
+                override fun appAnswerCall() { onProbeEvent("callAnswer") }
+                override fun knocknotify(type: Int) {
+                    onProbeEvent(if (type == 1) "knock_single" else if (type == 2) "knock_double" else "knock_$type")
+                }
+                override fun sos() { onProbeEvent("sos") }
+                override fun nextMusic() { onProbeEvent("music_next") }
+                override fun previousMusic() { onProbeEvent("music_previous") }
+                override fun pauseAndPlayMusic() { onProbeEvent("music_toggle") }
+                override fun pauseMusic() { onProbeEvent("music_pause") }
+                override fun playMusic() { onProbeEvent("music_play") }
+                override fun voiceUp() { onProbeEvent("music_voiceUp") }
+                override fun voiceDown() { onProbeEvent("music_voiceDown") }
+                override fun oprateMusicSuccess() { android.util.Log.e("RINGPROBE", "oprateMusicSuccess") }
+                override fun oprateMusicFail() { android.util.Log.e("RINGPROBE", "oprateMusicFail") }
+            }
+            probeDeviceControl = ctl
+            manager.settingDeviceControlPhone(ctl)
+            android.util.Log.e("RINGPROBE", "registered IDeviceControlPhoneModelState (knock/sos/call/ptt/music)")
+
+            // 2) 找手机（戒指侧按键触发「找手机」）
+            val fp = object : com.veepoo.protocol.listener.data.IFindPhonelistener {
+                override fun findPhone() { onProbeEvent("findPhone") }
+                override fun deviceFindingCYPhone() { onProbeEvent("deviceFindingCYPhone") }
+            }
+            probeFindPhone = fp
+            manager.settingFindPhoneListener(fp)
+            android.util.Log.e("RINGPROBE", "registered IFindPhonelistener")
+
+            // 3) 摇一摇拍照（复用已验证通道）
+            doOpenCameraGesture()
+            // 每次开始一轮测试，清空旧事件文件（带连接状态标记，方便对时间）
+            appendProbeFile("=== PROBE ARMED @ ${android.text.format.DateFormat.format("MM-dd HH:mm:ss", System.currentTimeMillis())} ===")
+            android.util.Log.e("RINGPROBE", "ALL GESTURE CHANNELS ARMED — 请开始做动作")
+            promise.resolve(true)
+        } catch (e: Throwable) {
+            android.util.Log.e("RINGPROBE", "startGestureProbe failed: $e")
+            promise.reject("GESTURE_PROBE_ERR", e)
+        }
+    }
+
+    /**
+     * ★ 2026-12-01 QA：注入一条与真机完全同路径的手势事件（native → emit onRingGesture → JS）。
+     *   仅供 dev 深链 miraringfashion://dev/gesturesim?event=shake 调用，
+     *   让验收脚本不必依赖用户佩戴戒指做动作；正常用户不会触发。
+     */
+    @ReactMethod
+    fun emitTestGesture(event: String, promise: Promise) {
+        try {
+            android.util.Log.e("RINGTEST", "inject gesture=$event")
+            onRingGesture(event)
+            promise.resolve(true)
+        } catch (e: Throwable) {
+            promise.reject("GESTURE_INJECT_ERR", e)
+        }
+    }
+
+    private fun onProbeEvent(event: String) {
+        val ts = System.currentTimeMillis()
+        android.util.Log.e("RINGPROBE", "EVENT >>> $event @ $ts")
+        // ★ 2026-12-01：真机 logcat 反复被回收/冲掉，改为同时把事件落盘，
+        //   做完手势后 adb pull 这个文件即可，不依赖实时日志。
+        appendProbeFile("${android.text.format.DateFormat.format("MM-dd HH:mm:ss", ts)}  $event")
+        onRingGesture(event)
+    }
+
+    private val probeLogFile: java.io.File
+        get() = java.io.File(reactContext.getExternalFilesDir(null), "gesture_probe_events.txt")
+
+    private fun appendProbeFile(line: String) {
+        try {
+            val f = probeLogFile
+            java.io.FileOutputStream(f, true).use {
+                it.write((line + "\n").toByteArray(Charsets.UTF_8))
+            }
+        } catch (e: Throwable) {
+            android.util.Log.e("RINGPROBE", "appendProbeFile failed: $e")
+        }
+    }
+
+    /** 关闭摇一摇手势监听（退出 SDK 拍照模式）。冥想结束/超时时调用。 */
+    @ReactMethod
+    fun closeCameraGesture(promise: Promise) {
+        try {
+            if (!cameraGestureOpen) { promise.resolve(false); return }
+            cameraGestureListener?.let { manager.stopCamera(IBleWriteResponse { _ -> }, it) }
+            cameraGestureListener = null
+            cameraGestureOpen = false
+            android.util.Log.e("RINGGESTURE", "camera gesture CLOSE")
+            promise.resolve(true)
+        } catch (e: Throwable) {
+            android.util.Log.e("RINGGESTURE", "closeCameraGesture failed: $e")
+            promise.reject("CAM_GESTURE_ERR", e)
+        }
+    }
     private var monitorOn = false
     // ★ 2026-11-23（用户：夜间身心压力没数据）：后台每小时闹钟唤醒时，进程虽活但 JS 层
     //   snapshotRotation 的 30s Handler 可能被冻结停摆，导致夜间零点点测。此标志由后台
@@ -1150,7 +1416,17 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
             },
             INotifyResponse { state ->
                 if (state == com.inuker.bluetooth.library.Code.REQUEST_SUCCESS) {
-                    emit("onState", JSONObject().apply { put("status", "connected") })
+                    // ★ 2026-11-30（用户「Pro 版洞察页数据比基础版少非常多」根因）：
+                    //   主连接成功路径的 connected 事件此前不带 deviceAddress →
+                    //   JS 侧机型识别（detectProfile：能力字段→MAC 表→广播名）在 connected 分支
+                    //   因缺 MAC 直接跳过；ready 又常早于 connected（此刻 deviceId 尚空）→
+                    //   三层全判不出 → 「保留上一档」→ 换戴 Pro 后仍持久化为 BASE_UI，
+                    //   洞察页走基础版精简布局（ECG/血压/血糖/血液成分子 tab 全部消失）。
+                    //   修复：connected 补带 deviceAddress，识别链路 MAC 表即可命中 PRO_UI。
+                    emit("onState", JSONObject().apply {
+                        put("status", "connected")
+                        put("deviceAddress", connectedMac)
+                    })
                     // 通知打开成功后做密码校验 + 个人信息同步（与 iOS 流程一致）
                     confirmDevicePwdAndSync()
                 } else {
@@ -1215,6 +1491,29 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
                     glucosePrivateMode = gMulti
                     capBloodComponent = support?.bloodComponent?.let { it != EFunctionStatus.UNSUPPORT } ?: true
                     log("[VeepooRing ANDROID] caps bp=$capBp hrv=$capHrv spo2=$capSpo2 pulse=$capPulse ecg=$capEcg glucose=$capGlucose adjusting=$gAdj multipleAdjusting=$gMulti (privateMode=$gMulti) bloodComponent=$capBloodComponent")
+                    // ★ 2026-11-30（RingMeditate 手势方案）：连接即 dump 手势/交互类能力位。
+                    //   目的：对比基础版 vs Pro(SK18) 两款戒指手势能力是否一致；
+                    //   音乐遥控事件（musicType==1）是「手势控制冥想开/关」的事件源。
+                    try {
+                        val sp = VpSpGetUtil.getVpSpVariInstance(reactContext.applicationContext)
+                        val cam = support?.camera
+                        val nts = support?.nightTurnSetting
+                        val ls = support?.longseat
+                        val fdp = support?.findDeviceByPhone
+                        gestureCapsMusicType = sp.musicType
+                        gestureCapsMusicControl = sp.isHaveMusicControlFunction
+                        gestureCapsCamera = cam?.let { it != EFunctionStatus.UNSUPPORT } ?: sp.isSupportCamera
+                        gestureCapsNightTurn = nts?.let { it != EFunctionStatus.UNSUPPORT } ?: sp.isSupportNightturnSetting
+                        gestureCapsLongseat = ls?.let { it != EFunctionStatus.UNSUPPORT } ?: false
+                        gestureCapsFindDevice = fdp?.let { it != EFunctionStatus.UNSUPPORT } ?: false
+                        android.util.Log.e("GESTURECAP",
+                            "musicType=${sp.musicType} musicControl=${sp.isHaveMusicControlFunction} music=${sp.isHaveMusicFunction} " +
+                            "camera=${cam?.name ?: sp.isSupportCamera} nightTurn=${nts?.name ?: sp.isSupportNightturnSetting} " +
+                            "longseat=${ls?.name} findDeviceByPhone=${fdp?.name} " +
+                            "screenlight=${sp.isSupportScreenlight} screenlightTime=${sp.isSupportScreenlightTime}")
+                    } catch (e: Throwable) {
+                        android.util.Log.e("GESTURECAP", "dump failed: $e")
+                    }
                     // 密码校验回调里做个人信息同步
                     syncPersonInfo()
                 }
@@ -1252,6 +1551,8 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
             "startRealtimeIfNeeded" to { startRealtimeIfNeeded() },
             "ensureAutoMeasure" to { ensureAutoMeasure() },
             "startPpgReleaseCycle" to { startPpgReleaseCycle() },
+            // ★ 2026-11-30（RingMeditate）：音乐遥控监听 = 戒指手势事件源，排队列尾不挤占 PPG。
+            "setupMusicControl" to { setupMusicControl() },
         )
         writes.forEachIndexed { i, (tag, block) ->
             mainHandler.postDelayed({ runOrDeferWrite(tag, block) }, 800L + i * 600L)
@@ -1264,6 +1565,12 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
         stopPpgReleaseCycle()
         stopSnapshotRotation()
         stopChronicVitals()
+        // ★ 2026-11-30：主动断开同样复位摇一摇手势（下次 ready 重新 startCamera）
+        if (cameraGestureOpen) {
+            cameraGestureOpen = false
+            cameraGestureListener = null
+            android.util.Log.e("RINGGESTURE", "disconnect() → camera gesture reset")
+        }
         // ★ 2026-11-22（P0 死锁）：主动断开也清锁，避免残留事务锁污染下次连接。
         forceReleaseSyncLocksOnDisconnect()
         autoMeasureWritten.clear()

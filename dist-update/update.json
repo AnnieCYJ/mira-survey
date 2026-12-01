@@ -1,9 +1,9 @@
 {
-  "versionCode": 177,
-  "versionName": "1.6.25",
-  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.25-pro-20261130.apk",
-  "sizeBytes": 86998345,
-  "sha256": "82a9df1375ee20cdda441c9876593e80e7f07042533b229f7be8a2cc0f9143cd",
-  "notes": "v177/1.6.25：完成反馈体系（情绪练习/饮食记录完成卡+撒花+真实指标对比）、呼吸轮数/冥想时长选择器、工具页更名「行动」、睡前呼吸与细雨背景换新、ANR 递归修复（v173 起）。",
-  "releasedAt": "2026-11-29T16:23:50.353Z"
+  "versionCode": 178,
+  "versionName": "1.6.26",
+  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.26-pro-20261201.apk",
+  "sizeBytes": 101186273,
+  "sha256": "bbb6e32aade34bd3c3501c38080532b8b96420196ea0f5f3c1d598133e298c77",
+  "notes": "v178/1.6.26：每日热量目标可改（按身高体重推算+手动设置+恢复自动）、菜品成分库87项校准（烤鸭等拍照识别按库折算）、手动选菜扩到39项、AI识别克数推理、餐食分析卡排版精简（菜名大千卡小）、运动盲盒配图换新、拍照显示黑图修复。",
+  "releasedAt": "2026-12-01T13:32:20.764Z"
 }

@@ -1,0 +1,55 @@
+/**
+ * microTasks —— 行动页「每日一练」小习惯任务
+ * ★ 2026-11-30（用户）：每天给用户推荐一个小任务（学习一个小习惯），
+ *   未完成 = 空圈，完成 = 打勾。风格参考「Get your physical card」式勾选卡。
+ * 口径：任务要小到随手能完成、平实不鸡汤、不制造打卡压力（Mira 品牌铁律）。
+ */
+import * as prefs from '../utils/prefs';
+
+export interface MicroTask {
+  id: string;
+  title: string;
+  sub: string;
+}
+
+const POOL: MicroTask[] = [
+  { id: 'walk5',   title: '饭后走 5 分钟',            sub: '不计数不比配速，楼下转一圈就算。' },
+  { id: 'sun5',    title: '早上晒 5 分钟太阳',        sub: '自然光帮身体校准节律，窗帘边站着就行。' },
+  { id: 'water1',  title: '醒来先喝一杯水',           sub: '放在床头，睁眼就够得着的位置。' },
+  { id: 'breath6', title: '做 6 次 4-2-6 呼吸',       sub: '吸 4 秒、停 2 秒、呼 6 秒，等电梯也能做。' },
+  { id: 'phone',   title: '睡前把手机放远一点',       sub: '够不着的位置就好，充电器一起挪过去。' },
+  { id: 'praise',  title: '具体地夸一次人',           sub: '夸一件今天真实发生的小事，一句就够。' },
+  { id: 'note1',   title: '记一句今天的状态',         sub: '一句话就行：此刻身体和情绪怎么样。' },
+  { id: 'eyes5',   title: '午间闭眼歇 5 分钟',        sub: '不用睡着，闭上眼把肩沉下来。' },
+  { id: 'nosound', title: '散步十分钟不戴耳机',       sub: '听一听环境本来的声音。' },
+  { id: 'good1',   title: '睡前记一件顺利的小事',     sub: '再小也算：今天有一件事是顺的。' },
+  { id: 'stretch', title: '起身伸一次懒腰',           sub: '坐满一小时就站起来，手臂举过头顶。' },
+  { id: 'eatmind', title: '有一餐专心吃',             sub: '这一餐不看屏幕，尝尝食物本来的味道。' },
+];
+
+const DONE_KEY = 'microtask_done'; // 值 = 'yyyy-mm-dd'，当天已完成
+
+/** 当天日期字符串（本地时区） */
+export function todayKey(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** 今日任务：按日期在池中轮换（同一天恒定，跨天自然换） */
+export function todayTask(d = new Date()): MicroTask {
+  const start = new Date(d.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((d.getTime() - start.getTime()) / 86400000);
+  return POOL[dayOfYear % POOL.length];
+}
+
+export async function isTodayDone(): Promise<boolean> {
+  const v = await prefs.getItem(DONE_KEY);
+  return v === todayKey();
+}
+
+/** 切换今日完成状态，返回切换后的状态 */
+export async function toggleTodayDone(): Promise<boolean> {
+  const done = await isTodayDone();
+  await prefs.setItem(DONE_KEY, done ? '' : todayKey());
+  return !done;
+}

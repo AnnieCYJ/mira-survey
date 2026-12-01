@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运动盲盒 · UI 概念稿 v1（mira-ocean 对齐）</title>
+<style>
+  /* ═══ App 真实设计 token（src/theme/theme.ts，mira-ocean）═══ */
+  :root{
+    --bg-top:#1F4C7E; --bg-mid:#113861; --bg-bottom:#0A294F;
+    --card:rgba(255,255,255,0.13); --card-soft:rgba(255,255,255,0.08);
+    --line:rgba(255,255,255,0.22); --line-soft:rgba(255,255,255,0.16);
+    --w:#FFFFFF; --w80:rgba(255,255,255,0.82); --w70:rgba(255,255,255,0.70);
+    --ink:#1B2240; --radius-card:24px; --radius-pill:999px;
+    --fs-h1:36px; --fs-card:18px; --fs-sm:13.5px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{-webkit-font-smoothing:antialiased;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;
+    background:#EDEFF4; color:#1B2240;
+    padding:56px 32px 72px;
+  }
+  ::selection{background:rgba(124,106,224,.25);}
+
+  .pagehead{max-width:1420px;margin:0 auto 40px;}
+  .pagehead h1{font-size:28px;font-weight:600;letter-spacing:-0.02em;}
+  .pagehead p{font-size:14px;color:#5A6072;margin-top:8px;line-height:1.6;}
+  .pagehead .tk{
+    display:inline-block;margin-top:12px;font-size:12px;color:#5A6072;
+    background:#fff;border:1px solid #E2E5EC;border-radius:8px;padding:6px 10px;
+  }
+
+  .row{display:flex;gap:36px;justify-content:center;flex-wrap:wrap;max-width:1420px;margin:0 auto;}
+  .shot{display:flex;flex-direction:column;align-items:center;gap:16px;}
+  .shot .cap{font-size:14px;font-weight:600;color:#2A3040;}
+  .shot .cap span{font-weight:400;color:#5A6072;}
+
+  /* ── 手机框 ── */
+  .phone{
+    width:390px;height:760px;border-radius:56px;background:#0B1220;
+    padding:12px;box-shadow:0 24px 48px -20px rgba(20,32,56,.35), 0 4px 12px rgba(20,32,56,.12);
+    position:relative;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;
+    background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-mid) 46%,var(--bg-bottom) 100%);
+    color:var(--w);
+  }
+  /* 状态栏（示意） */
+  .statusbar{
+    position:absolute;top:0;left:0;right:0;height:52px;z-index:5;
+    display:flex;align-items:flex-end;justify-content:space-between;
+    padding:0 28px 6px;font-size:14px;font-weight:600;color:var(--w);
+  }
+  .statusbar .right{display:flex;align-items:center;gap:6px;}
+  .sig{display:flex;align-items:flex-end;gap:2px;}
+  .sig i{width:3px;background:var(--w);border-radius:1px;display:block;}
+  .sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:10px}
+  .batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:3.5px;position:relative;}
+  .batt::before{content:"";position:absolute;inset:1.5px;right:6px;background:var(--w);border-radius:1.5px;}
+  .batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:rgba(255,255,255,.8);border-radius:0 2px 2px 0;}
+
+  .content{
+    position:absolute;inset:52px 0 0 0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:0 30px 40px;text-align:center;
+  }
+
+  /* ── 通用组件 ── */
+  .h1{font-size:var(--fs-h1);font-weight:600;letter-spacing:-0.02em;}
+  .lead{font-size:var(--fs-card);line-height:1.65;color:var(--w80);margin-top:16px;}
+  .lead.small{font-size:16px;color:var(--w70);margin-top:0;}
+  .note{font-size:var(--fs-sm);line-height:1.6;color:var(--w70);margin-top:28px;max-width:280px;}
+  .err{font-size:var(--fs-sm);color:#FFD3E4;margin-top:14px;}
+
+  .chips{display:flex;gap:10px;margin-top:32px;}
+  .chip{
+    padding:12px 20px;border-radius:var(--radius-pill);
+    background:var(--card);border:1px solid var(--line);
+    font-size:16px;font-weight:600;color:var(--w80);
+  }
+  .chip.on{background:#fff;border-color:#fff;color:var(--ink);}
+
+  .btn{
+    margin-top:26px;padding:16px 44px;border-radius:var(--radius-pill);
+    background:#fff;color:var(--ink);font-size:17px;font-weight:600;
+    box-shadow:0 8px 20px -8px rgba(4,16,38,.5);
+  }
+  .btn.dark{background:#101B38;color:#fff;}
+  .btn.ghost{background:transparent;color:var(--w80);border:1px solid rgba(255,255,255,.30);box-shadow:none;font-weight:500;margin-top:30px;padding:14px 36px;}
+  .link{font-size:var(--fs-sm);color:var(--w70);text-decoration:underline;text-underline-offset:3px;margin-top:18px;}
+
+  /* 走路页 */
+  .arrow{margin:36px 0 28px;}
+  .arrow svg{display:block;}
+  /* 唯一动效时刻：箭头随步伐轻微摆动 + 呼吸浮沉（指数缓出感，非循环弹跳） */
+  @keyframes sway{0%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(7deg) translateY(-6px)}100%{transform:rotate(-7deg) translateY(0)}}
+  .arrow{animation:sway 4.5s ease-in-out infinite;}
+  .big{font-size:64px;font-weight:600;letter-spacing:-0.03em;line-height:1;}
+  .unit{font-size:16px;color:var(--w70);margin-top:6px;}
+
+  .stats{display:flex;gap:34px;margin-top:36px;}
+  .stat b{display:block;font-size:22px;font-weight:600;letter-spacing:-0.01em;}
+  .stat span{display:block;font-size:var(--fs-sm);color:var(--w70);margin-top:4px;}
+
+  /* 揭晓卡：唯一一层卡片，只描边不叠加阴影（层次声明一次） */
+  .reveal{
+    margin-top:26px;min-width:250px;padding:24px 28px;border-radius:var(--radius-card);
+    background:var(--card);border:1px solid var(--line-soft);
+  }
+  .reveal .lbl{font-size:var(--fs-sm);color:var(--w70);}
+  .reveal .name{font-size:26px;font-weight:600;margin-top:8px;letter-spacing:-0.01em;}
+
+  /* 首页牌堆缩略示意（入口卡） */
+  .deck-mini{width:100%;padding:0 24px;margin-top:12px;}
+  .deck-card{
+    height:96px;border-radius:20px;background:var(--card);border:1px solid var(--line-soft);
+    display:flex;align-items:flex-end;padding:14px 18px;position:relative;overflow:hidden;
+  }
+  .deck-card .t{font-size:17px;font-weight:600;}
+  .deck-card .s{font-size:12px;color:var(--w80);margin-left:auto;text-align:right;line-height:1.5;}
+  .deck-card.behind1{position:absolute;left:38px;right:38px;top:18px;height:92px;opacity:.75;transform:rotate(-3deg);z-index:1;}
+  .deck-card.behind2{position:absolute;left:30px;right:30px;top:34px;height:90px;opacity:.5;transform:rotate(5deg);z-index:0;}
+  .deck-wrap{position:relative;height:150px;}
+  .deck-wrap .front{position:absolute;left:24px;right:24px;bottom:0;z-index:2;}
+
+  .footnote{max-width:1420px;margin:48px auto 0;font-size:13px;color:#5A6072;line-height:1.7;}
+</style>
+</head>
+<body>
+
+<div class="pagehead">
+  <h1>运动盲盒 · UI 概念稿 v1</h1>
+  <p>玩法对齐日本 App「Dokoka」：选距离 → 只有一个箭头 → 走到 30 米内才揭晓目的地。视觉完全复用 App 现行 mira-ocean 深海体系，不引入新色相。</p>
+  <span class="tk">token 对齐：bg 渐变 #1F4C7E→#113861→#0A294F · 玻璃卡 white 13% · 卡圆角 24 · 胶囊 pill · H1 36pt · 次级文字 white70/80</span>
+</div>
+
+<div class="row">
+
+  <!-- ① 入口：行动页牌堆新增卡 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>17:43</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div style="position:absolute;top:72px;left:30px;">
+        <div style="font-size:30px;font-weight:600;letter-spacing:-0.02em;">行动</div>
+        <div style="font-size:15px;color:var(--w70);margin-top:6px;">小的改变积累起来也很了不起</div>
+      </div>
+      <div class="deck-mini" style="position:absolute;top:190px;">
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <div class="chip" style="padding:8px 16px;font-size:13.5px;background:#fff;color:var(--ink);border-color:#fff;">稳定睡眠</div>
+          <div class="chip" style="padding:8px 16px;font-size:13.5px;">情绪调节</div>
+          <div class="chip" style="padding:8px 16px;font-size:13.5px;">营养搭配</div>
+          <div class="chip" style="padding:8px 16px;font-size:13.5px;background:#fff;color:var(--ink);border-color:#fff;">运动盲盒</div>
+        </div>
+        <div class="deck-wrap">
+          <div class="deck-card behind1"></div>
+          <div class="deck-card behind2"></div>
+          <div class="deck-card front">
+            <div class="t">运动盲盒</div>
+            <div class="s">跟着箭头走<br>到了才知道去哪</div>
+          </div>
+        </div>
+      </div>
+      <div class="content" style="justify-content:flex-end;">
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <i style="width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);"></i>
+          <i style="width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);"></i>
+          <i style="width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);"></i>
+          <i style="width:14px;height:5px;border-radius:3px;background:#1B2240;"></i>
+        </div>
+      </div>
+    </div></div>
+    <div class="cap">① 行动页入口 <span>· 牌堆末尾新卡（行动页现 3 张 → 4 张）</span></div>
+  </div>
+
+  <!-- ② 选距离 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>17:43</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="h1">运动盲盒</div>
+        <div class="lead">选一个距离出发。<br>屏幕上只有一个箭头，<br>走到目的地 30 米内，才揭晓这是哪。</div>
+        <div class="chips">
+          <div class="chip">1 km</div>
+          <div class="chip on">2 km</div>
+          <div class="chip">3 km</div>
+          <div class="chip">5 km</div>
+        </div>
+        <div class="btn dark">开始散步</div>
+        <div class="note">散步需要定位权限，仅在你走路时使用，不会在后台跟踪你。</div>
+      </div>
+    </div></div>
+    <div class="cap">② 选距离 <span>· 出发前唯一要做的决定</span></div>
+  </div>
+
+  <!-- ③ 走路中：只有一个箭头 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>17:43</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="lead small">跟着箭头走</div>
+        <div class="arrow">
+          <svg width="120" height="120" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 2 L18 20 L12 16 L6 20 Z"/></svg>
+        </div>
+        <div class="big">1.43</div>
+        <div class="unit">还剩这么远（km）</div>
+        <div class="stats">
+          <div class="stat"><b>0.57</b><span>已走 km</span></div>
+          <div class="stat"><b>08:24</b><span>用时</span></div>
+          <div class="stat"><b>2</b><span>盲盒距离 km</span></div>
+        </div>
+        <div class="btn ghost">今天就到这里</div>
+        <div class="note">保持亮屏；熄屏后定位会暂停。</div>
+      </div>
+    </div></div>
+    <div class="cap">③ 走路中 <span>· 没有地图，箭头随朝向实时转</span></div>
+  </div>
+
+  <!-- ④ 到了 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>17:43</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="h1">到了</div>
+        <div class="reveal">
+          <div class="lbl">目的地是</div>
+          <div class="name">滨河步道公园</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>2.05</b><span>已走 km</span></div>
+          <div class="stat"><b>26:40</b><span>用时</span></div>
+        </div>
+        <div class="btn dark">再抽一个</div>
+        <div class="link">换个距离</div>
+      </div>
+    </div></div>
+    <div class="cap">④ 到了 <span>· 30 米内触发揭晓（目的地名为示意文案）</span></div>
+  </div>
+
+  <!-- ⑤ 没走到 / 权限拒绝 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>17:43</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="h1">今天就到这里</div>
+        <div class="reveal">
+          <div class="lbl">没走到也揭晓 · 目的地是</div>
+          <div class="name">老城石碑巷</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>1.31</b><span>已走 km</span></div>
+          <div class="stat"><b>18:02</b><span>用时</span></div>
+          <div class="stat"><b>0.69</b><span>还差 km</span></div>
+        </div>
+        <div class="note">没走到也值得记录——路上看到的比终点更多。</div>
+        <div class="btn dark">再抽一个</div>
+      </div>
+    </div></div>
+    <div class="cap">⑤ 「今天就到这里」 <span>· 放弃也揭晓 + 记录（另有定位拒绝态同版式）</span></div>
+  </div>
+
+</div>
+
+<div class="footnote">
+  口径说明：视觉零新增——全部取自 App 现行主题 token（深海渐变 / 玻璃卡 / 胶囊 / 24px 卡圆角），与行动页、饮食页同体系。揭晓页目的地名称为示意文案，真实运行时由免费逆地理服务（OpenStreetMap Nominatim）取名，取不到时回退显示坐标。箭头是全页唯一动效（随朝向弹簧转向 + 轻微步伐摆动），不做评分、不出现任何健康解读文案。
+</div>
+
+</body>
+</html>

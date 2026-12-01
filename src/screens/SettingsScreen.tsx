@@ -1,8 +1,9 @@
 import { uploadSelfReports } from '../data/selfReportSync';
+import { AIMeditate, GUIDED_VOICES } from '../meditation/AIMeditateEngine'; // ★ 2026-11-30：摇一摇控制冥想开关 + 引导音色选择
 import { getLocalDeviceId } from '../data/ringIdentity';
 import { getAutoUploadEnabled, setAutoUploadEnabled } from '../data/autoUpload';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, ScrollView, Pressable } from 'react-native';
 import * as AsyncStorage from '../utils/prefs'; // ★ 2026-10-18：Expo Go 无 AsyncStorage 原生模块，改用 file-system 版同接口 KV
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -61,6 +62,18 @@ export default function SettingsScreen() {
   // 机型分档：精简版 / 全量版两套口径严格分开，说明文案与数据实况都按它走
   const { model } = useDeviceModel();
   const [notif, setNotif] = useState(true);
+  // 摇一摇停止冥想开关（引擎持久化）；2026-12-01 起不再负责启动冥想
+  const [shakeCtl, setShakeCtl] = useState<boolean | null>(null);
+  useEffect(() => { void AIMeditate.isEnabled().then(setShakeCtl); }, []);
+  // ★ 2026-11-30（用户）：引导音色选择挪到设置页（摇一摇开关旁边）；选中即试听
+  const [guidedVoice, setGuidedVoice] = useState<string>(GUIDED_VOICES[0].id);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  useEffect(() => { void AIMeditate.getGuidedVoice().then(setGuidedVoice); }, []);
+  const pickVoice = (id: string) => {
+    setGuidedVoice(id);
+    void AIMeditate.setGuidedVoice(id);
+    void AIMeditate.playVoicePreview(id);
+  };
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [dumpPath, setDumpPath] = useState<string | null>(null);
@@ -361,6 +374,58 @@ export default function SettingsScreen() {
               if (v) RingBle.syncBackfill();
             }}
           />
+        </Card>
+
+        {/* ★ 2026-12-01（用户）：摇一摇只用于停止冥想；引导音色保留在同一 Card */}
+        <Text style={styles.sectionTitle}>摇一摇冥想</Text>
+        <Card padded={false} style={styles.listCard}>
+          <Row
+            icon="mind"
+            tone="lav"
+            title="摇一摇停止冥想"
+            desc={shakeCtl
+              ? '已开启：冥想播放中摇一摇戒指即可停止；只在播放中监听，平时不会误触'
+              : '已关闭：摇一摇戒指不会触发任何操作'}
+            value={!!shakeCtl}
+            onValueChange={(v) => { setShakeCtl(v); void AIMeditate.setEnabled(v); }}
+          />
+          <View style={styles.divider} />
+          {/* 引导音色（带人声引导的冥想类型用哪个声音）；选中即试听 */}
+          <Pressable onPress={() => setVoiceOpen((v) => !v)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+            <View style={[styles.iconWrap, { backgroundColor: mm.chipBg.lav.bg }]}>
+              <Icon name="mic" size={theme.fontSize.lg} color={mm.chipBg.lav.fg} strokeWidth={2} />
+            </View>
+            <View style={styles.toggleText}>
+              <Text style={styles.rowTitle}>引导音色</Text>
+              <Text style={styles.rowDesc} numberOfLines={2}>
+                {voiceOpen
+                  ? '点选试听，选中后带人声引导的冥想（如「引导冥想」）即用该声音。'
+                  : `当前：${GUIDED_VOICES.find((v) => v.id === guidedVoice)?.label ?? GUIDED_VOICES[0].label}。点一下可更换并试听。`}
+              </Text>
+            </View>
+            <Text style={{ fontSize: theme.fontSize.sm, color: theme.colors.textSub }}>{voiceOpen ? '收起 ▲' : '更换 ▼'}</Text>
+          </Pressable>
+          {voiceOpen && (
+            <View style={{ paddingHorizontal: theme.space.md, paddingBottom: theme.space.md }}>
+              {GUIDED_VOICES.map((v) => (
+                <Pressable
+                  key={v.id}
+                  onPress={() => pickVoice(v.id)}
+                  style={({ pressed }) => [{
+                    flexDirection: 'row', alignItems: 'center', paddingVertical: theme.space.sm,
+                    borderRadius: theme.radius.sm, paddingHorizontal: theme.space.xs,
+                    backgroundColor: guidedVoice === v.id ? theme.colors.ui.black6 : 'transparent',
+                  }, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: theme.fontSize.body, fontWeight: '600', color: theme.colors.textInk }}>{v.label}</Text>
+                    <Text style={{ fontSize: theme.fontSize.xs, color: theme.colors.textSub, marginTop: 1 }}>{v.note}</Text>
+                  </View>
+                  {guidedVoice === v.id && <Text style={{ fontSize: theme.fontSize.body, color: theme.colors.textInk }}>✓</Text>}
+                </Pressable>
+              ))}
+            </View>
+          )}
         </Card>
 
         {/* ★ 2026-11-26（用户）：首页背景图选择——点一下即换首页背景，返回首页看整体效果 */}

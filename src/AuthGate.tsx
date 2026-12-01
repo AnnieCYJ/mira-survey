@@ -20,6 +20,7 @@ import LoginScreen from './screens/LoginScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
 import RingConnectScreen from './screens/RingConnectScreen';
 import RootStackNavigator from './navigation/RootStackNavigator';
+import { navRef } from './navigation/navRef'; // ★ 2026-11-30：dev 深链自测导航
 
 export default function AuthGate() {
   const [ready, setReady] = useState(false);
@@ -67,7 +68,30 @@ export default function AuthGate() {
       try {
         // miraringfashion://dev/login → host='dev', pathname='/login'
         const u = new URL(url);
-        if (u.host.toLowerCase() !== 'dev' || u.pathname.replace(/^\/+/, '').toLowerCase() !== 'login') return;
+        const path = u.pathname.replace(/^\/+/, '').toLowerCase();
+        // ★ 2026-11-30 真机自测深链：华为机上部分 RN 卡片对 adb input tap 不响应，
+        //   深链是可靠的自动化测试入口（仅手动 adb 触发，不影响正常用户）。
+        if (u.host.toLowerCase() === 'dev' && (path === 'meditation' || path === 'aimeditate' || path === 'emotion')) {
+          if (navRef.isReady()) {
+            if (path === 'meditation') navRef.navigate('Breathing' as never);
+            else if (path === 'emotion') navRef.navigate('EmotionIntervene' as never);
+            else navRef.navigate('AIMeditate' as never);
+          }
+          // ★ 2026-12-01 QA：?action=start 用手动触发播放（摇一摇已不再启动），供自动化验收造场景
+          if (path === 'aimeditate' && u.searchParams.get('action') === 'start') {
+            setTimeout(() => {
+              try {
+                // eslint-disable-next-line @typescript-eslint/no-var-requires
+                const { AIMeditate } = require('./meditation/AIMeditateEngine');
+                void AIMeditate.start(undefined, 'manual');
+              } catch (e) { console.log('[GESTURESIM] start failed', e); }
+            }, 400);
+          }
+          return;
+        }
+        // ★ 2026-12-01 发版清理：dev/gesturesim 与 dev/gestureprobe 两个 QA 深链已摘除
+        //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。
+        if (u.host.toLowerCase() !== 'dev' || path !== 'login') return;
         void (async () => {
           await userStore.register('13900000000', '本地验证', 'devonly');
           await userStore.completeOnboarding({});

@@ -390,18 +390,30 @@ function CompareCard({ bodyAge, actualAge, factors, isMonth }: { bodyAge: number
           </View>
         </View>
       </View>
-      <Text style={styles.factorTitle}>{isMonth ? '影响因素贡献（岁）' : '年度主要改善因素'}</Text>
-      {factors.map((f, i) => (
-        <View key={i} style={styles.factor}>
-          <Text style={styles.factorName}>{f.name}</Text>
-          <View style={styles.factorTrack}>
-            <View style={[styles.factorBar, { width: `${Math.max(0, Math.min(100, f.pct))}%` }]} />
-          </View>
-          <Text style={[styles.factorVal, { color: mm.colors.limeCore }]}>
-            {f.contribution > 0 ? '+' : ''}{f.contribution.toFixed(1)}
-          </Text>
-        </View>
-      ))}
+      {/* ★ 2026-12-01（用户「问题也优化了」）：空态口径统一 —— 身体年龄还没算出来时，
+          影响因素贡献一起隐藏（此前「暂无数据」却挂着 +1.8 等数字，前后矛盾），改讲空态一句话。 */}
+      {bodyAge != null && factors.length > 0 ? (
+        <>
+          <Text style={styles.factorTitle}>{isMonth ? '影响因素贡献（岁）' : '年度主要改善因素'}</Text>
+          {factors.map((f, i) => (
+            <View key={i} style={styles.factor}>
+              <Text style={styles.factorName}>{f.name}</Text>
+              <View style={styles.factorTrack}>
+                <View style={[styles.factorBar, { width: `${Math.max(0, Math.min(100, f.pct))}%` }]} />
+              </View>
+              <Text style={[styles.factorVal, { color: mm.colors.limeCore }]}>
+                {f.contribution > 0 ? '+' : ''}{f.contribution.toFixed(1)}
+              </Text>
+            </View>
+          ))}
+        </>
+      ) : (
+        <Text style={styles.factorEmpty}>
+          {bodyAge == null
+            ? '身体年龄还没估算出来。连续佩戴几天，睡眠、运动和节律数据够了，这里会给出各因素的影响。'
+            : '今天还没有足够数据算各因素的影响，明天再看会更准。'}
+        </Text>
+      )}
       <Text style={styles.cmpNote}>身体年龄 = 实际年龄 + 活力调整；综合睡眠恢复 / 运动心肺 / 代谢 / 节律压力估算，仅作健康参考，非医学诊断。</Text>
     </Card>
   );
@@ -510,8 +522,10 @@ export default function HealthAgeDetailScreen() {
           ) : (
             <View style={styles.heroNumRow}>
               <Text style={styles.heroNum}>—</Text>
+              {/* ★ 2026-12-01（用户）：空态别再说「数据加载中…」（无戒指数据时永远加不完），
+                  与趋势卡「暂无数据 · 连续佩戴后可见趋势」同一口径。 */}
               <Text style={[styles.heroCompare, { color: theme.colors.textSub }]}>
-                {'数据加载中…'}
+                {'暂无数据 · 连续佩戴后可见'}
               </Text>
             </View>
           )}
@@ -799,6 +813,13 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.micro,
     color: theme.colors.textSub,
     marginVertical: theme.sp(2),
+  },
+  // ★ 2026-12-01：空态说明（与 cmpNote 同级弱文案）
+  factorEmpty: {
+    marginTop: theme.sp(2),
+    fontSize: theme.fontSize.micro,
+    lineHeight: 18,
+    color: theme.colors.textSub,
   },
   factor: {
     flexDirection: 'row',

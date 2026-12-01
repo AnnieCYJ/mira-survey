@@ -10,7 +10,9 @@ import BreathingPlayer from '../components/breathing/BreathingPlayer';
 import MeditationPlayer from '../components/meditation/MeditationPlayer';
 import ListCard, { type ListItem } from '../components/ListCard';
 import { MEDITATION_TRACKS } from '../data/meditation/tracks';
+import { PRESET_THUMBS, THUMB_DAILY_IMG } from './AIMeditateScreen'; // ★ AI 冥想入口卡同款风景缩略图
 import type { MeditationTrack } from '../data/meditation/tracks';
+import { AIMeditate } from '../meditation/AIMeditateEngine'; // ★ 2026-11-30：AI 冥想
 
 // —— 呼吸引导配图 ——（v2 = 2026-10-13 换真实自然风景照，Unsplash 免版权）
 const IMG_BOX = require('../assets/breathing/thumb_box_v2.jpg');
@@ -45,6 +47,33 @@ const SLEEP_CARDS: ListItem[] = [
   { dot: mm.colors.limeMid, title: 'NSDR：20 分钟快速回血', sub: '非睡眠深度休息（身体扫描/瑜伽休憩）能降低皮质醇、恢复多巴胺，午后低谷比咖啡好用。' },
 ];
 
+/** ★ 2026-11-30（用户「稳定睡眠里加 AI 冥想模块」）：入口卡 —— 点卡片进 AI 冥想页。 */
+function AIMeditateCard({ onOpen }: { onOpen: () => void }) {
+  const [status, setStatus] = useState<ReturnType<typeof AIMeditate.getStatus>>(AIMeditate.getStatus());
+  useEffect(() => AIMeditate.subscribe(setStatus), []);
+  const label = status.playing
+    ? `播放中：${status.preset?.name ?? ''} · 摇一摇停止`
+    : '按当下心率 / HRV 推荐一段冥想 · 点开看看';
+  // ★ 2026-11-30 视觉统一：撤紫色方块 icon，改用与下方卡片同款「风景缩略图 + 磨砂玻璃钮」；
+  //   播放中缩略图跟随当前预设、玻璃钮变暂停。交互与冥想音频行同约定（整卡单 Pressable，
+  //   玻璃钮为指示 View 不嵌套 —— Android 嵌套 Pressable 内层会被外层吞掉）：播放中点卡=停止，空闲=进详情页。
+  const thumb = (status.playing && status.preset && PRESET_THUMBS[status.preset.id]) || THUMB_DAILY_IMG;
+  return (
+    <Pressable style={({ pressed }) => [styles.trackItem, { marginBottom: theme.space.card }, pressed && { opacity: 0.7 }]}
+      onPress={status.playing ? () => void AIMeditate.stop() : onOpen}>
+      <View style={styles.trackInfo}>
+        <Text style={styles.trackTitle}>AI 冥想{status.playing ? ' · 播放中' : ''}</Text>
+        <Text style={styles.trackDuration} numberOfLines={2}>{label}</Text>
+      </View>
+      <View style={styles.thumbWrap}>
+        <Image source={thumb} style={styles.trackThumb} />
+        <View style={[styles.glassBtn, status.playing && { backgroundColor: theme.colors.ui.black45 }]}>
+          <Icon name={status.playing ? 'pause' : 'play'} size={14} color="#fff" strokeWidth={2.4} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
 /* ★ 2026-11-29（用户：呼吸会话全屏页底下露出一层别的页面）：
    RN 0.74 的 Modal 只加 statusBarTranslucent 时盖不住底部导航条 inset（≈110px），
    底层列表页从缝里透出来（navigationBarTranslucent 要 RN 0.76+，本机 0.74 用不了）。
@@ -74,6 +103,10 @@ export default function BreathingScreen() {
   const [breathPlayer, setBreathPlayer] = useState<null | { patternKey: PatternKey; duration: number; completionId?: string }>(null);
   const [meditationTrack, setMeditationTrack] = useState<MeditationTrack | null>(null);
 
+  // ★ 2026-11-30：AI 冥想入口卡（展示引擎实时状态：播放中/推荐名，随订阅刷新）
+  const [aiStatus, setAiStatus] = useState<ReturnType<typeof AIMeditate.getStatus>>(AIMeditate.getStatus());
+  useEffect(() => AIMeditate.subscribe(setAiStatus), []);
+
   const breathParam = route.params?.breath;
   useEffect(() => {
     if (!breathParam) return;
@@ -102,10 +135,14 @@ export default function BreathingScreen() {
           <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
         </TouchableOpacity>
         <View style={styles.headText}>
-          <Text style={styles.title}>呼吸冥想</Text>
+          <Text style={styles.title}>稳定睡眠</Text>
           <Text style={styles.sub}>呼吸放松 · 正念冥想</Text>
         </View>
       </View>
+
+      {/* ——— ★ AI 推荐（按当下 HR·HRV 推荐；摇一摇仅用于停止播放；置于页首）——— */}
+      <Text style={[styles.sectionTitle, { marginTop: 0 }]}>AI 推荐</Text>
+      <AIMeditateCard onOpen={() => navigation.navigate('AIMeditate')} />
 
       {/* ——— 呼吸引导（可视化节奏）——— */}
       <Text style={styles.sectionTitle}>呼吸引导</Text>

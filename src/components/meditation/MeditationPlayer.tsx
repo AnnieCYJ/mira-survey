@@ -59,10 +59,11 @@ export default function MeditationPlayer({ track, onClose }: Props) {
   const [done, setDone] = useState(false);
   const [doneSummary, setDoneSummary] = useState('');
   const [doneTitle, setDoneTitle] = useState('');
-  // ★ 2026-11-29：用户可选的冥想时长（3/5/10 分钟），顶部常驻选择器
+  // ★ 2026-11-29：用户可选的冥想时长，顶部常驻选择器
+  //   ★ 2026-11-30（用户）：3/5/10 → 5/15/30（音频为循环音，时长只是倒计时，改数字安全）
   const [durationMin, setDurationMin] = useState(5);
   const [secondsLeft, setSecondsLeft] = useState(5 * 60);
-  const DURATION_OPTIONS = [3, 5, 10];
+  const DURATION_OPTIONS = [5, 15, 30];
   const completedRef = useRef(false);
   const changeDuration = (m: number) => {
     if (m === durationMin) return;
@@ -278,7 +279,9 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: theme.colors.ui.white30,
     justifyContent: 'center', alignItems: 'center', zIndex: 10,
   },
-  safe: { flex: 1, paddingHorizontal: theme.space.card, zIndex: 2 },
+  // ★ 2026-11-30：与 BreathingPlayer 一致，显式 paddingTop 避开 Android 状态栏——
+  //   Android 上 SafeAreaView 不生效，此前标题从 y=0 渲染被状态栏盖住半截（用户反馈「上边文字被挡」）
+  safe: { flex: 1, paddingHorizontal: theme.space.card, paddingTop: 60, paddingBottom: 40, zIndex: 2 },
   header: { alignItems: 'center', marginTop: 12, marginBottom: theme.space.xl },
   title: {
     fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium as any, color: theme.colors.textWhite,

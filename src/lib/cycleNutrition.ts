@@ -36,6 +36,8 @@ export interface PhaseNutritionTarget {
 }
 
 const BASE = 1800;
+/** ★ 2026-12-01（用户：目标要可改）导出基准值，供个性化基准回退使用。 */
+export const BASE_KCAL = BASE;
 
 export const PHASE_NUTRITION: Record<PhaseKey, PhaseNutritionTarget> = {
   period: {
@@ -98,6 +100,25 @@ export const GENERAL_NUTRITION_TARGET: PhaseNutritionTarget = {
 export function cycleNutritionTarget(phase: PhaseKey, showCycle = true): PhaseNutritionTarget {
   if (!showCycle) return GENERAL_NUTRITION_TARGET;
   return PHASE_NUTRITION[phase] ?? PHASE_NUTRITION.unknown;
+}
+
+/**
+ * ★ 2026-12-01（用户：每日目标按身体数据算起点 + 可手改）：
+ *   把阶段目标按「个性化基准 / 1800」等比缩放（热量与三大营养素同步缩放）。
+ *   base=1800 时恒等原表；base=1500 时黄体期目标 = 1980×(1500/1800) ≈ 1650，
+ *   阶段相对偏差（±50 / +180）保持原有比例，口径可解释。
+ */
+export function scalePhaseTarget(t: PhaseNutritionTarget, base: number): PhaseNutritionTarget {
+  const b = Number.isFinite(base) && base >= 800 ? base : BASE;
+  if (b === BASE) return t;
+  const k = b / BASE;
+  return {
+    ...t,
+    kcal: Math.round((t.kcal * k) / 10) * 10,
+    proteinG: Math.round(t.proteinG * k),
+    carbsG: Math.round(t.carbsG * k),
+    fatG: Math.round(t.fatG * k),
+  };
 }
 
 export interface TodayIntake {

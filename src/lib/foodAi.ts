@@ -8,6 +8,7 @@
 
 import * as SQLite from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system';
+import { matchFoodDb, parseGrams } from '../data/foodDb';
 
 export interface MealItem {
   name: string;
@@ -21,6 +22,10 @@ export interface MealItem {
   carbs?: number;
   /** 脂肪克数 */
   fat?: number;
+  /** VLM 估算的可食部克数（成分库校准用它折算） */
+  grams?: number;
+  /** ★ 2026-12-01：true = 热量/宏量已按本地成分库（foodDb）校准，非纯 VLM 估值 */
+  calibrated?: boolean;
   /** 模型估算的激素相关元素含量（毫克；叶酸 fa、硒 se 为微克 μg）。仅拍照识别返回，手动兜底时为 undefined。仅供参考，非化验值。 */
   elements?: Partial<Record<'mg' | 'zn' | 'fe' | 'ca' | 'b6' | 'fa' | 'se', number>>;
 }
@@ -89,11 +94,16 @@ function normalizeElements(raw?: Record<string, unknown>): ElementField | undefi
 }
 
 const RECOGNIZE_PROMPT = `你是饮食记录助手。识别照片里的餐食，只返回一个 JSON 对象，不要 markdown 代码块、不要解释文字。
-格式：{"items":[{"name":"名称","portion":"份量","kcal":整数,"protein":克数,"carbs":克数,"fat":克数,"elements":{"mg":镁毫克,"zn":锌毫克,"fe":铁毫克,"ca":钙毫克,"b6":维生素B6毫克,"fa":叶酸微克,"se":硒微克}}]}
+格式：{"items":[{"name":"名称","portion":"份量","grams":克数,"kcal":整数,"protein":克数,"carbs":克数,"fat":克数,"elements":{"mg":镁毫克,"zn":锌毫克,"fe":铁毫克,"ca":钙毫克,"b6":维生素B6毫克,"fa":叶酸微克,"se":硒微克}}]}
 规则：
-- 食物和饮品都算：咖啡、奶茶、柠檬茶、果汁、牛奶、酸奶、酒都要识别，按杯型估算热量。
+- ★ 热量必须按克数推理：先估每样东西的可食部重量（grams，整数克，如米饭 1 碗≈200g、鸡蛋 1 个≈55g、清炒青菜 1 份≈150g、烤鸭带皮 1 份≈120g），再按该食物每 100g 的常见热量折算出 kcal。不要直接拍脑袋报一个总数。
+  例：烤鸭估 120g × 每100g 约 250kcal → kcal 填 300。
+  带汤汁/油的菜要计入烹调油（中式炒菜每份约 8–15g 油，约 70–135kcal）。
+- 饮品按杯型容量估算（小杯 350ml / 中杯 500ml / 大杯 700ml），含糖奶茶每 100ml 约 40–60kcal。
+- portion 写人话（"1 碗""150g""1 杯"），grams 是纯数字克数。
+- 食物和饮品都算：咖啡、奶茶、柠檬茶、果汁、牛奶、酸奶、酒都要识别。
 - 只要画面里能看出是可食用/可饮用的东西，就必须给出至少 1 项，不要轻易返回空数组。
-- kcal 必须是纯数字整数，不要带单位或"约"字；其余营养字段也用数字。
+- kcal/protein/carbs/fat/grams 必须是纯数字整数，不要带单位或"约"字。
 - 每样东西单独一项，最多 6 项；看不清具体名称时用合理通称（如"冰美式""柠檬茶"）。
 - elements 为该菜品可食部常见含量的估算（毫克 mg，叶酸用微克 μg），识别不出某项就省略该键。
 - 仅当照片完全不是餐食（如风景、人物、文档）时才返回 {"items":[]}。`;
@@ -101,7 +111,31 @@ const RECOGNIZE_PROMPT = `你是饮食记录助手。识别照片里的餐食，
 /** ★ 2026-11-14 真因修复：glm-4v-flash 的 max_tokens 上限是 1024，原代码写 1500，
  *  带图片的请求被智谱直接拒为 HTTP 400「max_tokens参数非法」，两次重试全废 →
  *  真机上「拍什么都认不出来」。历史注释「500→1500 防截断」踩了模型上限。 */
+/** VLM_MAX_TOKENS 上限（glm-4v-flash 硬上限 1024，留余量） */
 const VLM_MAX_TOKENS = 900;
+
+/**
+ * ★ 2026-12-01（用户：要有成分数据库）：识别结果用本地成分库校准。
+ *   命中 foodDb → 克数 = VLM 报的 grams / 份量里的 g / 库默认单份，三者取前者；
+ *   热量与三大营养素按「每 100g × 克数」重算（VLM 报的数只作克数与 fallback）。
+ *   查不到 → 原样返回 VLM 估值（calibrated 不标记），不硬凑。
+ */
+export function calibrateWithDb(item: MealItem): MealItem {
+  const db = matchFoodDb(item.name);
+  if (!db) return item;
+  const grams = item.grams ?? parseGrams(item.portion) ?? db.grams;
+  if (!Number.isFinite(grams) || grams <= 0 || grams > 3000) return item;
+  const k = grams / 100;
+  return {
+    ...item,
+    grams,
+    kcal: Math.round(db.per100.kcal * k),
+    protein: Math.round(db.per100.protein * k * 10) / 10,
+    carbs: Math.round(db.per100.carbs * k * 10) / 10,
+    fat: Math.round(db.per100.fat * k * 10) / 10,
+    calibrated: true,
+  };
+}
 
 /** 失败原因（供 UI 给准确提示，不再一律甩锅给「照片太暗」）。 */
 export type RecognizeFailure =
@@ -189,13 +223,14 @@ export async function recognizeMeal(base64Jpeg: string): Promise<MealItem[] | nu
       const items = (parsed.items || [])
         .filter((it) => it && it.name && looseNumber(it.kcal) !== null)
         .slice(0, 6)
-        .map((it) => ({
+        .map((it) => calibrateWithDb({
           name: String(it.name),
           portion: String(it.portion || '1 份'),
           kcal: Math.round(looseNumber(it.kcal) ?? 0),
           protein: Math.round(looseNumber(it.protein) ?? 0),
           carbs: Math.round(looseNumber(it.carbs) ?? 0),
           fat: Math.round(looseNumber(it.fat) ?? 0),
+          grams: looseNumber(it.grams) ?? undefined,
           elements: normalizeElements(it.elements),
         }));
       console.log('[FoodScan] VLM 识别成功:', items.length, '项 |', Date.now() - t0, 'ms');
@@ -211,7 +246,8 @@ export async function recognizeMeal(base64Jpeg: string): Promise<MealItem[] | nu
   return null;
 }
 
-// ═══ 2. 内置常见菜品热量表（手动兜底/编辑用，单份常见摄入量 + 宏量营养素克数）═══
+// ═══ 2. 内置常见菜品热量表（手动兜底/编辑用，单份常见摄入量 + 宏量营养素克数）
+//  ★ 2026-12-01：补齐一批高频项，数值与 src/data/foodDb.ts 成分库同口径（单份克数 × 每100g）。═══
 export const BUILT_IN_FOODS: { name: string; kcal: number; portion: string; emoji: string; protein: number; carbs: number; fat: number }[] = [
   { name: '米饭', kcal: 230, portion: '1 碗', emoji: '🍚', protein: 4, carbs: 50, fat: 0.5 },
   { name: '面条', kcal: 380, portion: '1 碗', emoji: '🍜', protein: 13, carbs: 72, fat: 2 },
@@ -237,6 +273,22 @@ export const BUILT_IN_FOODS: { name: string; kcal: number; portion: string; emoj
   { name: '汉堡', kcal: 550, portion: '1 个', emoji: '🍔', protein: 26, carbs: 45, fat: 28 },
   { name: '披萨', kcal: 480, portion: '2 块', emoji: '🍕', protein: 20, carbs: 55, fat: 18 },
   { name: '蛋糕', kcal: 320, portion: '1 块', emoji: '🍰', protein: 5, carbs: 45, fat: 14 },
+  // ── 2026-12-01 补充（与 foodDb 同口径）──
+  { name: '烤鸭', kcal: 300, portion: '1 份', emoji: '🦆', protein: 17, carbs: 2, fat: 25 },
+  { name: '炸鸡', kcal: 450, portion: '1 份', emoji: '🍗', protein: 26, carbs: 18, fat: 30 },
+  { name: '糖醋排骨', kcal: 450, portion: '1 份', emoji: '🍖', protein: 21, carbs: 21, fat: 30 },
+  { name: '白灼虾', kcal: 110, portion: '1 份', emoji: '🦐', protein: 22, carbs: 1, fat: 1.5 },
+  { name: '麻婆豆腐', kcal: 325, portion: '1 份', emoji: '🧊', protein: 20, carbs: 13, fat: 21 },
+  { name: '蛋炒饭', kcal: 450, portion: '1 份', emoji: '🍚', protein: 14, carbs: 63, fat: 16 },
+  { name: '寿司', kcal: 215, portion: '1 份', emoji: '🍣', protein: 9, carbs: 38, fat: 4 },
+  { name: '红薯', kcal: 150, portion: '1 个', emoji: '🍠', protein: 2, carbs: 36, fat: 0.3 },
+  { name: '玉米', kcal: 225, portion: '1 根', emoji: '🌽', protein: 8, carbs: 46, fat: 2.5 },
+  { name: '全麦面包', kcal: 175, portion: '2 片', emoji: '🍞', protein: 6, carbs: 29, fat: 2.5 },
+  { name: '油条', kcal: 310, portion: '1 根', emoji: '🥖', protein: 5.5, carbs: 41, fat: 14 },
+  { name: '奶茶', kcal: 240, portion: '1 杯', emoji: '🧋', protein: 5, carbs: 40, fat: 7.5 },
+  { name: '薯片', kcal: 275, portion: '1 袋', emoji: '🥔', protein: 3, carbs: 26, fat: 16.5 },
+  { name: '巧克力', kcal: 165, portion: '1 块', emoji: '🍫', protein: 1.5, carbs: 17.5, fat: 9.5 },
+  { name: '冰淇淋', kcal: 205, portion: '1 份', emoji: '🍦', protein: 3.5, carbs: 28, fat: 8.5 },
 ];
 
 /** 份量系数：小 0.7 / 标准 1 / 大 1.3 */

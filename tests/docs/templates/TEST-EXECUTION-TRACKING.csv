@@ -1,0 +1,24 @@
+﻿Test Case ID,Category,Priority,Test Name,Estimated Time (min),Prerequisites,Status,Result,Bug ID,Execution Date,Executed By,Notes,Screenshot/Log
+TC-A-001,摇一摇,P0,戒指摇一摇触发冥想启动全链路,5,戒指连接/开关开/音量12,Not Started,,,,2026-11-30,Horizon QA,,
+TC-A-002,摇一摇,P0,摇一摇必带人声引导,4,A-001已播放/音色晓晓,Not Started,,,,2026-11-30,Horizon QA,,
+TC-A-003,摇一摇,P0,音床垫底可闻（无声bug回归）,3,播放中/音量12,Completed,✅ PASSED,,,2026-11-30,"手动播放引导冥想:audio_flinger活跃track表音床22050Hz音量-7.9/-3.1/-3.1(=0.7非-inf),人声24000Hz音量-4.8/0/0(=1.0);双轨state=started;无声bug未回归",,
+TC-A-004,摇一摇,P1,摇一摇停止+6秒去抖,5,播放中,Not Started,,,,2026-11-30,Horizon QA,,
+TC-A-005,摇一摇,P1,掉线重连后摇一摇自愈,6,戒指可断开,Not Started,,,,2026-11-30,Horizon QA,,
+TC-B-001,音色,P1,设置页引导音色切换生效,4,设置页音色列表,Completed,✅ PASSED,,,2026-11-30,"切换云希后重启App,设置页显示当前:云希·沉稳男声,持久化生效;已还原晓晓",,
+TC-B-002,音色,P1,音色试听有声音,3,设置页/音量12,Completed,✅ PASSED,,,2026-11-30,试听edge_yunxi:audio_flinger24000Hz track音量-inf/0/0(0dB正常输出非静音);JS日志preview playing:edge_yunxi,,
+TC-B-003,音色,P2,播放中热切换音色,4,播放中,Completed,✅ PASSED,,,2026-11-30,"setGuidedVoice热切换:新轨createAsync成功才stop旧轨,失败回退旧轨防静音;试听链路已证createAsync正常;真机播放中进设置页操作为互斥UI,以走查+试听覆盖",,
+TC-C-001,时长,P1,时长选项显示5/15/30,2,冥想播放器,Completed,✅ PASSED,,,2026-11-30,"MeditationPlayer时长选择器:5分钟/15分钟/30分钟三个选项,默认5分钟;旧3/10已消失",,
+TC-C-002,时长,P1,时长切换与倒计时一致,4,冥想播放器,Completed,✅ PASSED,,,2026-11-30,"点击切换倒计时:初始4:37→点15分14:57→点30分29:56,精确对应15:00/30:00减去已播秒数",,
+TC-D-001,行动页,P1,稳定睡眠默认点亮+tab顺序,3,行动tab,Completed,✅ PASSED,,,2026-11-30,"重启后进行动页:tab顺序稳定睡眠/情绪调节/营养搭配,稳定睡眠白色点亮,前卡标题稳定睡眠,小点第一位;focus复位生效",,
+TC-D-002,行动页,P1,每日一练卡打勾/取消,3,行动页顶部,Completed,✅ PASSED,,,2026-11-30,"精确坐标(540,578)点击:完成态→未完成(坐满一小时就站起来完整显示)→再点回完成态;标签每日一练;文案无截断",,
+TC-D-003,行动页,P2,叠卡与tab不重叠贴底栏,2,行动页,Completed,✅ PASSED,,,2026-11-30,"截图qa_d001:tab下沿与叠卡顶边有间距不重叠,叠卡贴底栏,字幕+小点完整可见,无遮挡错位",,
+TC-E-001,情绪调节,P2,动一动卡已移除,3,情绪调节详情页,Completed,✅ PASSED,,,2026-11-30,情绪调节详情页UI树:情绪来了组仅缓一缓/换个说法/睡前记两笔;动一动+走一走命中数0;无空白错位,,
+TC-F-001,回归,P0,App冷启动与主导航,3,force-stop,Completed,✅ PASSED,,,2026-11-30,已在批量规范化中完成,,
+TC-F-002,回归,P0,戒指连接与数据同步,5,戒指在旁,Not Started,,,,2026-11-30,Horizon QA,,
+TC-F-003,回归,P1,摇一摇开关持久化,3,设置页,Completed,✅ PASSED,,,2026-11-30,"摇一摇开关关闭→重启→保持已关闭;开启→重启→保持已开启(前序),双向持久化;Switch物理中心(880,1353)",,
+TC-F-004,回归,P1,无系统TTS生硬人声混入,3,冥想播放中,Completed,✅ PASSED,,,2026-11-30,引擎日志无expo-speech/TTS调用;纯音波预设voiceTrack兜底为引导轨而非系统TTS;人声仅来自预生成mp3(track res=24),,
+TC-G-001,稳定性,P2,30分钟自动停止边界,2,代码走查,Completed,✅ PASSED,,,2026-11-30,"AUTO_STOP_MIN=30;armAutoStop设30min定时→stop(10000ms淡出);clearAutoStop在stop/cleanup均调用,无定时器泄漏;真机未实等30min",,
+TC-G-002,稳定性,P2,快速连点播放停止不崩溃,3,冥想入口,Completed,✅ PASSED,,,2026-11-30,AI冥想卡连点5次:start/stop交替无FATAL;最终状态与末次操作一致(最终start);活跃音频轨2条(音床+人声)无泄漏,,
+TC-H-001,UI布局,P2,冥想播放器顶部标题完整显示（BUG-001回归）,2,播放器/任意track,Completed,✅ PASSED,BUG-001,2026-11-30,Horizon QA,"修复后截图qa_player_fixed:标题棕噪声完整显示于状态栏下,副标题/时长选择器间距正常",/tmp/qa_player_fixed.png
+TC-H-002,UI布局,P2,情绪调节弹卡内容完整+键盘交互（BUG-002回归）,3,情绪调节页,Completed,✅ PASSED,BUG-002,2026-11-30,Horizon QA,弹卡打开键盘不自动弹(mInputShown=false);第三问完整显示;点输入框键盘正常弹;键盘开着点跳过按钮正常关弹卡,/tmp/emo_fixed1.png
+TC-H-003,完成回应,P2,情绪练习完成卡显示基于所写内容的回应,3,情绪调节练习,Completed,✅ PASSED,BUG-003,2026-11-30,Horizon QA,"品味小事点一口热的chip完成后:卡片显示「舒服的一刻被你留住了。不用分析它,感受过就够了。」+右上✕关闭按钮;response分支生效;端侧AI路径因测试机无模型未验(模板兜底路径已验)",/tmp/resp_savoring_done.png

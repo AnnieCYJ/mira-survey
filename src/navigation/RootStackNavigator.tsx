@@ -25,11 +25,13 @@ import StressRecoveryDetailScreen from '../screens/StressRecoveryDetailScreen';
 // ★ 2026-11-08：洞察页「睡眠规律性」卡 → 周/月/年详情页
 import SleepRegularityDetailScreen from '../screens/SleepRegularityDetailScreen';
 import BreathingScreen from '../screens/BreathingScreen';
+import AIMeditateScreen from '../screens/AIMeditateScreen'; // AI 冥想（手动开始；摇一摇只停不启）
 import FoodScanScreen from '../screens/FoodScanScreen';
 import VoiceChatScreen from '../screens/VoiceChatScreen';
 import EmotionLogScreen from '../screens/EmotionLogScreen';
 import ToolTopicScreen from '../screens/ToolTopicScreen';
 import LearnReadScreen from '../screens/LearnReadScreen';
+import WalkBoxScreen from '../screens/WalkBoxScreen'; // 运动盲盒（2026-12-01，Dokoka 玩法）
 import {
   EmotionInterveneHome,
 } from '../screens/EmotionInterveneScreen';
@@ -70,6 +72,7 @@ export type RootStackParamList = {
   EmotionLog: undefined;
   EmotionIntervene: undefined;
   Breathing: undefined;
+  AIMeditate: undefined;
   AccountHub: undefined;
   MemberDetail: { memberId: string };
   BindingRitual: { relationship: Relationship; name: string; memberId?: string };
@@ -77,6 +80,7 @@ export type RootStackParamList = {
   FoodScan: { autoCamera?: boolean } | undefined;
   ToolTopic: { topic: 'glow' | 'sport' | 'learn' | 'nutrition' | 'sportArticles' };
   LearnRead: { articleId: string; collection?: 'learn' | 'glow' | 'emotion' | 'sport' | 'nutrition' };
+  WalkBox: undefined;
   VoiceChat: { question: string };
   QuickCheckHistory: undefined;
   QuickCheckDetail: { recordId: string };
@@ -178,6 +182,12 @@ export default function RootStackNavigator() {
         component={BreathingScreen}
         options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
       />
+      {/* AI 冥想（行动页·稳定睡眠模块 + 推荐播放页；摇一摇仅停止） */}
+      <Stack.Screen
+        name="AIMeditate"
+        component={AIMeditateScreen}
+        options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
+      />
       {/* FoodScan 自铺 textWhite 实底渐变（不包 ScreenContainer，底栏要钉住） */}
       <Stack.Screen
         name="FoodScan"
@@ -192,6 +202,12 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="LearnRead"
         component={LearnReadScreen}
+        options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
+      />
+      {/* 运动盲盒：自铺深海渐变（选距离 → 箭头走路 → 30 米内揭晓），expo-location 前台定位 */}
+      <Stack.Screen
+        name="WalkBox"
+        component={WalkBoxScreen}
         options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
       />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }} />
