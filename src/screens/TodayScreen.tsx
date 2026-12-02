@@ -50,6 +50,8 @@ import type { PhaseKey } from '../lib/phaseColors';
 import { resolveSportName } from '../lib/veepooSportTypes';
 import { sportVisualOf } from '../lib/sportVisual';
 import { useHealthStoreVersion } from '../hooks/useHealthStore';
+// ★ 2026-12-02（用户：出去运动了首页没感知）：步行会话活跃时圆环下叙事换「正在运动中」
+import { isWalkSessionLive, subscribeWalkSession } from '../data/walkSessionStore';
 
 /** 「今日日历」取的 AI 聊天记录（MemoryStore 单例，避免每次渲染重建） */
 const memoryStore = new MemoryStore();
@@ -627,6 +629,13 @@ export default function TodayScreen() {
     readinessNow,
     readinessPeakHour,
   });
+  // ★ 2026-12-02 步行会话联动：运动盲盒 walking 期间首页状态文案临时回应「正在运动中」
+  const [walkingLive, setWalkingLive] = useState(() => isWalkSessionLive());
+  useEffect(() => {
+    const unsub = subscribeWalkSession(() => setWalkingLive(isWalkSessionLive()));
+    const t = setInterval(() => setWalkingLive(isWalkSessionLive()), 10_000);
+    return () => { unsub(); clearInterval(t); };
+  }, []);
   const [aiNarr, setAiNarr] = useState<string | null>(null);
   const narrSeqRef = useRef(0);
   useEffect(() => {
@@ -667,7 +676,9 @@ export default function TodayScreen() {
   //   ★ 二十改：显示优先级 = AI 叙事 > 场景解释 > 多因分析模板 > 兜底建议。
   const narrative = dataStale
     ? '暂无数据，请佩戴戒指。约半小时会更新最新数据。'
-    : aiNarr ?? (scene
+    : walkingLive
+      ? '正在运动中。走路带来的状态变化，结束后会更新到今天的分析里。'
+      : aiNarr ?? (scene
       ? scene.explain
       : causeNarrative || (showPill ? advice : '佩戴并连续记录后，为你生成今日状态分析'));
 

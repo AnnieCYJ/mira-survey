@@ -31,6 +31,10 @@ import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
 import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
+// ★ 2026-12-02 路网导航：箭头按步行路网路线指（腾讯步行路径规划），不再隔马路/栏杆指直线
+import { fetchWalkingRoute, type WalkRoute } from '../lib/walkRoute';
+// ★ 2026-12-02 首页联动：walking 期间广播会话心跳，TodayScreen 显示「正在运动中」
+import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
 import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
 import { getMapKey, isRemoteMapKey } from '../lib/mapKeyRemote';
 import type { LatLon } from '../lib/geoCoordinate';
@@ -115,8 +119,12 @@ export default function WalkBoxScreen() {
   const headSubRef = useRef<{ remove: () => void } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTsRef = useRef(0);
+  const routeRef = useRef<WalkRoute | null>(null); // 步行路网路线（null = 回退直线）
+  const wpIdxRef = useRef(0); // 当前指向的路线航点下标
+  const plantingRef = useRef(false); // 落盲盒异步请求进行中（防定位流重入）
 
   const stopAll = useCallback(() => {
+    walkSessionStop(); // 到达/放弃/返回/卸载都停掉首页「正在运动中」
     if (watchIdRef.current != null) {
       Geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
@@ -176,7 +184,18 @@ export default function WalkBoxScreen() {
       }
     }
     lastFixRef.current = p;
-    const remain = haversine(p, dest);
+    // ★ 2026-12-02 路网路线：剩余 = 沿路线到终点（先推进航点指针，20m 内视为已过）
+    const route = routeRef.current;
+    let remain: number;
+    if (route) {
+      let idx = wpIdxRef.current;
+      while (idx < route.pts.length - 1 && haversine(p, route.pts[idx]) < 20) idx++;
+      wpIdxRef.current = idx;
+      remain = haversine(p, route.pts[idx]);
+      for (let i = idx; i < route.pts.length - 1; i++) remain += haversine(route.pts[i], route.pts[i + 1]);
+    } else {
+      remain = haversine(p, dest);
+    }
     setRemainM(remain);
     if (remain <= ARRIVE_M) {
       stopAll();
@@ -185,6 +204,15 @@ export default function WalkBoxScreen() {
       void revealDestination(dest);
     }
   }, [revealDestination, stopAll, maybeMarkWalkDone]);
+
+  // 地图 key 从 Worker secret 远程读取，源码不存明文；失败自动回退 SVG 路线图。
+  const [mapKey, setMapKey] = useState('');
+  useEffect(() => {
+    let alive = true;
+    void getMapKey().then((k) => { if (alive) setMapKey(k); });
+    return () => { alive = false; };
+  }, []);
+  const hasMapKey = isRemoteMapKey(mapKey);
 
   const start = useCallback(async () => {
     setLocErr(null);
@@ -199,6 +227,9 @@ export default function WalkBoxScreen() {
     lastFixRef.current = null;
     startRef.current = null;
     pathRef.current = [];
+    routeRef.current = null;
+    wpIdxRef.current = 0;
+    plantingRef.current = false;
     walkedRef.current = 0;
     walkDoneMarkedRef.current = false;
     setRemainM(0);
@@ -213,26 +244,54 @@ export default function WalkBoxScreen() {
     watchIdRef.current = Geolocation.watchPosition(
       (pos) => {
         const p = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-        if (!destRef.current) {
+        if (!destRef.current && !plantingRef.current) {
+          // ★ 2026-12-02 路网导航：落盲盒前先向腾讯步行路径规划要一条真实人行路线
+          //   （随机方向重试 4 次，路线长度合理才收）；失败回退直线落点（旧行为）。
+          //   箭头指向路线下一航点、剩余距离沿路线累计——不再隔着马路/栏杆指直线。
+          plantingRef.current = true;
           const meters = pickKm * 1000;
-          const dir = Math.random() * 360;
-          destRef.current = destinationPoint(p.lat, p.lon, dir, meters);
           startRef.current = p;
           pathRef.current = [p];
-          setTargetM(meters);
-          setRemainM(meters);
           lastFixRef.current = p;
           startTsRef.current = Date.now();
-          setPhase('walking');
-          // 计时从落盲盒那一刻起（等待定位期间不计入）
-          if (!timerRef.current) {
-            timerRef.current = setInterval(() => {
-              setElapsed(Math.floor((Date.now() - startTsRef.current) / 1000));
-              // 走够距离后原地等满 5 分钟也需触发完成校验
-              maybeMarkWalkDone();
-            }, 1000);
-          }
-          console.log(`[WalkBox] planted ${meters}m dir=${dir.toFixed(0)}° @ ${p.lat.toFixed(4)},${p.lon.toFixed(4)} acc=${pos.coords.accuracy}`);
+          void (async () => {
+            let route: WalkRoute | null = null;
+            if (hasMapKey) {
+              for (let i = 0; i < 4 && !route; i++) {
+                const dir = Math.random() * 360;
+                const cand = destinationPoint(p.lat, p.lon, dir, meters);
+                const r = await fetchWalkingRoute(p, cand, mapKey);
+                if (r && r.distM >= meters * 0.6 && r.distM <= meters * 1.9) route = r;
+              }
+            }
+            if (route) {
+              routeRef.current = route;
+              destRef.current = route.pts[route.pts.length - 1];
+              setTargetM(route.distM);
+              setRemainM(route.distM);
+            } else {
+              routeRef.current = null;
+              const dir = Math.random() * 360;
+              destRef.current = destinationPoint(p.lat, p.lon, dir, meters);
+              setTargetM(meters);
+              setRemainM(meters);
+              console.log(`[WalkBox] walking route unavailable → straight-line fallback dir=${dir.toFixed(0)}°`);
+            }
+            wpIdxRef.current = 0;
+            plantingRef.current = false;
+            setPhase('walking');
+            walkSessionStart(); // 首页「正在运动中」联动
+            // 计时从落盲盒那一刻起（等待定位期间不计入）
+            if (!timerRef.current) {
+              timerRef.current = setInterval(() => {
+                walkSessionHeartbeat();
+                setElapsed(Math.floor((Date.now() - startTsRef.current) / 1000));
+                // 走够距离后原地等满 5 分钟也需触发完成校验
+                maybeMarkWalkDone();
+              }, 1000);
+            }
+            console.log(`[WalkBox] planted ${route ? `route ${Math.round(route.distM)}m ${route.pts.length}pts` : `${meters}m straight`} @ ${p.lat.toFixed(4)},${p.lon.toFixed(4)} acc=${pos.coords.accuracy}`);
+          })();
         }
         onFix(p, pos.coords.accuracy ?? 0);
       },
@@ -248,7 +307,7 @@ export default function WalkBoxScreen() {
       const deg = (Math.atan2(x, y) * 180) / Math.PI;
       headingRef.current = (deg + 360) % 360;
     });
-  }, [onFix, pickKm, maybeMarkWalkDone]);
+  }, [onFix, pickKm, maybeMarkWalkDone, mapKey, hasMapKey]);
 
   // 箭头角 = 目的地方位角 - 手机朝向（罗盘流驱动，弹簧过渡）
   useEffect(() => {
@@ -259,7 +318,10 @@ export default function WalkBoxScreen() {
       const cur = lastFixRef.current;
       const head = headingRef.current;
       if (dest && cur && head != null) {
-        const rel = (bearingDeg(cur, dest) - head + 540) % 360 - 180;
+        // ★ 2026-12-02 路网导航：有路线时指向下一航点（拐弯合规），无路线回退直线方位
+        const route = routeRef.current;
+        const target = route ? route.pts[Math.min(wpIdxRef.current, route.pts.length - 1)] : dest;
+        const rel = (bearingDeg(cur, target) - head + 540) % 360 - 180;
         Animated.spring(rot, { toValue: rel, friction: 8, tension: 60, useNativeDriver: true }).start();
       }
       raf = requestAnimationFrame(tick) as unknown as number;
@@ -292,15 +354,6 @@ export default function WalkBoxScreen() {
   }, []);
 
   const arrowSize = useMemo(() => theme.sp(46), []);
-
-  // 地图 key 从 Worker secret 远程读取，源码不存明文；失败自动回退 SVG 路线图。
-  const [mapKey, setMapKey] = useState('');
-  useEffect(() => {
-    let alive = true;
-    void getMapKey().then((k) => { if (alive) setMapKey(k); });
-    return () => { alive = false; };
-  }, []);
-  const hasMapKey = isRemoteMapKey(mapKey);
 
   const mapSource = useMemo(() => {
     const start = startRef.current ?? lastFixRef.current ?? { lat: 0, lon: 0 };
