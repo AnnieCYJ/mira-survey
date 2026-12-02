@@ -1024,14 +1024,31 @@ async function waitForEcgSince(since: number, timeoutMs: number): Promise<boolea
  *   ② JS 贴肤生理帧已静默 ≥ 12s（v59 白名单帧，摘戒后必然停）。
  * 任何一项拿不到（null / 0 / 查询异常）都返回 false，宁可慢也不误拒戴戒用户。
  */
-export function isDefinitelyNotWorn(): boolean {
+export async function isDefinitelyNotWorn(): Promise<boolean> {
   try {
     const st = RingBle.getState();
     if (st?.worn !== false) return false;
     const last = RingBle.getLastRealtimeFrameAt();
     const silentMs = last > 0 ? Date.now() - last : Number.POSITIVE_INFINITY;
-    const ok = silentMs >= 12_000;
-    console.log('[QuickCheck][not-worn] INSTANT CHECK worn=false frameSilentMs=' + (Number.isFinite(silentMs) ? Math.round(silentMs) : 'never') + ' → ' + (ok ? 'BLOCK' : 'PASS'));
+    if (silentMs < 12_000) return false;
+    // ★ 2026-12-02（真机根治）：worn=false + 有效帧静默 ≥12s 还不够拦——
+    //   FREE 态会话（戒指持续发 0 值帧、重拉流也不恢复）时有效帧永远静默，
+    //   但同一时间心率测量有真实值（75-76 实锤）→ 戒指明明在手上。
+    //   问原生「任意血氧帧」锚点：戒指还在发帧 → 放行让测量出证据；
+    //   完全静默（真摘下时戒指不发帧，v59 实锤）才真正拦截。
+    if (await RingBle.isSpo2StreamReceiving()) {
+      console.log('[QuickCheck][not-worn] INSTANT CHECK worn=false but spo2h frames still arriving (FREE-state stream) → PASS');
+      return false;
+    }
+    // ★ 2026-12-02 第二道防线（真机 19:48 实锤 BLOCK 误拒）：帧静默也可能是 PPG 被其他
+    //   测量/轮询占住（FREE 态 + worn 误判叠加）。只有「全静默」（无测量/无让出/无轮询/
+    //   90s 内无收尾与任何帧）才符合真摘下特征，才允许秒拦；任何活动迹象都放行。
+    if (!(await RingBle.isWearAllQuiet())) {
+      console.log('[QuickCheck][not-worn] INSTANT CHECK worn=false but device busy (measure/ppg/frames) → PASS');
+      return false;
+    }
+    const ok = true;
+    console.log('[QuickCheck][not-worn] INSTANT CHECK worn=false frameSilentMs=' + (Number.isFinite(silentMs) ? Math.round(silentMs) : 'never') + ' → BLOCK');
     return ok;
   } catch {
     return false;
@@ -1051,7 +1068,10 @@ function hasLiveRingEvidenceSince(started: number): boolean {
   } catch { /* 查询失败按无证据处理 */ }
   try {
     const lastFrame = RingBle.getLastRealtimeFrameAt();
-    if (Number.isFinite(lastFrame) && lastFrame >= started) {
+    // ★ 2026-12-02（真机 22:36 实锤）：PPG 一次只能跑一个检测，点体检瞬间可能正被
+    //   GSR 快检 / HR 采样 / 血压实测占住（45s 看门狗 + 20s 采样），实时帧会暂停几十秒——
+    //   开始前一分钟内的帧同样是「戴着」的证据（与上面 ECG 证据的 60s 宽容同口径）。
+    if (Number.isFinite(lastFrame) && lastFrame >= started - 60_000) {
       console.log('[QuickCheck][not-worn] LIVE EVIDENCE: realtime frame at ' + lastFrame + ' (started ' + started + ')');
       return true;
     }
@@ -1060,10 +1080,25 @@ function hasLiveRingEvidenceSince(started: number): boolean {
   return false;
 }
 
+/** ★ 2026-12-02：证据轮询等待——点体检瞬间 PPG 可能被 GSR/HR/血压占住（帧暂停数十秒），
+ *  旧实现 t≈0 就判「无现场证据」秒弹未佩戴。轮询等窗口期内帧/ECG 到达再判。 */
+async function waitForLiveRingEvidence(startedAt: number, maxMs: number): Promise<boolean> {
+  const deadline = Date.now() + maxMs;
+  while (Date.now() < deadline) {
+    if (hasLiveRingEvidenceSince(startedAt)) return true;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  return hasLiveRingEvidenceSince(startedAt);
+}
+
 export async function runQuickCheckSession(
   opts?: { onPhase?: (phase: QCSessionPhase) => void; mode?: QCSessionMode },
 ): Promise<{ ok: boolean; record?: QuickCheckRecord; reason?: string }> {
   const startedAt = Date.now();
+  // ★ 2026-12-02 兜底：会话自己拉起自动监测——若冷启动 connected 边沿漏触发导致实时流
+  //   没起（今晚真机实锤：spo2h 全程 0 帧、lastFrame=0），窗口内必无实时帧 → 秒弹「未佩戴」。
+  //   setAutoMonitor 幂等；原生已开时只是重复置位，无副作用。
+  try { RingBle.setAutoMonitor(true); } catch { /* 不阻断会话 */ }
   const onPhase = opts?.onPhase ?? (() => {});
   const fast = opts?.mode === 'fast';
   // ★ 2026-11-17：只有 Pro 且硬件支持时才跑心电/血糖阶段（基础版不出现这两段等待）。
@@ -1124,7 +1159,8 @@ export async function runQuickCheckSession(
     }
     onPhase('assemble');
     // ★ 2026-11-18(7)：本次一个都没测到（摘戒/接触不良）→ 不组装假报告，明确提示未佩戴。
-    if (!hasLiveRingEvidenceSince(startedAt)) return { ok: false, reason: 'not-worn' };
+    // ★ 2026-12-02：PPG 被占时帧会晚到（真机 4s 后恢复），轮询等最多 12s 再判
+    if (!(await waitForLiveRingEvidence(startedAt, 12_000))) return { ok: false, reason: 'not-worn' };
     return assembleQuickCheckFromRealtime({ since: startedAt });
   }
   // ★ 2026-11-18(3)（用户「完整体检为什么还要 3-5 分钟」）：完整档同样重排——
@@ -1199,6 +1235,7 @@ export async function runQuickCheckSession(
   // ⑤ 等到数据都回流了，才组装报告（现场补测值优先，当日已同步值兜底）
   onPhase('assemble');
   // ★ 2026-11-18(7)：本次一个都没测到（摘戒/接触不良）→ 不组装假报告，明确提示未佩戴。
-  if (!hasLiveRingEvidenceSince(startedAt)) return { ok: false, reason: 'not-worn' };
+  // ★ 2026-12-02：同上——完整档末尾也走轮询等待（现场补测都已跑过，最多再等 12s）
+  if (!(await waitForLiveRingEvidence(startedAt, 12_000))) return { ok: false, reason: 'not-worn' };
   return assembleQuickCheckFromRealtime({ since: startedAt });
 }

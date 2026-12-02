@@ -1441,6 +1441,14 @@ class NativeRingSource {
             // ★ 只要有 MAC 就补识别（connected 标志在冷启动 GATT 未完全 up 时可能为 false，
             //   而 detectProfile 读 MAC 表本身无副作用、随时可跑）
             if (!mac) return;
+            // ★ 2026-12-02（一键体检戴着弹「未佩戴」最后一环 · 冷启动实时流漏启动）：
+            //   同一冷启动场景（原生 Keepalive/闹钟早于 JS 连上）下，applyPatch 的
+            //   connected 边沿从未触发 → setAutoMonitor(true) 漏发 → 实时血氧流 /
+            //   快照轮询 / PPG 让出周期全不启动 → 一键体检「无现场证据」秒弹未佩戴、
+            //   worn 看门狗 null->false。11-30 PROFILE-FIX 只补了机型识别，这里补上
+            //   自动监测（幂等：原生 monitorOn 已 true 时重复置位无害）。
+            (VeepooNative as any)?.setAutoMonitor?.(true);
+            console.log('[PROFILE-FIX] 冷启动补发 setAutoMonitor(true)（实时流/快照轮询恢复）');
             const st = this.getState();
             const same = String(st.deviceId ?? '').trim().toUpperCase() === mac.toUpperCase();
             console.log(`[PROFILE-FIX] state.deviceId='${st.deviceId ?? '空'}' → ${same ? '一致，跳过补写' : '不一致，补写并重跑识别'}`);
@@ -8928,6 +8936,39 @@ class RingConnectionImpl {
 
   /** ★ 2026-11-18：最近一次收到原生实时生理帧的 JS 时刻（epoch ms，0=从未收到）。
    *  快检/体检入口据此复核佩戴状态：worn 是推断值会滞后，帧还在到就说明戒指仍戴着。 */
+  /**
+   * ★ 2026-12-02：原生「任意血氧帧到达」锚点（含 0 值 FREE 帧）。
+   * 与 getLastRealtimeFrameAt 的区别：后者只统计有效贴肤生理帧；
+   * 两者都旧 = 真摘下（戒指完全静默不发帧）；前者新鲜后者旧 = 流活着但会话坏（FREE 态），
+   * 一键体检入口此时不得拦截（放行让测量出证据，心率测量有值）。
+   */
+  async isSpo2StreamReceiving(): Promise<boolean> {
+    try {
+      if (Platform.OS !== 'android') return false;
+      const native = (NativeModules as any).VeepooRing;
+      if (!native?.getLastAnySpo2FrameAt) return false;
+      const t = Number(await native.getLastAnySpo2FrameAt());
+      return t > 0 && Date.now() - t < 15_000;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * ★ 2026-12-02：原生「全静默」判据——真摘下=一切安静（无测量/无让出/无轮询/
+   * 90s 内无测量收尾与任何血氧帧）。FREE 态坏会话必有活动迹象 → 不安静 → 放行。
+   */
+  async isWearAllQuiet(): Promise<boolean> {
+    try {
+      if (Platform.OS !== 'android') return false;
+      const native = (NativeModules as any).VeepooRing;
+      if (!native?.isWearAllQuiet) return false;
+      return Boolean(await native.isWearAllQuiet());
+    } catch {
+      return false;
+    }
+  }
+
   getLastRealtimeFrameAt(): number {
     return this.state.lastRealtimeFrameAt ?? 0;
   }
