@@ -1661,9 +1661,25 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
                     //   不 import 枚举类，避免不同 SDK 版本枚举常量差异导致编译失败。
                     val deviceStateName = try { data.deviceState?.name ?: "" } catch (_: Throwable) { "" }
                     if (deviceStateName == "UNPASS_WEAR") {
-                        setWorn(false, "deviceState=UNPASS_WEAR")
-                        // 佩戴不通过时的血氧/心率是接触性脏值，不上报（源头拦截）
-                        return
+                        // ★ 2026-12-02（用户：明明戴着戒指、一键体检却秒弹「未佩戴戒指」）：
+                        //   真机实证（12-02 18:53 logcat）：deviceState 长期 UNPASS_WEAR，但 spo2=96-99
+                        //   有效值逐秒回传——设备佩戴位误报（松动/手指姿势/温度等），接触其实存在。
+                        //   旧逻辑一律 setWorn(false)+return → worn 永久 false、连续帧全被源头丢弃、
+                        //   JS lastRealtimeFrameAt 停更 → 「worn=false 且帧静默>=12s」成立 →
+                        //   点一键体检秒弹「未佩戴」，且永不自愈（设置页只显示 BLE 已连接，用户无法理解）。
+                        //   新口径（与 v59「有效生理帧=佩戴证据」一致）：spo2>0 的 UNPASS_WEAR 帧
+                        //   视为「在传且贴肤」——刷新帧锚点 + 正向自愈 worn=true；值继续走 JS physioValid
+                        //   闸门，脏值进不了库。spo2<=0 的 UNPASS_WEAR 帧维持旧逻辑（判脱手+丢弃），
+                        //   摘戒防护不回退（v59 真机：摘戒后 0 帧）。
+                        if (spo2 > 0) {
+                            lastAnySpo2FrameAt = ts
+                            if (worn != true) setWorn(true, "valid spo2=$spo2 (deviceState=UNPASS_WEAR)")
+                            // 不 return：继续走下方心率带出与 emit，值由 JS physioValid 把关
+                        } else {
+                            setWorn(false, "deviceState=UNPASS_WEAR")
+                            // 佩戴不通过且无有效读数：血氧/心率是接触性脏值，不上报（源头拦截）
+                            return
+                        }
                     }
                     // ★ 2026-11-18：任何血氧帧到达都刷新「帧锚点」（含 value=0 的帧），
                     //   这是判脱手的唯一依据。注意必须放在 UNPASS_WEAR return 之后——

@@ -28,6 +28,20 @@ const POOL: MicroTask[] = [
 ];
 
 const DONE_KEY = 'microtask_done'; // 值 = 'yyyy-mm-dd'，当天已完成
+const WALK_DONE_KEY = 'walktask_done'; // 值 = 'yyyy-mm-dd'，当天真实走路已达标
+
+/**
+ * ★ 2026-12-02（用户）：「饭后走 5 分钟」这类走路任务，没真走不能标已完成。
+ * 走路任务不接受点卡面手动打卡，完成只由运动盲盒的真实定位轨迹驱动。
+ */
+export const WALK_TASK_IDS = new Set(['walk5', 'nosound']);
+/** 「饭后走 5 分钟」达标口径：累计距离 ≥ 400m 且用时 ≥ 5 分钟，两个条件同时满足。
+ *  静止抖动已被 BlindBox 的 >5m 步进过滤；单靠距离或单靠时间都不算（坐车 5 分钟 ≠ 走了）。 */
+export const WALK_DONE_MIN_M = 400;
+export const WALK_DONE_MIN_SEC = 300;
+export function walkSessionQualifies(meters: number, seconds: number): boolean {
+  return meters >= WALK_DONE_MIN_M && seconds >= WALK_DONE_MIN_SEC;
+}
 
 /** 当天日期字符串（本地时区） */
 export function todayKey(d = new Date()): string {
@@ -47,9 +61,20 @@ export async function isTodayDone(): Promise<boolean> {
   return v === todayKey();
 }
 
-/** 切换今日完成状态，返回切换后的状态 */
+/** 切换今日完成状态，返回切换后的状态（仅供非走路任务手动打卡使用） */
 export async function toggleTodayDone(): Promise<boolean> {
   const done = await isTodayDone();
   await prefs.setItem(DONE_KEY, done ? '' : todayKey());
   return !done;
+}
+
+/** 今日是否真实走过（由运动盲盒在累计距离达标后写入） */
+export async function isWalkDone(): Promise<boolean> {
+  const v = await prefs.getItem(WALK_DONE_KEY);
+  return v === todayKey();
+}
+
+/** 运动盲盒真实走够距离后写入当天日期（幂等；跨天自然失效） */
+export async function markWalkDone(): Promise<void> {
+  await prefs.setItem(WALK_DONE_KEY, todayKey());
 }

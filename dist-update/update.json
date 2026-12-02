@@ -1,9 +1,9 @@
 {
-  "versionCode": 178,
-  "versionName": "1.6.26",
-  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.26-pro-20261201.apk",
-  "sizeBytes": 101186273,
-  "sha256": "bbb6e32aade34bd3c3501c38080532b8b96420196ea0f5f3c1d598133e298c77",
-  "notes": "v178/1.6.26：每日热量目标可改（按身高体重推算+手动设置+恢复自动）、菜品成分库87项校准（烤鸭等拍照识别按库折算）、手动选菜扩到39项、AI识别克数推理、餐食分析卡排版精简（菜名大千卡小）、运动盲盒配图换新、拍照显示黑图修复。",
-  "releasedAt": "2026-12-01T13:32:20.764Z"
+  "versionCode": 181,
+  "versionName": "1.6.29",
+  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.29-pro-20261202.apk",
+  "sizeBytes": 99266887,
+  "sha256": "4aa48c72ad0500f6e3134554d241ec71bbe5ad88473a7a8e22600c1989242187",
+  "notes": "新增 · 行动页全新排版：深蓝底、倾斜主视觉卡、分类筛选与横滑工具卡\n新增 · 每日一件小事按任务换图换入口：走路进运动盲盒、睡眠进呼吸、饮食进记录、情绪进调节\n新增 · 走路完成只认真走：累计 400 米且用时满 5 分钟才算完成，点卡面不再误打卡\n优化 · 行动页间距与底部留白收紧，工具卡更贴近底栏",
+  "releasedAt": "2026-12-02T10:39:59.343Z"
 }

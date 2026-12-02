@@ -98,6 +98,26 @@ export async function checkAppUpdate(): Promise<UpdateCheckResult> {
   };
 }
 
+/**
+ * 版本说明分点解析：清单 notes 用「分类 · 正文」逐行书写，
+ *   - 有分类前缀 → 渲染为带色标的分点（新增 / 优化 / 修复）
+ *   - 无前缀的旧格式长句 → 原样单条显示，向后兼容
+ */
+export type ReleaseNote = { kind: '新增' | '优化' | '修复' | ''; text: string };
+
+export function parseReleaseNotes(notes?: string): ReleaseNote[] {
+  if (!notes) return [];
+  return String(notes)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const m = line.match(/^(新增|优化|修复)\s*[·:：]\s*(.+)$/);
+      if (m) return { kind: m[1] as ReleaseNote['kind'], text: m[2] };
+      return { kind: '' as const, text: line };
+    });
+}
+
 /** 体积友好展示 */
 export function formatApkSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '';

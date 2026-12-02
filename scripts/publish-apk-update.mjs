@@ -22,9 +22,14 @@
  *   # 正式发布（清单写进 Worker public 目录，APK 上传到对象存储）
  *   node scripts/publish-apk-update.mjs \
  *     --apk-url https://<你的对象存储>/mira-app-1.1.0-2.apk \
- *     --notes "回填通路修复 + 设置页检查更新" \
+ *     --notes "新增 · 每日热量目标可自定：按身高体重推算，也能手动设定
+修复 · 拍照后预览与分析卡出现黑图" \
  *     --deploy-manifest
  *   cd ../mira-ring-sync && npx wrangler deploy
+ *
+ *   ★ 版本说明写法（App 设置页会分点渲染）：一行一条，动词开头，按
+ *     「新增 ·」「优化 ·」「修复 ·」分类，只写用户能感知的变化；
+ *     无前缀的行会原样显示，兼容旧格式。
  *
  * 版本号：脚本会校验 src/version.ts 与 android/app/build.gradle 一致，不一致直接报错。
  * 每发一版，把两处 versionCode 一起 +1（Android 覆盖安装要求单调递增），versionName 可不变。

@@ -21,7 +21,7 @@ import { useDeviceModel } from '../config/deviceModel';
 import { APP_VERSION_LABEL, APP_VERSION_TAG, APP_VERSION_CODE, APP_VERSION_NAME } from '../version';
 import { healthStore } from '../data/healthStore';
 // ★ 2026-11-09：App 内检查更新（版本清单 → 系统浏览器下载 APK → 系统安装器）
-import { checkAppUpdate, openApkDownload, downloadAndInstallApk, formatApkSize, type AppUpdateInfo } from '../data/appUpdate';
+import { checkAppUpdate, openApkDownload, downloadAndInstallApk, formatApkSize, parseReleaseNotes, type AppUpdateInfo } from '../data/appUpdate';
 // ★ Phase 1/2：上传成功后重拉规律摘要
 import { syncPatterns } from '../ai/cloudPatterns';
 // ★ 2026-11-26：首页背景图选择（设置页点选 → 首页即时换图）
@@ -771,7 +771,19 @@ export default function SettingsScreen() {
                     <Text style={styles.updateTitle}>
                       新版本 v{updateInfo.versionName} · {formatApkSize(updateInfo.sizeBytes) || 'APK'}
                     </Text>
-                    {updateInfo.notes ? <Text style={styles.updateNotes}>{updateInfo.notes}</Text> : null}
+                    {updateInfo.notes ? (
+                      <View style={styles.releaseNotes}>
+                        {parseReleaseNotes(updateInfo.notes).map((n, i) => (
+                          <View key={i} style={styles.releaseRow}>
+                            <View style={[styles.releaseDot, n.kind === '新增' ? styles.releaseDotNew : n.kind === '修复' ? styles.releaseDotFix : styles.releaseDotOpt]} />
+                            <Text style={styles.releaseText}>
+                              {n.kind ? <Text style={[styles.releaseKind, n.kind === '新增' ? styles.kindNew : n.kind === '修复' ? styles.kindFix : styles.kindOpt]}>{n.kind} </Text> : null}
+                              {n.text}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
                     {downloading ? (
                       <View style={styles.updateProgressWrap}>
                         <View style={styles.updateProgressTrack}>
@@ -985,6 +997,18 @@ const styles = StyleSheet.create({
     color: theme.colors.textSub,
     lineHeight: theme.fontSize.sm * 1.5,
   },
+  // 版本说明：分类圆点 + 一行一条（新增/优化/修复）
+  releaseNotes: { gap: theme.sp(2) },
+  releaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.sp(2) },
+  releaseDot: { width: theme.fs(5), height: theme.fs(5), borderRadius: theme.fs(3), marginTop: theme.fs(3.5) },
+  releaseDotNew: { backgroundColor: theme.colors.accentGreenText },
+  releaseDotOpt: { backgroundColor: theme.colors.accentText },
+  releaseDotFix: { backgroundColor: theme.colors.warn },
+  releaseText: { flex: 1, fontSize: theme.fontSize.sm, color: theme.colors.textBody, lineHeight: theme.fontSize.sm * 1.5 },
+  releaseKind: { fontWeight: theme.weight.semibold as any },
+  kindNew: { color: theme.colors.accentGreenText },
+  kindOpt: { color: theme.colors.accentText },
+  kindFix: { color: theme.colors.warn },
   updateBtn: {
     alignItems: 'center',
     justifyContent: 'center',

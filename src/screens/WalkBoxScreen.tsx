@@ -24,11 +24,16 @@ import {
   View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, Image,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { WebView } from 'react-native-webview';
 import Geolocation from '@react-native-community/geolocation';
 import { Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
+import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
+import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
+import { getMapKey, isRemoteMapKey } from '../lib/mapKeyRemote';
+import type { LatLon } from '../lib/geoCoordinate';
 
 /* ── 几何工具：haversine 距离 / direct 落点 / 方位角（WGS84 球近似，散步精度足够）── */
 const R_EARTH = 6371008.8;
@@ -66,7 +71,7 @@ function bearingDeg(a: { lat: number; lon: number }, b: { lat: number; lon: numb
 const ARRIVE_M = 30;
 const DIST_OPTS = [1, 2, 3, 5]; // km
 
-type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'denied';
+type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'map' | 'denied';
 
 function fmtBig(m: number) {
   return m >= 1000 ? (m / 1000).toFixed(2) : String(Math.round(m));
@@ -87,8 +92,14 @@ export default function WalkBoxScreen() {
 
   // 盲盒状态
   const destRef = useRef<{ lat: number; lon: number } | null>(null);
+  // 行程地图：出发点 + 逐点记录的真实轨迹（WGS84，展示时再转 GCJ-02）
+  const startRef = useRef<LatLon | null>(null);
+  const pathRef = useRef<LatLon[]>([]);
+  const resultPhaseRef = useRef<'arrived' | 'quit'>('arrived');
   const [remainM, setRemainM] = useState(0);
   const [walkedM, setWalkedM] = useState(0);
+  const walkedRef = useRef(0); // 实时累计距离（ref：供距离+用时双条件校验，避免 setState updater 里读旧值）
+  const walkDoneMarkedRef = useRef(false); // 本次行程是否已写过「今日走路完成」，避免每次定位重复写
   const [targetM, setTargetM] = useState(0);
   const [revealName, setRevealName] = useState<string | null>(null);
   const [revealSub, setRevealSub] = useState<string | null>(null);
@@ -137,6 +148,16 @@ export default function WalkBoxScreen() {
     }
   }, []);
 
+  /** 距离 + 用时双条件都达标才写「今日走路完成」（走够 400m 且满 5 分钟） */
+  const maybeMarkWalkDone = useCallback(() => {
+    if (walkDoneMarkedRef.current) return;
+    const sec = startTsRef.current ? Math.floor((Date.now() - startTsRef.current) / 1000) : 0;
+    if (walkSessionQualifies(walkedRef.current, sec)) {
+      walkDoneMarkedRef.current = true;
+      void markWalkDone().catch(() => {});
+    }
+  }, []);
+
   /** 每个定位点：累计已走 + 更新剩余 + 到达判定（首点在 start 里先落盲盒） */
   const onFix = useCallback((p: { lat: number; lon: number }, acc: number) => {
     const dest = destRef.current;
@@ -145,17 +166,25 @@ export default function WalkBoxScreen() {
     const prev = lastFixRef.current;
     if (prev && acc > 0 && acc <= 50) {
       const step = haversine(prev, p);
-      if (step > 5 && step < 200) setWalkedM((w) => w + step);
+      if (step > 5 && step < 200) {
+        walkedRef.current += step;
+        setWalkedM(walkedRef.current);
+        // 距离 + 用时双条件校验（只走够距离但没满 5 分钟，不会标完成）
+        maybeMarkWalkDone();
+        // 同一批点既用于里程累计，也用于终屏地图的轨迹折线
+        pathRef.current.push(p);
+      }
     }
     lastFixRef.current = p;
     const remain = haversine(p, dest);
     setRemainM(remain);
     if (remain <= ARRIVE_M) {
       stopAll();
+      resultPhaseRef.current = 'arrived';
       setPhase('arrived');
       void revealDestination(dest);
     }
-  }, [revealDestination, stopAll]);
+  }, [revealDestination, stopAll, maybeMarkWalkDone]);
 
   const start = useCallback(async () => {
     setLocErr(null);
@@ -168,6 +197,10 @@ export default function WalkBoxScreen() {
     // 重置状态后先进「等待定位」态：首点到了才落盲盒（阻塞式 getCurrentPositionAsync 在室内冷启动会挂死）
     destRef.current = null;
     lastFixRef.current = null;
+    startRef.current = null;
+    pathRef.current = [];
+    walkedRef.current = 0;
+    walkDoneMarkedRef.current = false;
     setRemainM(0);
     setWalkedM(0);
     setElapsed(0);
@@ -184,6 +217,8 @@ export default function WalkBoxScreen() {
           const meters = pickKm * 1000;
           const dir = Math.random() * 360;
           destRef.current = destinationPoint(p.lat, p.lon, dir, meters);
+          startRef.current = p;
+          pathRef.current = [p];
           setTargetM(meters);
           setRemainM(meters);
           lastFixRef.current = p;
@@ -193,6 +228,8 @@ export default function WalkBoxScreen() {
           if (!timerRef.current) {
             timerRef.current = setInterval(() => {
               setElapsed(Math.floor((Date.now() - startTsRef.current) / 1000));
+              // 走够距离后原地等满 5 分钟也需触发完成校验
+              maybeMarkWalkDone();
             }, 1000);
           }
           console.log(`[WalkBox] planted ${meters}m dir=${dir.toFixed(0)}° @ ${p.lat.toFixed(4)},${p.lon.toFixed(4)} acc=${pos.coords.accuracy}`);
@@ -211,7 +248,7 @@ export default function WalkBoxScreen() {
       const deg = (Math.atan2(x, y) * 180) / Math.PI;
       headingRef.current = (deg + 360) % 360;
     });
-  }, [onFix, pickKm]);
+  }, [onFix, pickKm, maybeMarkWalkDone]);
 
   // 箭头角 = 目的地方位角 - 手机朝向（罗盘流驱动，弹簧过渡）
   useEffect(() => {
@@ -234,6 +271,7 @@ export default function WalkBoxScreen() {
   /** 「今天就到这里」：停流 + 揭晓（没走到也揭晓，过程同样值得留念） */
   const giveUp = useCallback(() => {
     stopAll();
+    resultPhaseRef.current = 'quit';
     setPhase('quit');
     const dest = destRef.current;
     if (dest) void revealDestination(dest);
@@ -254,6 +292,31 @@ export default function WalkBoxScreen() {
   }, []);
 
   const arrowSize = useMemo(() => theme.sp(46), []);
+
+  // 地图 key 从 Worker secret 远程读取，源码不存明文；失败自动回退 SVG 路线图。
+  const [mapKey, setMapKey] = useState('');
+  useEffect(() => {
+    let alive = true;
+    void getMapKey().then((k) => { if (alive) setMapKey(k); });
+    return () => { alive = false; };
+  }, []);
+  const hasMapKey = isRemoteMapKey(mapKey);
+
+  const mapSource = useMemo(() => {
+    const start = startRef.current ?? lastFixRef.current ?? { lat: 0, lon: 0 };
+    const dest = destRef.current ?? start;
+    const path = pathRef.current.length > 0 ? pathRef.current : [start, dest];
+    return buildWalkBoxMapSource({
+      start,
+      dest,
+      path,
+      revealName: revealName ?? revealSub ?? '目的地',
+      mapKey,
+    });
+  }, [phase, revealName, revealSub, mapKey]);
+
+  const openMap = useCallback(() => setPhase('map'), []);
+  const closeMap = useCallback(() => setPhase(resultPhaseRef.current), []);
 
   return (
     <View style={styles.page}>
@@ -336,12 +399,53 @@ export default function WalkBoxScreen() {
             ) : null}
           </View>
           <Text style={styles.note}>{phase === 'arrived' ? '走到才算数，这次是完整的一程。' : '没走到也值得记录——路上看到的比终点更多。'}</Text>
+          <TouchableOpacity style={styles.ghostMap} onPress={openMap}>
+            <Text style={styles.ghostMapTxt}>查看这一程地图</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.primary} onPress={start}>
             <Text style={styles.primaryTxt}>再抽一个</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={backToSetup}>
             <Text style={styles.link}>换个距离</Text>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {phase === 'map' && (
+        <View style={StyleSheet.absoluteFill}>
+          <WebView
+            source={mapSource}
+            style={StyleSheet.absoluteFill}
+            javaScriptEnabled
+            domStorageEnabled
+            originWhitelist={['*']}
+          />
+          <View style={styles.mapTop}>
+            <TouchableOpacity style={styles.mapBack} onPress={closeMap}>
+              <Text style={styles.mapBackTxt}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.mapTitle}>这一程</Text>
+          </View>
+          <View style={styles.mapCard}>
+            <Text style={styles.mapHead}>{resultPhaseRef.current === 'arrived' ? '走到了' : '今天就到这里'} · {revealName ?? revealSub ?? '目的地'}</Text>
+            <Text style={styles.mapSub}>出发 → 目的地，下面是你实际走过的路。</Text>
+            {!hasMapKey ? (
+              <Text style={styles.mapSub}>示意路线 · 未取到底图配置，仍可看到起终点与走过的路</Text>
+            ) : null}
+            <View style={styles.statRow}>
+              <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(walkedM)}</Text><Text style={styles.statLabel}>已走 {walkedM >= 1000 ? 'km' : 'm'}</Text></View>
+              <View style={styles.stat}><Text style={styles.statNum}>{fmtClock(elapsed)}</Text><Text style={styles.statLabel}>用时</Text></View>
+              <View style={styles.stat}><Text style={styles.statNum}>{String(targetM / 1000)}</Text><Text style={styles.statLabel}>盲盒距离 km</Text></View>
+            </View>
+            <View style={styles.mapActions}>
+              <TouchableOpacity style={styles.mapGhost} onPress={backToSetup}>
+                <Text style={styles.mapGhostTxt}>换个距离</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.primarySmall} onPress={start}>
+                <Text style={styles.primaryTxt}>再抽一个</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       )}
 
@@ -463,5 +567,58 @@ const styles = StyleSheet.create({
     fontWeight: theme.weight.semibold as any,
     color: theme.colors.textWhite,
     textAlign: 'center',
+  },
+  /* ── 行程地图终屏 ── */
+  ghostMap: {
+    marginTop: theme.sp(3),
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.ui.white30,
+    paddingHorizontal: theme.sp(7),
+    paddingVertical: theme.sp(2.5),
+  },
+  ghostMapTxt: { color: theme.colors.textWhite80, fontSize: theme.fontSize.card },
+  mapTop: {
+    position: 'absolute', top: 58, left: 24, right: 24,
+    flexDirection: 'row', alignItems: 'center',
+  },
+  mapBack: {
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: theme.colors.cardBg,
+    borderWidth: 1, borderColor: theme.colors.ui.white22,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  mapBackTxt: { color: theme.colors.textWhite, fontSize: 24, lineHeight: 26, marginTop: -2 },
+  mapTitle: {
+    marginLeft: 14, color: theme.colors.textWhite,
+    fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any,
+  },
+  mapCard: {
+    position: 'absolute', left: 20, right: 20, bottom: 20,
+    borderRadius: theme.radius.card,
+    backgroundColor: '#0A294F',
+    borderWidth: 1, borderColor: theme.colors.ui.white22,
+    paddingHorizontal: theme.sp(5), paddingVertical: theme.sp(4),
+  },
+  mapHead: {
+    color: theme.colors.textWhite,
+    fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any,
+  },
+  mapSub: {
+    color: theme.colors.textWhite80,
+    fontSize: theme.fontSize.sm, marginTop: theme.sp(1.5), lineHeight: theme.sp(5),
+  },
+  mapActions: { flexDirection: 'row', gap: theme.sp(3), marginTop: theme.sp(5) },
+  mapGhost: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    borderWidth: 1, borderColor: theme.colors.ui.white30,
+    paddingVertical: theme.sp(3),
+  },
+  mapGhostTxt: { color: theme.colors.textWhite80, fontSize: theme.fontSize.card },
+  primarySmall: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#FFFFFF', borderRadius: theme.radius.pill,
+    paddingVertical: theme.sp(3),
   },
 });
