@@ -1,7 +1,10 @@
 package com.miraringfashion.app
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+
+import androidx.core.view.WindowCompat
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -17,6 +20,19 @@ class MainActivity : ReactActivity() {
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
     super.onCreate(null)
+
+    // ★ 2026-12-02（用户：「首页最下面有一条白边，不是全屏的」）真因修复：
+    //   窗口从未开启 edge-to-edge——内容止步于手势条上方 48px，该区域露出
+    //   Theme.AppCompat.Light 默认白色导航栏底色（或其它 App 残留色），
+    //   与海面背景硬割裂。JS 侧（根渐变 absoluteFill / StatusBar translucent /
+    //   各页 useSafeAreaInsets）本就按沉浸式设计，这里补上原生缺口：
+    //   1) setDecorFitsSystemWindows(false)：内容延伸到状态栏与手势条背后；
+    //   2) 状态栏/导航栏颜色透明：露出根渐变与页面自身背景。
+    //   JS 侧 insets.bottom 随之从 0 变为 48px，SafeAreaProvider 自动下发，
+    //   悬浮 tab 栏与各页贴底元素已按 insets.bottom 适配。
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    window.statusBarColor = Color.TRANSPARENT
+    window.navigationBarColor = Color.TRANSPARENT
   }
 
   /**
@@ -43,12 +59,12 @@ class MainActivity : ReactActivity() {
   /**
     * Align the back button behavior with Android S
     * where moving root activities to background instead of finishing activities.
-    * @see <a href="https://developer.android.com/reference/android/app/Activity#onBackPressed()">onBackPressed</a>
+    * @see <a href="https://developer.android.com/reference/android/app/Activity#onBackPressed()">onBackPressed()</a>
     */
   override fun invokeDefaultOnBackPressed() {
       if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
           if (!moveTaskToBack(false)) {
-              // For non-root activities, use the default implementation to finish them.
+              // For non-root activities, use the default implementation to finish activities.
               super.invokeDefaultOnBackPressed()
           }
           return

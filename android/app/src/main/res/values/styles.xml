@@ -4,7 +4,12 @@
     <item name="android:editTextStyle">@style/ResetEditText</item>
     <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
     <item name="colorPrimary">@color/colorPrimary</item>
-    <item name="android:statusBarColor">#ffffff</item>
+    <!-- ★ 2026-12-02：状态栏/导航栏透明（edge-to-edge 配套，MainActivity 里同样有代码级设置）。
+         原状态栏 #ffffff 会造成窗口层白底闪烁；导航栏默认 Light 白色正是首页底部白边的来源。 -->
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
   </style>
   <style name="ResetEditText" parent="@android:style/Widget.EditText">
     <item name="android:padding">0dp</item>

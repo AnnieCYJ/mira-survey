@@ -60,7 +60,11 @@ function TabItem({ route, focused, onPress }: { route: any; focused: boolean; on
 export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   // ★ 2026-11-28：恢复「工具」tab 后仍隐藏右侧 LumaMira AI / bot 按钮；4 个 tab 居中
   // ★ 2026-11-03（用户：tab 不用那么低，稍微往上一点点）：4 → 10 —— 悬浮 tab 胶囊略上浮、底部留白更多。
-  const marginBottom = 10;
+  // ★ 2026-12-02（edge-to-edge 配套）：窗口开启沉浸式后 insets.bottom = 手势条高度（约 48px）。
+  //   胶囊必须整体抬到手势条区之上，否则与系统手势指示条重叠；
+  //   insets.bottom + 10 与旧版视觉位置一致（旧版 bottom:0 锚在手势条上方）。
+  const insets = useSafeAreaInsets();
+  const marginBottom = Math.max(10, insets.bottom + 10);
 
   const handlePress = (route: any, focused: boolean) => {
     const event = navigation.emit({
