@@ -272,19 +272,19 @@ export default function WalkBoxScreen() {
             let route: WalkRoute | null = null;
             let poi: WalkPoi | null = null;
             let lastPoi: WalkPoi | null = null; // 搜到但路线没过的最近一个 POI（直线兜底用）
-            if (hasMapKey) {
-              for (let i = 0; i < 4 && !route; i++) {
-                const dir = Math.random() * 360;
-                const cand = destinationPoint(p.lat, p.lon, dir, meters);
-                // ★ 2026-12-02 目的地=真实地点：候选落点周边搜店/公园，搜到再按它要步行路线
-                const poiCand = await fetchNearbyPoi(p, cand, meters, mapKey);
-                if (poiCand) lastPoi = poiCand;
-                const aim = poiCand ?? cand;
-                const r = await fetchWalkingRoute(p, aim, mapKey);
-                if (r && r.distM >= meters * 0.6 && r.distM <= meters * 1.9) {
-                  route = r;
-                  poi = poiCand;
-                }
+            // ★ 2026-12-03：POI/路线改走自有 BFF，key 只在 Worker secret。
+            //   hasMapKey 只管地图 WebView 那块，不再门槛这里（后端有 key）。
+            for (let i = 0; i < 4 && !route; i++) {
+              const dir = Math.random() * 360;
+              const cand = destinationPoint(p.lat, p.lon, dir, meters);
+              // 候选落点周边搜店/公园（走 BFF），搜到再按它要步行路线
+              const poiCand = await fetchNearbyPoi(p, cand, meters);
+              if (poiCand) lastPoi = poiCand;
+              const aim = poiCand ?? cand;
+              const r = await fetchWalkingRoute(p, aim);
+              if (r && r.distM >= meters * 0.6 && r.distM <= meters * 1.9) {
+                route = r;
+                poi = poiCand;
               }
             }
             if (route) {
@@ -339,7 +339,7 @@ export default function WalkBoxScreen() {
       const deg = (Math.atan2(x, y) * 180) / Math.PI;
       headingRef.current = (deg + 360) % 360;
     });
-  }, [onFix, pickKm, maybeMarkWalkDone, mapKey, hasMapKey]);
+  }, [onFix, pickKm, maybeMarkWalkDone]);
 
   // 箭头角 = 目的地方位角 - 手机朝向（罗盘流驱动，弹簧过渡）
   useEffect(() => {

@@ -18,6 +18,7 @@
  */
 
 import { readPoiCache, writePoiCache } from './walkPoiCache';
+import { bffWalkPoi } from './walkBff';
 
 export type WalkPoi = {
   lat: number;
@@ -64,8 +65,9 @@ function pickBest(
   let best: WalkPoi | null = null;
   let bestScore = Infinity;
   for (const p of data) {
-    const lat = p?.location?.lat;
-    const lon = p?.location?.lng ?? p?.location?.lon;
+    // 兼容两种来源：BFF 返回扁平 {lat,lon}（已转 WGS84）；旧本地缓存是腾讯原始 {location:{lat,lng}}（GCJ-02）
+    const lat = p?.lat ?? p?.location?.lat;
+    const lon = p?.lon ?? p?.location?.lng ?? p?.location?.lon;
     const title: string = p?.title ? cleanTitle(String(p.title)) : '';
     if (!lat || !lon || !title) continue;
     if (BAD_TITLE_HINTS.some((b) => title.includes(b))) continue;
@@ -93,54 +95,45 @@ export async function fetchNearbyPoi(
   origin: { lat: number; lon: number },
   cand: { lat: number; lon: number },
   targetM: number,
-  key: string,
+  _legacyKey?: string, // 兼容旧调用；key 已挪到 Worker secret，此参数忽略
 ): Promise<WalkPoi | null> {
-  if (!key) return null;
   // 距离带宽：太近失去散步意义，太远偏离档位预期
   const minM = Math.max(200, targetM * 0.45);
   const maxM = targetM * 2.2;
-  // 每次换一个品类；最多在线搜 2 次（缓存命中不消耗配额）
   const offset = Math.floor(Math.random() * POI_KEYWORDS.length);
-  let onlineTries = 0;
+  const keywords = [0, 1, 2].map((i) => POI_KEYWORDS[(offset + i) % POI_KEYWORDS.length]);
 
-  for (let i = 0; i < 3; i++) {
-    const kw = POI_KEYWORDS[(offset + i) % POI_KEYWORDS.length];
-
-    // ① 缓存优先：同一出发点网格 + 同一关键词，7 天内直接复用
-    let data: any[] | null = await readPoiCache(origin.lat, origin.lon, kw);
-    if (data) {
-      console.log(`[WalkPoi] cache HIT kw="${kw}" origin=${origin.lat.toFixed(3)},${origin.lon.toFixed(3)} n=${data.length}`);
+  // ① 本地二级缓存：命中就直接挑，零网络
+  const pools: any[][] = [];
+  const missing: string[] = [];
+  for (const kw of keywords) {
+    const cached = await readPoiCache(origin.lat, origin.lon, kw);
+    if (cached && cached.length) {
+      pools.push(cached);
+      console.log(`[WalkPoi] local cache HIT kw="${kw}" n=${cached.length}`);
     } else {
-      // 在线次数用尽后，仍继续检查后续关键词是否已有缓存
-      if (onlineTries >= MAX_ONLINE_TRIES) continue;
-      onlineTries++;
-      try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 6000);
-        const url =
-          `https://apis.map.qq.com/ws/place/v1/search?keyword=${encodeURIComponent(kw)}` +
-          `&boundary=near(${cand.lat},${cand.lon},800,1)&page_size=10&orderby=_distance&key=${key}`;
-        const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(t);
-        const j: any = await res.json();
-        if (j?.status !== 0 || !Array.isArray(j?.data)) {
-          // status=121 每日配额用尽 / 110 请求来源未授权 / 200 无有效数据
-          // 关键：失败响应绝不写缓存，避免把限额/错误状态固化 7 天
-          console.log(`[WalkPoi] search "${kw}" status=${j?.status} msg=${j?.message ?? ''} (try ${onlineTries}/${MAX_ONLINE_TRIES})`);
-          continue;
-        }
-        console.log(`[WalkPoi] api OK kw="${kw}" n=${j.data.length} (try ${onlineTries}/${MAX_ONLINE_TRIES})`);
-        data = j.data;
-        // 成功才落缓存（异步写，不阻塞主流程）
-        void writePoiCache(origin.lat, origin.lon, kw, j.data);
-      } catch {
-        console.log(`[WalkPoi] search "${kw}" network fail (try ${onlineTries}/${MAX_ONLINE_TRIES})`);
-        continue;
-      }
+      missing.push(kw);
     }
+  }
 
-    if (!data || !Array.isArray(data)) continue;
-    const best = pickBest(data, origin, targetM, minM, maxM);
+  // ② 未命中的关键词一次性交给 BFF（后端有服务端缓存 + 每日限流，不暴露 key）
+  if (missing.length) {
+    const results = await bffWalkPoi(origin, cand, missing);
+    if (results) {
+      for (const r of results) {
+        if (!Array.isArray(r.data) || !r.data.length) continue;
+        pools.push(r.data);
+        void writePoiCache(origin.lat, origin.lon, r.keyword, r.data);
+      }
+      if (!results.length) console.log('[WalkPoi] BFF returned no POI (quota/network)');
+    } else {
+      console.log('[WalkPoi] BFF unavailable');
+    }
+  }
+
+  // ③ 从所有池子里挑最贴近目标档位的一个
+  for (const pool of pools) {
+    const best = pickBest(pool, origin, targetM, minM, maxM);
     if (best) return best;
   }
   return null;
