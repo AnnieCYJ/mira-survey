@@ -156,6 +156,8 @@ export default function FoodScanScreen() {
   /* ★ 2026-12-03（用户「拍照不丝滑」提速）：压缩完成后即后台预读 base64，
    *   点 ✓ 时直接复用，省掉「确认 → 读文件」这段串行等待（无损提速，识别输入完全相同）。 */
   const b64CacheRef = useRef<{ uri: string; p: Promise<string> } | null>(null);
+  /** 拍照代次：后台压缩完成时比对，防止重拍后旧图缓存串到新图 */
+  const shotGenRef = useRef(0);
   const [scanning, setScanning] = useState(false);
   /** ★ 2026-12-01（用户）：拍完照的全屏预览态（✕ 重拍 / ✓ 记录），确认前不做任何识别 */
   const [previewing, setPreviewing] = useState(false);
@@ -380,6 +382,8 @@ export default function FoodScanScreen() {
       const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.6, base64: false, exif: false });
       if (res.canceled || !res.assets?.[0]) return;
       /* ★ v6：相册选图与拍照同一条管线 —— 照片先进全屏预览、内联识别指示，结果卡无缝接上 */
+      shotGenRef.current += 1; // 使拍照路径的后台压缩失效，防止串图
+      b64CacheRef.current = null;
       setPhotoUri(res.assets[0].uri);
       b64CacheRef.current = {
         uri: res.assets[0].uri,
@@ -395,32 +399,43 @@ export default function FoodScanScreen() {
     }
   }, [recognizeFromUri]);
 
-  /* 应用内相机快门回调：压图 → 关相机 → 全屏预览。压缩原因见历史注释（2026-11-03 识别提速）。 */
+  /* 应用内相机快门回调 —— ★ 2026-12-03（用户：「点击拍照的这一下要很快进入对勾叉界面」）
+   *  旧链路：快门 → 等 1600px 压缩 → 关相机 → 预览（用户感到"反应一下"）。
+   *  新链路：快门 → 立即关相机进预览（原图先用，取景已按 quality 0.6 出片）→
+   *          压缩/base64 全在后台，压完静默把预览换成压缩图。
+   *  风险兜底：华为原图曾显示全黑 → 预览若失败自动回退到压缩图（见 PhotoPreview onError）。 */
   const onCameraShot = useCallback(async (shotUri: string) => {
+    const gen = ++shotGenRef.current; // 本次拍照代次
+    b64CacheRef.current = null;       // 先清掉上一张的缓存
     setItems([]);
     setPicked(new Set());
     setPhotoUri(shotUri);
-    let workUri = shotUri;
-    try {
-      // ★ 2026-12-01（黑图修复）：原图 4000×3000 在华为 Fresco 显示全黑（skipProcessing
-      //   叠加加重），压到 1600px 后显示正常且 VLM 识别更快更省流量。
-      const acts: ImageManipulator.Action[] = [{ resize: { width: 1600 } }];
-      const comp = await ImageManipulator.manipulateAsync(
-        workUri,
-        acts,
-        { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
-      );
-      workUri = comp.uri;
-    } catch (me) { console.warn('[FoodScan] 压缩失败，用原图:', me); }
-    setPhotoUri(workUri);
-    // ★ 2026-12-03 提速：预览淡入的同时后台读 base64，用户点 ✓ 时通常已就绪
-    b64CacheRef.current = {
-      uri: workUri,
-      p: FileSystem.readAsStringAsync(workUri, { encoding: FileSystem.EncodingType.Base64 }),
-    };
-    void b64CacheRef.current.p.catch(() => { b64CacheRef.current = null; });
+    // ★ 立刻进 ✕/✓，不等任何压缩（用户：「点击拍照这一下要很快」）
     setCamOpen(false);
-    setPreviewing(true); // 应用内相机无外部 Activity 关闭动画，直接淡入即可，无需延时
+    setPreviewing(true);
+
+    // 原图先预读（万一用户秒点 ✓，用原图也不卡）；后台压缩完成后静默换成小图
+    const primeCache = (uri: string) => {
+      b64CacheRef.current = {
+        uri,
+        p: FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 }),
+      };
+      void b64CacheRef.current.p.catch(() => { b64CacheRef.current = null; });
+    };
+    primeCache(shotUri);
+
+    void (async () => {
+      try {
+        const acts: ImageManipulator.Action[] = [{ resize: { width: 1600 } }];
+        const comp = await ImageManipulator.manipulateAsync(
+          shotUri, acts, { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
+        );
+        // 代次不符 = 用户已重拍/进入识别，丢弃这次压缩结果，防止串图
+        if (gen !== shotGenRef.current || b64CacheRef.current?.uri !== shotUri) return;
+        setPhotoUri(comp.uri);
+        primeCache(comp.uri);
+      } catch (me) { console.warn('[FoodScan] 后台压缩失败，保留原图:', me); }
+    })();
   }, []);
 
   const togglePick = (name: string) => {
