@@ -134,6 +134,34 @@ export default function AuthGate() {
           })();
           return;
         }
+        // ★ 2026-12-03 QA 深链：miraringfashion://dev/food-log?k=400&p=5&c=60&f=10
+        //   往今天插入一条测试餐记录（仅 QA），用于验证饮食页建议随已摄入动态改写。
+        if (u.host.toLowerCase() === 'dev' && path === 'food-log') {
+          void (async () => {
+            try {
+              const { saveFoodLog, dateKeyOf } = await import('./lib/foodAi');
+              const q = u.searchParams;
+              const n = (k: string) => { const v = Number(q.get(k)); return Number.isFinite(v) && v > 0 ? v : 0; };
+              const kcal = n('k'), p = n('p'), c = n('c'), f = n('f');
+              saveFoodLog({
+                dateKey: dateKeyOf(Date.now()),
+                source: 'manual',
+                items: [{ name: 'QA测试餐', portion: '1份', kcal, protein: p, carbs: c, fat: f }],
+                totalKcal: kcal,
+              });
+              console.log('[FOODLOG-QA] inserted', kcal, p, c, f);
+              const s = await userStore.loadSession();
+              setSession({ loggedIn: s.loggedIn, onboardingDone: s.onboardingDone, ringSetupDone: !!s.ringSetupDone });
+              let tries = 0;
+              const navTimer = setInterval(() => {
+                tries += 1;
+                if (navRef.isReady()) { clearInterval(navTimer); navRef.navigate('FoodScan' as never); }
+                else if (tries >= 30) clearInterval(navTimer);
+              }, 200);
+            } catch (e) { console.log('[FOODLOG-QA] failed', String(e)); }
+          })();
+          return;
+        }
         // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
         //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。
         if (u.host.toLowerCase() !== 'dev' || path !== 'login') return;

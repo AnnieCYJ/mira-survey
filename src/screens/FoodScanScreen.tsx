@@ -38,6 +38,7 @@ import {
   scalePhaseTarget,
   type PhaseNutritionTarget,
 } from '../lib/cycleNutrition';
+import { buildDayAdvice } from '../lib/dayAdvice';
 import {
   computeKcalBase, getKcalOverride, setKcalOverride, FALLBACK_BASE_KCAL,
   type KcalBaseResult,
@@ -481,6 +482,8 @@ export default function FoodScanScreen() {
   const dayItems = useMemo(() => dayLogs.flatMap((l) => l.items), [dayLogs]);
   const dayKcal = dayLogs.reduce((s, l) => s + l.totalKcal, 0);
   const dayMacros = useMemo(() => sumMacros(dayItems), [dayItems]);
+  // ★ 2026-12-03：今日建议按已摄入动态改写（结论文案/推荐多吃/先少碰）
+  const dayAdvice = useMemo(() => buildDayAdvice(target, dayKcal, dayMacros), [target, dayKcal, dayMacros]);
 
   return (
     <>
@@ -563,8 +566,8 @@ export default function FoodScanScreen() {
                     <View style={hs.aiSep} />
 
                     <View style={hs.conclusion}>
-                      <Text style={hs.conclusionTitle}>今天适合稳住能量</Text>
-                      <Text style={hs.conclusionSub}>均衡吃、少刺激，给下午和晚上的状态留出余地。</Text>
+                      <Text style={hs.conclusionTitle}>{dayAdvice.title}</Text>
+                      <Text style={hs.conclusionSub}>{dayAdvice.subtitle}</Text>
                     </View>
                     {/* 状态胶囊：你处于 X · 皮质醇 · 今天状态（有数据才出，不编） */}
                     <View style={hs.statusTags}>
@@ -595,11 +598,11 @@ export default function FoodScanScreen() {
                     <View style={hs.adviceGrid}>
                       <View style={[hs.adviceCard, hs.adviceEat]}>
                         <Text style={hs.adviceCardTitle}>✦ 推荐多吃</Text>
-                        {target.focus.map((f) => <Text key={f} style={[hs.adviceLine, hs.adviceEatLine]}>{f}</Text>)}
+                        {dayAdvice.focus.map((f) => <Text key={f} style={[hs.adviceLine, hs.adviceEatLine]}>{f}</Text>)}
                       </View>
                       <View style={[hs.adviceCard, hs.adviceAvoid]}>
                         <Text style={[hs.adviceCardTitle, hs.adviceAvoidTitle]}>↓ 先少碰</Text>
-                        {target.avoid.length > 0 ? target.avoid.map((f) => <Text key={f} style={[hs.adviceLine, hs.adviceAvoidLine]}>{f}</Text>) : <Text style={[hs.adviceLine, hs.adviceAvoidLine]}>减少高糖和过度刺激</Text>}
+                        {dayAdvice.avoid.length > 0 ? dayAdvice.avoid.map((f) => <Text key={f} style={[hs.adviceLine, hs.adviceAvoidLine]}>{f}</Text>) : <Text style={[hs.adviceLine, hs.adviceAvoidLine]}>减少高糖和过度刺激</Text>}
                       </View>
                     </View>
                   </View>
