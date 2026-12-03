@@ -38,7 +38,8 @@ function buildSchematicSvgInner(params: WalkMapParams) {
   const spanY = Math.max((maxLat - minLat) * 111000, 20);
   const W = 360;
   const H = 640;
-  const scale = Math.min((W - 140) / spanX, (H - 320) / spanY, 3);
+  // ★ 2026-12-03 真机验收：底部留白 320 不够——「起」标记被信息卡遮一半，加大到 430。
+  const scale = Math.min((W - 140) / spanX, (H - 430) / spanY, 3);
   const cx = (minLng + maxLng) / 2;
   const cy = (minLat + maxLat) / 2;
   const project = (p: { lat: number; lon: number }) => ({
@@ -71,30 +72,67 @@ function buildSchematicHtml(params: WalkMapParams) {
 </head><body>${buildSchematicSvgInner(params)}</body></html>`;
 }
 
+/**
+ * 腾讯静态地图 URL（★ 2026-12-03 用户：要真实地图，不要示意图）。
+ * 真机 WebView 没有 WebGL 时 GL JS 不可用 → 改用静态地图 API：返回真实底图光栅图，
+ * 支持标记（起/终）+ 路线折线，一张 <img> 就能显示，零 WebGL 依赖。
+ * 坐标为 GCJ-02（与静态地图 API 一致）；path 降采样 ≤50 点控制 URL 长度。
+ * 格式依据官方文档：markers=style|label|lat,lng|style|label|lat,lng；path=weight|color|lat,lng|...
+ */
+function buildTencentStaticUrl(points: number[][], key: string, startPoint: number[], destPoint: number[]) {
+  const step = Math.max(1, Math.ceil(points.length / 50));
+  const ds = points.filter((_, i) => i % step === 0 || i === points.length - 1);
+  const coords = ds.map((p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join('|');
+  const markers =
+    'markers=' + encodeURIComponent(
+      `size:large|color:0x1B2240|label:起|${startPoint[0].toFixed(5)},${startPoint[1].toFixed(5)}` +
+      `|size:large|color:0x1B2240|label:终|${destPoint[0].toFixed(5)},${destPoint[1].toFixed(5)}`,
+    );
+  return `https://apis.map.qq.com/ws/staticmap/v2/?size=540*1000&scale=2&${markers}` +
+    `&path=${encodeURIComponent(`weight:8|color:0xFFFFFF|${coords}`)}` +
+    `&key=${encodeURIComponent(key)}`;
+}
+
 function buildTencentHtml(points: number[][], key: string, startPoint: number[], destPoint: number[], fallbackSvg: string) {
   const data = safeJson(points);
   const startData = safeJson(startPoint);
   const destData = safeJson(destPoint);
-  // 兜底 SVG 直接内嵌进 JS 字符串，WebGL 挂掉/脚本异常/渲染超时都原地换上。
+  // 兜底资源内嵌进 JS 字符串：静态地图 URL（真实底图）与 SVG 示意图（最后防线）。
+  const staticUrlJs = safeJson(buildTencentStaticUrl(points, key, startPoint, destPoint));
   const fallbackJs = safeJson(fallbackSvg);
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0A294F;}</style>
+<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0F2E50;}</style>
 <script src="https://map.qq.com/api/gljs?v=1.exp&key=${encodeURIComponent(key)}"></script>
 </head><body><div id="map"></div><script>
 (function(){
-  // ★ 2026-12-03 兜底：Android WebView WebGL 不可用时 TMap.Map 构造器直接抛错（isWebGL2 null），
-  //   整页只剩深蓝背景——用户实锤「终点地图没有起终点、没有路线」。
-  //   三道闸：① WebGL 能力预检 ② try/catch 脚本异常 ③ 6 秒渲染超时，任一失败就地换 SVG 示意图。
-  var fallbackShown = false;
-  function showFallback(){
-    if (fallbackShown) return;
-    fallbackShown = true;
+  // ★ 2026-12-03 渲染链重做（用户：要真实地图不要示意图）：
+  //   ① WebGL 可用 → GL JS 矢量地图（交互式）
+  //   ② WebGL 不可用/脚本异常/6 秒渲染超时 → 腾讯静态地图 API 真实底图 <img>（免 WebGL）
+  //   ③ 静态图加载失败（配额/网络）→ SVG 示意图（最后防线，永不空白）
+  var glDone = false, svgShown = false, staticTried = false;
+  function showSvg(){
+    if (svgShown || glDone) return;
+    svgShown = true;
     document.body.style.background = '#0F2E50';
     document.body.innerHTML = ${fallbackJs};
   }
-  window.addEventListener('error', function(){ showFallback(); });
-  setTimeout(function(){ showFallback(); }, 6000);
+  function useStatic(){
+    if (staticTried || glDone || svgShown) return;
+    staticTried = true;
+    var img = new Image();
+    img.onload = function(){
+      if (svgShown || glDone) return;
+      document.body.innerHTML = '';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+      document.body.appendChild(img);
+    };
+    img.onerror = function(){ showSvg(); };
+    img.src = ${staticUrlJs};
+    setTimeout(function(){ if (!img.naturalWidth) showSvg(); }, 10000);
+  }
+  window.addEventListener('error', function(){ if (!glDone) useStatic(); });
+  setTimeout(function(){ if (!glDone && !staticTried && !svgShown) useStatic(); }, 6000);
 
   try {
     if (typeof TMap === 'undefined') throw new Error('TMap missing');
@@ -154,10 +192,10 @@ function buildTencentHtml(points: number[][], key: string, startPoint: number[],
         { id: 'e-label', styleId: 'tag', position: e, content: '目的地' }
       ]
     });
-    // 地图叠加层全部就位 → 取消超时兜底
-    fallbackShown = true;
+    // 地图叠加层全部就位 → 取消降级链
+    glDone = true;
   } catch (err) {
-    showFallback();
+    useStatic();
   }
 })();
 </script></body></html>`;
