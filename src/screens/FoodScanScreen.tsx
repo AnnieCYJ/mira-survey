@@ -569,11 +569,15 @@ export default function FoodScanScreen() {
                       <Text style={hs.conclusionTitle}>{dayAdvice.title}</Text>
                       <Text style={hs.conclusionSub}>{dayAdvice.subtitle}</Text>
                     </View>
-                    {/* 状态胶囊：你处于 X · 皮质醇 · 今天状态（有数据才出，不编） */}
+                    {/* 状态胶囊：你处于 X · 皮质醇 · 今天状态（有数据才出，不编）
+                     * ★ 2026-12-03（用户：「未记录是个啥未记录，未记录就别显示那个标签了呗」）：
+                     *   阶段没记录时不再显示「未记录」胶囊——空标签没有信息量。 */}
                     <View style={hs.statusTags}>
-                      <View style={hs.statusPill}>
-                        <Text style={hs.statusPillText}>{phaseLabel}</Text>
-                      </View>
+                      {phaseLabel && phaseLabel !== '未记录' ? (
+                        <View style={hs.statusPill}>
+                          <Text style={hs.statusPillText}>{phaseLabel}</Text>
+                        </View>
+                      ) : null}
                       {(() => {
                         const c = hormoneSnap?.cortisol;
                         if (!c?.ready) return (

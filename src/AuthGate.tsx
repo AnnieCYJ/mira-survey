@@ -180,6 +180,27 @@ export default function AuthGate() {
           })();
           return;
         }
+        // ★ 2026-12-03 QA 深链：miraringfashion://dev/food-clear
+        //   清掉 name='QA测试餐' 的记录（仅 QA），避免华为机 touch 偶发不响应时残留测试数据。
+        if (u.host.toLowerCase() === 'dev' && path === 'food-clear') {
+          void (async () => {
+            try {
+              const { loadFoodLogs, deleteFoodLog } = await import('./lib/foodAi');
+              const qa = loadFoodLogs().filter((x) => x.items.some((it) => it.name === 'QA测试餐'));
+              for (const log of qa) deleteFoodLog(log.id);
+              console.log('[FOODCLEAR-QA] deleted', qa.length);
+              const s = await userStore.loadSession();
+              setSession({ loggedIn: s.loggedIn, onboardingDone: s.onboardingDone, ringSetupDone: !!s.ringSetupDone });
+              let tries = 0;
+              const navTimer = setInterval(() => {
+                tries += 1;
+                if (navRef.isReady()) { clearInterval(navTimer); navRef.navigate('FoodScan' as never); }
+                else if (tries >= 30) clearInterval(navTimer);
+              }, 200);
+            } catch (e) { console.log('[FOODCLEAR-QA] failed', String(e)); }
+          })();
+          return;
+        }
         // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
         //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。
         if (u.host.toLowerCase() !== 'dev' || path !== 'login') return;
