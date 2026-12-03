@@ -44,7 +44,7 @@ export default function QuickCheckHistoryScreen() {
   const startCheck = async () => {
     if (busy) return;
     // ★ 2026-11-18(10)：摘戒秒级预检——原生判脱手 + 贴肤帧静默，入口直接弹框不跑 90 秒。
-    if (isDefinitelyNotWorn()) {
+    if (await isDefinitelyNotWorn()) {
       Alert.alert(
         '未佩戴戒指',
         '这次没有读到戒指数据，请先戴上戒指、让电极贴住皮肤，再开始一键体检。',

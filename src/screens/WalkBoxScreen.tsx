@@ -4,8 +4,11 @@
  * 玩法（Dokoka 同款口径）：
  *   ① 出发前选一个步行距离（1/2/3/5 km）；
  *   ② 系统在你周围随机方向、该距离处落一个目的地——不显示地图、不告诉你终点是哪；
+ *      ★ 2026-12-02（用户：「目的地最好是店/公园这种地址，不要坐标」）：
+ *      落盒前先搜真实 POI（公园/便利店/咖啡/超市/书店…），目的地钉在真实地点门口，
+ *      揭晓显示店名/地名 + 地址；搜索失败回退随机落点 + 逆地理取名链路。
  *   ③ 屏幕上只有一个箭头 + 剩余距离，你自己选路走；
- *   ④ 距目的地 30 米内提示「到了」，揭晓目的地名称（免费逆地理服务取名）。
+ *   ④ 距目的地 30 米内提示「到了」，揭晓目的地名称。
  *   ⑤ 「今天就到这里」：没走到也揭晓 + 记录本次走了多远（过程本身值得留念）。
  *
  * 技术口径（MVP）：
@@ -15,8 +18,9 @@
  *     expo-location 仅保留 requestForegroundPermissionsAsync（权限弹窗，不依赖 GMS，已验证可用）。
  *   - 指南针：expo-sensors Magnetometer（平持手机 atan2 算航向，不依赖 GMS）。
  *     ⚠️ 平持近似：手机立起来时航向不准；散步场景平持可接受，户外校准一次符号方向。
- *   - 目的地 = 等距方位线（direct geodesic）落点，直线距离 = 所选档位。
- *   - 目的地名称：Nominatim（OpenStreetMap）reverse geocode，失败回退显示坐标。
+ *   - 目的地 = 真实 POI（腾讯 place/search 周边搜，友好品类）优先，随机落点回退；
+ *     直线距离 ≈ 所选档位（步行路线距离按路线实际长度计）。
+ *   - 目的地名称：种盒时的 POI 名优先；无 POI 才 Nominatim reverse，失败回退显示坐标。
  *   - 不做认知反馈/评分，只报事实（剩余/已走/用时）——与 Mira 产品铁律一致。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -33,6 +37,7 @@ import { theme } from '../theme/theme';
 import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
 // ★ 2026-12-02 路网导航：箭头按步行路网路线指（腾讯步行路径规划），不再隔马路/栏杆指直线
 import { fetchWalkingRoute, type WalkRoute } from '../lib/walkRoute';
+import { fetchNearbyPoi, type WalkPoi } from '../lib/walkPoi';
 // ★ 2026-12-02 首页联动：walking 期间广播会话心跳，TodayScreen 显示「正在运动中」
 import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
 import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
@@ -96,6 +101,8 @@ export default function WalkBoxScreen() {
 
   // 盲盒状态
   const destRef = useRef<{ lat: number; lon: number } | null>(null);
+  // ★ 2026-12-02 真实地名目的地：种盒时搜到的 POI（揭晓直接用它的名字/地址）
+  const destPoiRef = useRef<WalkPoi | null>(null);
   // 行程地图：出发点 + 逐点记录的真实轨迹（WGS84，展示时再转 GCJ-02）
   const startRef = useRef<LatLon | null>(null);
   const pathRef = useRef<LatLon[]>([]);
@@ -136,9 +143,15 @@ export default function WalkBoxScreen() {
 
   useEffect(() => () => stopAll(), [stopAll]);
 
-  /** 目的地取名：Nominatim reverse（免费无 key；失败回退坐标） */
+  /** 目的地取名：★ 优先用种盒时搜到的真实 POI；无 POI 才 Nominatim reverse（失败回退坐标） */
   const revealDestination = useCallback(async (p: { lat: number; lon: number }) => {
     setRevealName(null);
+    const poi = destPoiRef.current;
+    if (poi) {
+      setRevealName(poi.name);
+      if (poi.address) setRevealSub(poi.address);
+      return;
+    }
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 8000);
@@ -228,6 +241,7 @@ export default function WalkBoxScreen() {
     startRef.current = null;
     pathRef.current = [];
     routeRef.current = null;
+    destPoiRef.current = null;
     wpIdxRef.current = 0;
     plantingRef.current = false;
     walkedRef.current = 0;
@@ -256,12 +270,21 @@ export default function WalkBoxScreen() {
           startTsRef.current = Date.now();
           void (async () => {
             let route: WalkRoute | null = null;
+            let poi: WalkPoi | null = null;
+            let lastPoi: WalkPoi | null = null; // 搜到但路线没过的最近一个 POI（直线兜底用）
             if (hasMapKey) {
               for (let i = 0; i < 4 && !route; i++) {
                 const dir = Math.random() * 360;
                 const cand = destinationPoint(p.lat, p.lon, dir, meters);
-                const r = await fetchWalkingRoute(p, cand, mapKey);
-                if (r && r.distM >= meters * 0.6 && r.distM <= meters * 1.9) route = r;
+                // ★ 2026-12-02 目的地=真实地点：候选落点周边搜店/公园，搜到再按它要步行路线
+                const poiCand = await fetchNearbyPoi(p, cand, meters, mapKey);
+                if (poiCand) lastPoi = poiCand;
+                const aim = poiCand ?? cand;
+                const r = await fetchWalkingRoute(p, aim, mapKey);
+                if (r && r.distM >= meters * 0.6 && r.distM <= meters * 1.9) {
+                  route = r;
+                  poi = poiCand;
+                }
               }
             }
             if (route) {
@@ -269,6 +292,14 @@ export default function WalkBoxScreen() {
               destRef.current = route.pts[route.pts.length - 1];
               setTargetM(route.distM);
               setRemainM(route.distM);
+            } else if (lastPoi) {
+              // 有真实 POI 但路线规划没过 → 直线引导到 POI 门口（仍是真实地名）
+              poi = lastPoi;
+              routeRef.current = null;
+              destRef.current = { lat: poi.lat, lon: poi.lon };
+              setTargetM(Math.round(haversine(p, destRef.current)));
+              setRemainM(Math.round(haversine(p, destRef.current)));
+              console.log(`[WalkBox] route unavailable → straight to POI "${poi.name}"`);
             } else {
               routeRef.current = null;
               const dir = Math.random() * 360;
@@ -277,6 +308,7 @@ export default function WalkBoxScreen() {
               setRemainM(meters);
               console.log(`[WalkBox] walking route unavailable → straight-line fallback dir=${dir.toFixed(0)}°`);
             }
+            destPoiRef.current = poi;
             wpIdxRef.current = 0;
             plantingRef.current = false;
             setPhase('walking');
@@ -290,7 +322,7 @@ export default function WalkBoxScreen() {
                 maybeMarkWalkDone();
               }, 1000);
             }
-            console.log(`[WalkBox] planted ${route ? `route ${Math.round(route.distM)}m ${route.pts.length}pts` : `${meters}m straight`} @ ${p.lat.toFixed(4)},${p.lon.toFixed(4)} acc=${pos.coords.accuracy}`);
+            console.log(`[WalkBox] planted ${route ? `route ${Math.round(route.distM)}m ${route.pts.length}pts` : `${meters}m straight`} @ ${p.lat.toFixed(4)},${p.lon.toFixed(4)} acc=${pos.coords.accuracy}${poi ? ` poi="${poi.name}"` : ''}`);
           })();
         }
         onFix(p, pos.coords.accuracy ?? 0);

@@ -150,7 +150,7 @@ export default function QuickCheckTab() {
     // ★ 2026-11-18(10)（用户：摘了戒指就几秒弹未佩戴，不要跑满 90 秒）：
     //   原生看门狗已判脱手 + 贴肤帧静默 → 入口直接弹框，不启动任何测量、不出现等待浮层。
     //   双判据任一存疑（worn=null / 帧还在到）都不拦，保持"直接放行"策略，绝不误拒戴戒用户。
-    if (isDefinitelyNotWorn()) {
+    if (await isDefinitelyNotWorn()) {
       Alert.alert(
         '未佩戴戒指',
         '这次没有读到戒指数据，请先戴上戒指、让电极贴住皮肤，再开始一键体检。',

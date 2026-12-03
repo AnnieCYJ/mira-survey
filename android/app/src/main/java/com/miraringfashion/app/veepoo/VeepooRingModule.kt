@@ -366,6 +366,31 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
      *   Profile 残留上一档（Pro 被持久化成 BASE_UI，洞察页/功能门禁全错）。
      *   此接口让 JS 启动时**主动查询**当前连接 MAC，补跑一次 detectProfile。
      */
+    /**
+     * ★ 2026-12-02：秒拦门禁的「全静默」判据——真摘下的特征是「一切安静」：
+     * 无任何测量进行、无 PPG 让出、无快检轮询、90s 内无测量收尾、90s 内无任何血氧帧。
+     * FREE 态坏会话（戴着但实时流全 0）下必有帧流/轮询/测量活动 → 不安静 → JS 放行，
+     * 由测量本身出证据；彻底静默才允许秒拦（v60 真摘下秒弹体验保留）。
+     */
+    @ReactMethod
+    fun isWearAllQuiet(promise: Promise) {
+        val now = System.currentTimeMillis()
+        val measuring = bpDetectListener != null || hrvDetectListener != null || hrListener != null ||
+            ecgDetectListener != null || glucoseListener != null || bloodComponentListener != null
+        val quiet = !measuring && !ppgReleaseActive && !snapshotRotationArmed &&
+            (lastMeasureEndAt <= 0L || now - lastMeasureEndAt > 90_000L) &&
+            (lastAnySpo2FrameAt <= 0L || now - lastAnySpo2FrameAt > 90_000L)
+        promise.resolve(quiet)
+    }
+
+    /** ★ 2026-12-02：暴露「任意血氧帧到达」锚点（含 0 值 FREE 帧），供 JS 区分
+     *  「流活着但会话坏（FREE 全 0）」与「真摘下（完全静默）」——
+     *  前者必须放行一键体检（心率测量有值、能出证据），后者才拦。 */
+    @ReactMethod
+    fun getLastAnySpo2FrameAt(promise: Promise) {
+        promise.resolve(lastAnySpo2FrameAt)
+    }
+
     @ReactMethod
     fun getConnectedRingInfo(promise: Promise) {
         try {
@@ -657,6 +682,9 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
      *  value=0 当成没数据 → 看门狗静默 20s 误判脱手 → 点快检被弹「未佩戴」。
      *  判脱手一律用这个字段；value>0 仍用于「从脱手恢复」的正向判定。 */
     @Volatile private var lastAnySpo2FrameAt = 0L
+    @Volatile private var lastSpo2ZeroLogAt = 0L
+    @Volatile private var spo2ZeroStreak = 0
+    @Volatile private var spo2LastRearmAt = 0L
     /** ★ 2026-11-17：最近一次主动测量(ECG/BP/HRV/血糖)结束时刻。测量会停血氧流数十秒，
      *   结束后血氧流恢复需要时间；这段宽限期内不判脱手，否则戴着戒指做 ECG 后会被误判「未佩戴」。 */
     @Volatile private var lastMeasureEndAt = 0L
@@ -1660,6 +1688,40 @@ class VeepooRingModule(private val reactContext: ReactApplicationContext) :
                     //   官方 Demo 的血氧页就用它拦「❌佩戴不通过」。用 name 字符串比较，
                     //   不 import 枚举类，避免不同 SDK 版本枚举常量差异导致编译失败。
                     val deviceStateName = try { data.deviceState?.name ?: "" } catch (_: Throwable) { "" }
+                    // ★ 2026-12-02 诊断（用户：一直戴着但实时血氧=0）：打出设备佩戴位原始判定，
+                    //   分清「UNPASS_WEAR 佩戴位误报」与「传感器真的无信号」，5s 节流防刷屏。
+                    if (spo2 <= 0) {
+                        val nowTs = System.currentTimeMillis()
+                        if (nowTs - lastSpo2ZeroLogAt > 5000) {
+                            lastSpo2ZeroLogAt = nowTs
+                            log("[VeepooRing ANDROID] spo2=0 frame, deviceState=$deviceStateName")
+                        }
+                        // ★ 2026-12-02 根治（用户：一直戴着、一键体检永远弹未佩戴）：
+                        //   真机诊断（19:25 logcat）：重连后拉起的 SPO2H 会话 deviceState=FREE
+                        //   ——戒指侧处于空闲态，每秒只发全 0 帧不真测量；同一时间戒指自动测量
+                        //   却回传有效心率（有信号、贴肤正常）。FREE 态会话 + worn=false + 帧静默
+                        //   → 一键体检永远弹「未佩戴」。
+                        //   对策：连续 20s 全 0 帧（流活着但会话坏）→ 重置 SPO2H 流
+                        //   （stop + start）一次，120s 节流。真摘下时戒指不发帧，
+                        //   streak 不增长，永远不会触发 → 摘戒防护不回退。
+                        spo2ZeroStreak++
+                        if (spo2ZeroStreak >= 20 && nowTs - spo2LastRearmAt > 120_000L) {
+                            spo2LastRearmAt = nowTs
+                            spo2ZeroStreak = 0
+                            log("[VeepooRing ANDROID] SPO2H stream stuck zero/free (${deviceStateName}) 20s → re-arm")
+                            // 锚点前移，防重置间隙被看门狗判脱手
+                            lastAnySpo2FrameAt = nowTs
+                            mainHandler.post {
+                                spo2Listener?.let {
+                                    try { manager.stopDetectSPO2H(IBleWriteResponse { _ -> }, it) } catch (_: Throwable) {}
+                                }
+                                spo2Listener = null
+                                startSpo2hOnly()
+                            }
+                        }
+                    } else {
+                        spo2ZeroStreak = 0
+                    }
                     if (deviceStateName == "UNPASS_WEAR") {
                         // ★ 2026-12-02（用户：明明戴着戒指、一键体检却秒弹「未佩戴戒指」）：
                         //   真机实证（12-02 18:53 logcat）：deviceState 长期 UNPASS_WEAR，但 spo2=96-99
