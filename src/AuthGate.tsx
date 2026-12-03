@@ -214,6 +214,25 @@ export default function AuthGate() {
           }
           return;
         }
+        // ★ 2026-12-03 QA 深链：miraringfashion://dev/walkmap
+        //   种子假会话直接开「这一程地图」页，真机自验终点地图渲染（WebGL 兜底）不用真走。
+        if (u.host.toLowerCase() === 'dev' && path === 'walkmap') {
+          void (async () => {
+            try {
+              const { walkboxQa } = await import('./screens/WalkBoxScreen');
+              walkboxQa.openMapWithSeed = true;
+              const s = await userStore.loadSession();
+              setSession({ loggedIn: s.loggedIn, onboardingDone: s.onboardingDone, ringSetupDone: !!s.ringSetupDone });
+              let tries = 0;
+              const navTimer = setInterval(() => {
+                tries += 1;
+                if (navRef.isReady()) { clearInterval(navTimer); navRef.navigate('WalkBox' as never); }
+                else if (tries >= 30) clearInterval(navTimer);
+              }, 200);
+            } catch (e) { console.log('[WALKMAP-QA] failed', String(e)); }
+          })();
+          return;
+        }
 
         // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
         //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。

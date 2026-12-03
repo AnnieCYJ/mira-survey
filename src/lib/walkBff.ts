@@ -73,3 +73,24 @@ export async function bffWalkRoute(
   if (!r || !Array.isArray(r.polyline) || !Number.isFinite(r.distM)) return null;
   return r;
 }
+
+export type BffReverse = { name: string; address: string; cached?: boolean };
+
+/**
+ * 逆地理取名（2026-12-03）：旧链路用 Nominatim（境外源国内基本超时）→ 裸坐标展示。
+ * 改走自有 BFF（腾讯 geocoder + D1 500m 网格缓存 7 天，同一格只花 1 次配额）。
+ * 失败返回 null，调用方降级方位描述，绝不显示裸坐标。
+ */
+export async function bffWalkReverse(
+  lat: number,
+  lon: number,
+): Promise<BffReverse | null> {
+  const did = await deviceId();
+  const r = await post<BffReverse>(
+    '/v1/public/walk-reverse',
+    { lat, lon, deviceId: did },
+    10000,
+  );
+  if (!r || !r.name) return null;
+  return r;
+}

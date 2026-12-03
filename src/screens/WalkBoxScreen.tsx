@@ -16,11 +16,13 @@
  *     ★ 不用 expo-location 的定位 API——首版真机冒烟实锤：这台华为的 GMS fused provider
  *     请求悬空（dumpsys location 无注册、无回调、无报错），国产华为无完整 GMS 不可依赖。
  *     expo-location 仅保留 requestForegroundPermissionsAsync（权限弹窗，不依赖 GMS，已验证可用）。
- *   - 指南针：expo-sensors Magnetometer（平持手机 atan2 算航向，不依赖 GMS）。
- *     ⚠️ 平持近似：手机立起来时航向不准；散步场景平持可接受，户外校准一次符号方向。
+ *   - 指南针：★ 2026-12-03 倾斜补偿罗盘（accel+mag 旋转矩阵，lib/compass.ts 可单测）
+ *     + GPS 航迹向融合（走起来以实际移动方向为准）+ ±180° 解卷绕/低通。
+ *     旧 atan2 平持近似已废弃（用户实锤：手机一立/一晃箭头就指错方向）。
  *   - 目的地 = 真实 POI（腾讯 place/search 周边搜，友好品类）优先，随机落点回退；
  *     直线距离 ≈ 所选档位（步行路线距离按路线实际长度计）。
- *   - 目的地名称：种盒时的 POI 名优先；无 POI 才 Nominatim reverse，失败回退显示坐标。
+ *   - 目的地名称：★ 2026-12-03 降级链 = POI 名 → BFF 逆地理（腾讯 geocoder + D1 缓存）
+ *     → 方位描述「出发点东北方向 约2.1公里处」；不再显示裸坐标（用户吐槽实锤）。
  *   - 不做认知反馈/评分，只报事实（剩余/已走/用时）——与 Mira 产品铁律一致。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,7 +32,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 import Geolocation from '@react-native-community/geolocation';
-import { Magnetometer } from 'expo-sensors';
+import { Magnetometer, Accelerometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme/theme';
@@ -38,6 +40,10 @@ import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
 // ★ 2026-12-02 路网导航：箭头按步行路网路线指（腾讯步行路径规划），不再隔马路/栏杆指直线
 import { fetchWalkingRoute, type WalkRoute } from '../lib/walkRoute';
 import { fetchNearbyPoi, type WalkPoi } from '../lib/walkPoi';
+// ★ 2026-12-03 箭头修复：倾斜补偿罗盘 + ±180° 解卷绕（旧 atan2 平持近似手机一立就偏飞）
+import { headingFromTilt, smoothHeading, type Vec3 } from '../lib/compass';
+// ★ 2026-12-03 取名兜底：BFF 逆地理（腾讯 geocoder + D1 网格缓存），替换 Nominatim（境外源国内超时）
+import { bffWalkReverse } from '../lib/walkBff';
 // ★ 2026-12-02 首页联动：walking 期间广播会话心跳，TodayScreen 显示「正在运动中」
 import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
 import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
@@ -76,9 +82,21 @@ function bearingDeg(a: { lat: number; lon: number }, b: { lat: number; lon: numb
   return (toDeg(Math.atan2(Math.sin(dλ) * Math.cos(φ2), Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(dλ))) + 360) % 360;
 }
 
+/* ── 2026-12-03 方位描述（取名最后一级兜底，彻底替换裸坐标展示）── */
+const DIR_NAMES = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+function dirName(bearing: number) {
+  return DIR_NAMES[Math.round((((bearing % 360) + 360) % 360) / 45) % 8];
+}
+function fmtKm(m: number) {
+  return m >= 1000 ? `约${(m / 1000).toFixed(1)}公里` : `约${Math.round(m)}米`;
+}
+
 /* ── 到达阈值：Dokoka 同款 30 米（GPS 精度 ±10~30 m，MVP 接受）── */
 const ARRIVE_M = 30;
 const DIST_OPTS = [1, 2, 3, 5]; // km
+
+/** ★ 2026-12-03 QA：dev/walkmap 深链种子开关（AuthGate 置位 → 本屏挂载时种假会话开地图页） */
+export const walkboxQa = { openMapWithSeed: false };
 
 type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'map' | 'denied';
 
@@ -121,6 +139,15 @@ export default function WalkBoxScreen() {
   const rot = useRef(new Animated.Value(0)).current;
   const rotDeg = rot.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] });
   const headingRef = useRef<number | null>(null);
+  // ★ 2026-12-03 箭头修复三件套：
+  //   ① 倾斜补偿罗盘（accel 定重力 + mag 定北向，手机怎么拿都指对）
+  //   ② ±180° 解卷绕 + 低通（弹簧不再绕远路转大圈、不再抖）
+  //   ③ GPS 航迹向融合（走起来时「实际移动方向」比罗盘可信，箭头立刻跟随人走的方向）
+  const accelRef = useRef<Vec3 | null>(null);
+  const accelSubRef = useRef<{ remove: () => void } | null>(null);
+  const headSmoothRef = useRef<number | null>(null); // 平滑连续航向（0..360，可跨 ±360）
+  const gpsHeadRef = useRef<number | null>(null); // 最近一次可信 GPS 航迹向
+  const gpsHeadTsRef = useRef(0);
   const lastFixRef = useRef<{ lat: number; lon: number } | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const headSubRef = useRef<{ remove: () => void } | null>(null);
@@ -138,12 +165,51 @@ export default function WalkBoxScreen() {
     }
     headSubRef.current?.remove();
     headSubRef.current = null;
+    accelSubRef.current?.remove();
+    accelSubRef.current = null;
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
   }, []);
 
   useEffect(() => () => stopAll(), [stopAll]);
 
-  /** 目的地取名：★ 优先用种盒时搜到的真实 POI；无 POI 才 Nominatim reverse（失败回退坐标） */
+  // ★ 2026-12-03 QA 深链 dev/walkmap：种一条假会话（当前定位周边合成起终点+轨迹）直接开地图页，
+  //   真机自验终点地图渲染（WebGL 兜底/起终点标记/走过的路）不用真走 2 公里。
+  useEffect(() => {
+    if (!walkboxQa.openMapWithSeed) return;
+    walkboxQa.openMapWithSeed = false;
+    const seed = (origin: { lat: number; lon: number }) => {
+      const dest = destinationPoint(origin.lat, origin.lon, 48, 1800);
+      const path: LatLon[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const f = i / 12;
+        path.push(destinationPoint(origin.lat, origin.lon, 48 + Math.sin(f * Math.PI * 1.5) * 22, 1800 * f));
+      }
+      startRef.current = origin;
+      pathRef.current = path;
+      destRef.current = dest;
+      destPoiRef.current = { lat: dest.lat, lon: dest.lon, name: 'QA演示目的地' };
+      resultPhaseRef.current = 'arrived';
+      setTargetM(1800);
+      setRemainM(0);
+      setWalkedM(1780);
+      setElapsed(1260);
+      setRevealName('QA演示目的地');
+      setRevealSub('深链种子会话 · 验证终点地图渲染');
+      setPhase('map');
+    };
+    Geolocation.getCurrentPosition(
+      (pos) => seed({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      () => seed({ lat: 22.547, lon: 114.055 }),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    );
+  }, []);
+
+  /**
+   * 目的地取名（★ 2026-12-03 降级链重做，用户实锤「首先选的那个位置还是坐标系」）：
+   * ① 种盒时搜到的真实 POI 名 → ② BFF 逆地理（腾讯 geocoder + D1 缓存）
+   * → ③ 方位描述「出发点东偏北 · 约2.1公里外」。
+   * 旧链路 Nominatim reverse（境外源国内基本超时）→ 失败显示裸坐标，已整体移除。
+   */
   const revealDestination = useCallback(async (p: { lat: number; lon: number }) => {
     setRevealName(null);
     const poi = destPoiRef.current;
@@ -152,20 +218,20 @@ export default function WalkBoxScreen() {
       if (poi.address) setRevealSub(poi.address);
       return;
     }
-    try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 8000);
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lon}&zoom=17&accept-language=zh-CN`,
-        { headers: { 'User-Agent': 'MiraRingApp/1.0 (walk blind box)' }, signal: ctrl.signal },
-      );
-      clearTimeout(t);
-      const j: any = await res.json();
-      const name: string | undefined = j?.name || j?.address?.road || j?.address?.suburb || j?.address?.city;
-      if (name) setRevealName(name);
-      else setRevealSub(`坐标 ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} 附近`);
-    } catch {
-      setRevealSub(`坐标 ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)} 附近`);
+    const rev = await bffWalkReverse(p.lat, p.lon).catch(() => null);
+    if (rev?.name) {
+      setRevealName(rev.name);
+      if (rev.address) setRevealSub(rev.address);
+      return;
+    }
+    // 最后兜底：方位 + 距离描述（人话，不显示坐标数字）
+    const origin = startRef.current ?? pathRef.current[0] ?? lastFixRef.current;
+    if (origin) {
+      const brg = bearingDeg(origin, p);
+      const dist = haversine(origin, p);
+      setRevealSub(`出发点${dirName(brg)}方向 ${fmtKm(dist)}处`);
+    } else {
+      setRevealSub('一处没来得及命名的小角落');
     }
   }, []);
 
@@ -194,6 +260,12 @@ export default function WalkBoxScreen() {
         maybeMarkWalkDone();
         // 同一批点既用于里程累计，也用于终屏地图的轨迹折线
         pathRef.current.push(p);
+        // ★ GPS 航迹向：步长 ≥8m（够长才有可信方向）→ 记录「人实际在往哪走」，
+        //   箭头 tick 优先用它（20 秒内有效），静止/漂移时回退罗盘。
+        if (step >= 8) {
+          gpsHeadRef.current = bearingDeg(prev, p);
+          gpsHeadTsRef.current = Date.now();
+        }
       }
     }
     lastFixRef.current = p;
@@ -244,6 +316,9 @@ export default function WalkBoxScreen() {
     destPoiRef.current = null;
     wpIdxRef.current = 0;
     plantingRef.current = false;
+    headSmoothRef.current = null;
+    gpsHeadRef.current = null;
+    gpsHeadTsRef.current = 0;
     walkedRef.current = 0;
     walkDoneMarkedRef.current = false;
     setRemainM(0);
@@ -274,7 +349,9 @@ export default function WalkBoxScreen() {
             let lastPoi: WalkPoi | null = null; // 搜到但路线没过的最近一个 POI（直线兜底用）
             // ★ 2026-12-03：POI/路线改走自有 BFF，key 只在 Worker secret。
             //   hasMapKey 只管地图 WebView 那块，不再门槛这里（后端有 key）。
-            for (let i = 0; i < 4 && !route; i++) {
+            // ★ 2026-12-03 重试 4→2：配额打满时 4 轮每轮都白烧 POI+路线额度且让用户干等；
+            //   2 轮足够覆盖随机方向试错，失败立刻走降级链（POI 直线/方位描述）。
+            for (let i = 0; i < 2 && !route; i++) {
               const dir = Math.random() * 360;
               const cand = destinationPoint(p.lat, p.lon, dir, meters);
               // 候选落点周边搜店/公园（走 BFF），搜到再按它要步行路线
@@ -333,28 +410,38 @@ export default function WalkBoxScreen() {
       },
       { enableHighAccuracy: true, distanceFilter: 8, timeout: 20000, maximumAge: 30000 },
     );
-    // 指南针流（磁力计，平持近似）：航向 = atan2(mx, my)，0° = 手机顶边指北
+    // 罗盘流（★ 2026-12-03 倾斜补偿版）：加速度计定重力 + 磁力计定北向，
+    // 手机平持/前倾/侧倾都能指对；解卷绕+低通防 ±180° 跳变和抖动。
+    Accelerometer.setUpdateInterval(100);
+    accelSubRef.current = Accelerometer.addListener((v) => { accelRef.current = v; });
     Magnetometer.setUpdateInterval(100);
-    headSubRef.current = Magnetometer.addListener(({ x, y }) => {
-      const deg = (Math.atan2(x, y) * 180) / Math.PI;
-      headingRef.current = (deg + 360) % 360;
+    headSubRef.current = Magnetometer.addListener(({ x, y, z }) => {
+      if (!accelRef.current) return;
+      const raw = headingFromTilt(accelRef.current, { x, y, z });
+      if (raw == null) return; // 数据不可信（剧烈晃动/近乎竖直）→ 保持上一航向
+      headSmoothRef.current = headSmoothRef.current == null
+        ? raw
+        : smoothHeading(headSmoothRef.current, raw);
+      headingRef.current = headSmoothRef.current;
     });
   }, [onFix, pickKm, maybeMarkWalkDone]);
 
-  // 箭头角 = 目的地方位角 - 手机朝向（罗盘流驱动，弹簧过渡）
+  // 箭头角 = 目的地方位角 - 当前朝向（GPS 航迹向优先，罗盘兜底；弹簧过渡提速）
   useEffect(() => {
     if (phase !== 'walking') return;
     let raf: number;
     const tick = () => {
       const dest = destRef.current;
       const cur = lastFixRef.current;
-      const head = headingRef.current;
+      // ★ 走起来（GPS 航迹向 20 秒内新鲜）以人实际移动方向为准；静止/刚起步用罗盘
+      const gpsFresh = gpsHeadRef.current != null && Date.now() - gpsHeadTsRef.current < 20000;
+      const head = gpsFresh ? gpsHeadRef.current : headSmoothRef.current;
       if (dest && cur && head != null) {
         // ★ 2026-12-02 路网导航：有路线时指向下一航点（拐弯合规），无路线回退直线方位
         const route = routeRef.current;
         const target = route ? route.pts[Math.min(wpIdxRef.current, route.pts.length - 1)] : dest;
         const rel = (bearingDeg(cur, target) - head + 540) % 360 - 180;
-        Animated.spring(rot, { toValue: rel, friction: 8, tension: 60, useNativeDriver: true }).start();
+        Animated.spring(rot, { toValue: rel, friction: 12, tension: 140, useNativeDriver: true }).start();
       }
       raf = requestAnimationFrame(tick) as unknown as number;
     };

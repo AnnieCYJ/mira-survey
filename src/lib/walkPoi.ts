@@ -49,6 +49,19 @@ const BAD_TITLE_HINTS = ['停车场', '厕所', '垃圾', '充电', '加油站',
 /** 每次开盒最多在线搜索次数（缓存命中不计入）。1 次失败再换 1 个关键词。 */
 const MAX_ONLINE_TRIES = 2;
 
+/**
+ * ★ 2026-12-03 配额熔断：BFF 不可用（含腾讯 key 121 配额打满）后 10 分钟内
+ * 不再在线尝试——每盒 2 次搜索白烧设备限流额度，用户连续开盒会把配额烧穿。
+ * 模块级标记，App 进程内生效；腾讯配额每日 0 点重置，10 分钟后自动恢复尝试。
+ */
+let poiOfflineUntil = 0;
+function isPoiOffline() {
+  return Date.now() < poiOfflineUntil;
+}
+function markPoiOffline() {
+  poiOfflineUntil = Date.now() + 10 * 60 * 1000;
+}
+
 function cleanTitle(t: string): string {
   // 「xx（xx店）」「xx-xx店」保留原样即可，去掉引号/多余空白
   return t.replace(/["“”\s]+/g, '').trim();
@@ -117,17 +130,18 @@ export async function fetchNearbyPoi(
   }
 
   // ② 未命中的关键词一次性交给 BFF（后端有服务端缓存 + 每日限流，不暴露 key）
-  if (missing.length) {
+  if (missing.length && !isPoiOffline()) {
     const results = await bffWalkPoi(origin, cand, missing);
-    if (results) {
+    if (results && results.length) {
       for (const r of results) {
         if (!Array.isArray(r.data) || !r.data.length) continue;
         pools.push(r.data);
         void writePoiCache(origin.lat, origin.lon, r.keyword, r.data);
       }
-      if (!results.length) console.log('[WalkPoi] BFF returned no POI (quota/network)');
     } else {
-      console.log('[WalkPoi] BFF unavailable');
+      // BFF 失败/空结果（多为 key 配额 121 或网络问题）→ 熔断 10 分钟，别白烧限流额度
+      markPoiOffline();
+      console.log('[WalkPoi] BFF unavailable/empty → poi offline 10min');
     }
   }
 
