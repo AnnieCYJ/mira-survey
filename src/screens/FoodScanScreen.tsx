@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Animated, BackHandler, Easing, Dimensions, TextInput,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera'; // ★ 2026-12-01（用户）：应用内相机，跳过系统相机确认页
@@ -177,8 +178,9 @@ export default function FoodScanScreen() {
   /* ★ 本轮（用户）：从回顾·日点饮食卡进来带 focusDate → 直接定位到那一餐所在日期，
      不被「上次查看日期」覆盖（否则按错天过滤、看不到这一餐）。无 focusDate 才回退历史日期。 */
   useEffect(() => {
-    if (focusDate) { setSelDate(focusDate); return; }
-    loadLastViewDate('food').then((k) => { if (k) setSelDate(k); }).catch(() => {});
+    // ★ 2026-12-03（用户）：进来永远是今天；只有从回顾·日点卡片带 focusDate 才定位那一天。
+    //   移除 loadLastViewDate 回退——上次看的日期不该把今天盖掉。
+    if (focusDate) setSelDate(focusDate);
   }, [focusDate]);
 
   const onFoodDateChange = useCallback((d: Date) => {
@@ -520,20 +522,13 @@ export default function FoodScanScreen() {
                     kcal={dayKcal}
                     pct={target.kcal > 0 ? (dayKcal / target.kcal) * 100 : 0}
                     targetKcal={target.kcal}
-                    onEditTarget={() => {
-                      setTargetInput(String(baseKcal));
-                      setTargetModalVisible(true);
+                    onEditTarget={async (v: number) => {
+                      await setKcalOverride(v);
+                      setKcalOverrideState(v);
                     }}
                   />
                 </View>
-                {/* 环下行：还剩 X · N 餐（数字来自真实记录，不编） */}
-                <Text style={hs.remainText}>
-                  {dayLogs.length > 0 ? (
-                    <>还剩 <Text style={hs.remainBold}>{Math.max(0, target.kcal - dayKcal)}</Text> · {dayLogs.length} 餐</>
-                  ) : (
-                    <>还没记录 · 目标 <Text style={hs.remainBold}>{target.kcal}</Text> kcal</>
-                  )}
-                </Text>
+                {/* ★ 2026-12-03（用户「还剩多少餐不用写」）：移除整行，热量环已表达当日与目标 */}
 
                 {/* 三大营养素 3 格（值 = 当日真实克数，SPEC §3.3） */}
                 <View style={hs.mmacros}>
@@ -985,17 +980,52 @@ function BottomSheetOverlay({ children, onRequestClose }: { children: React.Reac
  *  内容不变：中央仍是「kcal / target kcal」。
  *  ★ 2026-12-01（用户：目标要可改）：目标数字可点，弹编辑卡。 */
 function CalorieRing({ kcal, pct, targetKcal, onEditTarget }: {
-  kcal: number; pct: number; targetKcal: number; onEditTarget: () => void;
+  kcal: number; pct: number; targetKcal: number; onEditTarget: (v: number) => void | Promise<void>;
 }) {
+  // ★ 2026-12-03（用户「直接在 885 右边加个箭头，直接改，不要弹窗」）：
+  //   目标热量改为环内行内编辑——点箭头 → 就地输入框 → 回车/失焦即保存。
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const commit = () => {
+    const n = Number(draft.replace(/[^\d]/g, ''));
+    if (Number.isFinite(n) && n >= 800 && n <= 6000 && n !== targetKcal) void onEditTarget(n);
+    setEditing(false);
+  };
   return (
     <ArcGauge pct={pct} color={mm.colors.honeyCore}>
       <View style={{ alignItems: 'center' }}>
-        <Text style={mc.ringKcal}>{kcal.toLocaleString('en-US')}</Text>
-        <TouchableOpacity activeOpacity={0.6} onPress={onEditTarget} hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}>
-          <Text style={[mc.ringTarget, { textDecorationLine: 'underline', textDecorationColor: 'rgba(255,255,255,0.4)' }]}>
-            / {targetKcal} kcal
-          </Text>
-        </TouchableOpacity>
+        <View style={mc.kcalRow}>
+          <Text style={mc.ringKcal}>{kcal.toLocaleString('en-US')}</Text>
+          <TouchableOpacity
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel="修改每日热量目标"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={() => { setDraft(String(targetKcal)); setEditing(true); }}
+          >
+            <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={mm.colors.inkFaint} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M12 20h9" /><Path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </Svg>
+          </TouchableOpacity>
+        </View>
+        {editing ? (
+          <View style={mc.targetEditRow}>
+            <TextInput
+              autoFocus
+              selectTextOnFocus
+              style={mc.targetInput}
+              value={draft}
+              onChangeText={(v) => setDraft(v.replace(/[^\d]/g, '').slice(0, 4))}
+              keyboardType="number-pad"
+              returnKeyType="done"
+              onSubmitEditing={commit}
+              onBlur={commit}
+            />
+            <Text style={mc.ringTarget}>kcal / 天 · 回车确认</Text>
+          </View>
+        ) : (
+          <Text style={mc.ringTarget}>/ {targetKcal} kcal</Text>
+        )}
       </View>
     </ArcGauge>
   );
@@ -1029,11 +1059,11 @@ function MineralChips({ items }: { items: MealItem[] }) {
     <View style={ms2.wrap}>
       {chips.map((c) => (c.on ? (
         <View key={c.label} style={[ms2.chip, { backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder }]}>
-          <Text style={[ms2.chipText, { color: mm.colors.inkSoft }]}>{c.label} · 已补</Text>
+          <Text style={[ms2.chipText, { color: mm.colors.inkSoft }]}>{c.label}</Text>
         </View>
       ) : (
         <View key={c.label} style={ms2.chipOff}>
-          <Text style={ms2.chipOffText}>{c.label} · 还差</Text>
+          <Text style={ms2.chipOffText}>{c.label}</Text>
         </View>
       )))}
     </View>
@@ -1980,8 +2010,14 @@ const styles = StyleSheet.create({
 
 /* ── 环中心文字 ── */
 const mc = StyleSheet.create({
+  kcalRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ringKcal: { fontSize: theme.fs(30), fontWeight: '500' as never, color: mm.colors.ink, lineHeight: theme.fontSize.stat, letterSpacing: -0.3 },
   ringTarget: { fontSize: theme.fontSize.sm, fontWeight: '700' as never, color: mm.colors.inkFaint, marginTop: 3 },
+  targetEditRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+  targetInput: {
+    minWidth: 76, textAlign: 'center', fontSize: theme.fontSize.sm, fontWeight: '700' as never,
+    color: mm.colors.ink, borderBottomWidth: 1, borderBottomColor: mm.colors.inkFaint, paddingVertical: 2,
+  },
 });
 
 /* ── 矿物质 chips（SPEC §3.3：已补 roseTint / 还差 虚线）── */
