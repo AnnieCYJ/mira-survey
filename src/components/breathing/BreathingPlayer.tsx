@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ImageBackground, SafeAreaView } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Audio } from 'expo-av';
+import { registerShakeStoppable } from '../../meditation/shakeStop';
 import BreathingEngine, { BREATH_PATTERNS } from './BreathingEngine';
 import { theme } from '../../theme/theme';
 import { mm } from '../../theme/mindmate';
@@ -48,6 +49,8 @@ export default function BreathingPlayer({
   const pattern = BREATH_PATTERNS[patternKey];
   const [playing, setPlaying] = useState(true); // ★ 夜改：进入即自动开始，无需先点播放
   const soundRef = useRef<Audio.Sound | null>(null);
+  // ★ 2026-12-03 摇一摇暂停：镜像 playing 供注册表轮询读取
+  const playingRef = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // ★ 2026-11-29：轮数改为用户可选（3/5/8 轮），顶部常驻选择器
   const [targetRounds, setTargetRounds] = useState(rounds || DEFAULT_ROUNDS);
@@ -147,6 +150,18 @@ export default function BreathingPlayer({
     }
   };
 
+  // ★ 2026-12-03 摇一摇暂停（与 AI 冥想同一设置开关；暂停可续播，不销毁呼吸会话）
+  useEffect(() => registerShakeStoppable({
+    id: 'breathing-audio',
+    label: '呼吸引导/助眠音',
+    isPlaying: () => playingRef.current,
+    pause: async () => {
+      playingRef.current = false;
+      setPlaying(false);
+      await soundRef.current?.pauseAsync();
+    },
+  }), []);
+
   // 卸载兜底：清掉计时器，避免泄漏
   useEffect(() => () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -163,10 +178,12 @@ export default function BreathingPlayer({
 
   const handleToggle = async () => {
     if (playing) {
+      playingRef.current = false;
       setPlaying(false);
       await soundRef.current?.pauseAsync();
     } else {
       if (!soundRef.current) await loadAudio();
+      playingRef.current = true;
       setPlaying(true);
       await soundRef.current?.playAsync();
     }

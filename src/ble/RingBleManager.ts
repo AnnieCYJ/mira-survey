@@ -1358,6 +1358,14 @@ class NativeRingSource {
             const { AIMeditate } = require('../meditation/AIMeditateEngine');
             void AIMeditate.handleShake();
           } catch (e) { /* 引擎异常不阻断手势链路 */ }
+          // ★ 2026-12-03（用户「要扩」）：摇一摇同时停掉非 AI 冥想声音——
+          //   白噪声/自然声冥想包、呼吸引导（含睡前助眠音）播放中 → 暂停。
+          //   与 AI 引擎同一个设置开关、同样的 6s 去抖，两边各自独立互不影响。
+          try {
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            const { shakeStopPlaying } = require('../meditation/shakeStop');
+            void shakeStopPlaying();
+          } catch (e) { /* 注册表异常不阻断手势链路 */ }
         }
       });
 

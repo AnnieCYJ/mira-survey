@@ -9,6 +9,7 @@ import type { MeditationTrack } from '../../data/meditation/tracks';
 import { useRingState } from '../../hooks/useRingState';
 import Confetti from '../../components/Confetti';
 import { addBreathCompletion } from '../../data/interventionLog';
+import { registerShakeStoppable } from '../../meditation/shakeStop';
 
 interface Props {
   track: MeditationTrack | null;
@@ -36,6 +37,8 @@ function stateChangeLine(
 export default function MeditationPlayer({ track, onClose }: Props) {
   const [playing, setPlaying] = useState(false);
   const soundRef = useRef<Audio.Sound | null>(null);
+  // ★ 2026-12-03 摇一摇暂停：镜像 playing 到 ref 供注册表轮询读取（state 闭包拿不到最新值）
+  const playingRef = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ★ 2026-10-13：进入即快照当前状态，完成时再取一次做前后对比
@@ -127,13 +130,19 @@ export default function MeditationPlayer({ track, onClose }: Props) {
         soundRef.current = s;
         if (mounted) {
           s.setOnPlaybackStatusUpdate((status: any) => {
-            if (status.isLoaded && status.didJustFinish) {
+            // ★ 2026-12-03 真机实锤（华为 P30）：expo-av Android 循环音在循环边界
+            //   也会发 didJustFinish —— 不加 !isLooping 守卫时，60s 一循环的
+            //   白噪声/粉噪声/棕噪声/细雨/海浪每分钟被误判「完成」弹完成卡。
+            //   循环音的结束只能来自倒计时（handleComplete），不走这里。
+            if (status.isLoaded && status.didJustFinish && !status.isLooping) {
+              playingRef.current = false;
               setPlaying(false);
               // ★ 二十改 + 2026-10-13：音频播完才记录（中途退出不记）；改为弹完成卡 + 撒花，再关闭
               handleComplete();
             }
           });
           await s.playAsync();
+          playingRef.current = true;
           setPlaying(true);
         }
       } catch (e) {
@@ -164,6 +173,18 @@ export default function MeditationPlayer({ track, onClose }: Props) {
     return () => clearInterval(t);
   }, [playing, done]);
 
+  // ★ 2026-12-03 摇一摇暂停（与 AI 冥想同一设置开关；暂停可续播，不销毁会话）
+  useEffect(() => registerShakeStoppable({
+    id: 'meditation-pack',
+    label: '白噪声/自然声冥想',
+    isPlaying: () => playingRef.current,
+    pause: async () => {
+      playingRef.current = false;
+      await soundRef.current?.pauseAsync();
+      setPlaying(false);
+    },
+  }), []);
+
   useEffect(() => () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
   }, []);
@@ -172,9 +193,11 @@ export default function MeditationPlayer({ track, onClose }: Props) {
     const s = soundRef.current;
     if (!s) return;
     if (playing) {
+      playingRef.current = false;
       await s.pauseAsync();
       setPlaying(false);
     } else {
+      playingRef.current = true;
       await s.playAsync();
       setPlaying(true);
     }

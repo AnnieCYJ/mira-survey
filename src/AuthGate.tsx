@@ -89,7 +89,7 @@ export default function AuthGate() {
           }
           return;
         }
-        // ★ 2026-12-01 发版清理：dev/gesturesim 与 dev/gestureprobe 两个 QA 深链已摘除
+        // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
         //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。
         if (u.host.toLowerCase() !== 'dev' || path !== 'login') return;
         void (async () => {
