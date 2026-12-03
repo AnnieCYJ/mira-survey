@@ -153,6 +153,9 @@ export default function FoodScanScreen() {
   const focusDate = (route.params as { focusDate?: string } | undefined)?.focusDate;
   const recap = (route.params as { recap?: { time?: string; title?: string; sub?: string; analysis?: string; imageUri?: string } } | undefined)?.recap;
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  /* ★ 2026-12-03（用户「拍照不丝滑」提速）：压缩完成后即后台预读 base64，
+   *   点 ✓ 时直接复用，省掉「确认 → 读文件」这段串行等待（无损提速，识别输入完全相同）。 */
+  const b64CacheRef = useRef<{ uri: string; p: Promise<string> } | null>(null);
   const [scanning, setScanning] = useState(false);
   /** ★ 2026-12-01（用户）：拍完照的全屏预览态（✕ 重拍 / ✓ 记录），确认前不做任何识别 */
   const [previewing, setPreviewing] = useState(false);
@@ -328,10 +331,15 @@ export default function FoodScanScreen() {
     setScanning(true);
     let aiItems: MealItem[] | null = null;
     try {
-      const b64 = await FileSystem.readAsStringAsync(workUri, { encoding: FileSystem.EncodingType.Base64 });
+      // ★ 2026-12-03 提速：命中后台预读缓存则直接 await（通常已完成），否则现读
+      const cached = b64CacheRef.current;
+      const b64 = cached && cached.uri === workUri
+        ? await cached.p
+        : await FileSystem.readAsStringAsync(workUri, { encoding: FileSystem.EncodingType.Base64 });
+      b64CacheRef.current = null; // 一次性消费，重拍后不会用旧图
       console.log('[FoodScan] 识别 base64 长度:', b64.length, 'uri=', workUri);
       aiItems = await recognizeMeal(b64);
-    } catch { aiItems = null; }
+    } catch { aiItems = null; b64CacheRef.current = null; }
     setScanning(false);
     if (aiItems && aiItems.length > 0) {
       setItems(aiItems);
@@ -373,6 +381,11 @@ export default function FoodScanScreen() {
       if (res.canceled || !res.assets?.[0]) return;
       /* ★ v6：相册选图与拍照同一条管线 —— 照片先进全屏预览、内联识别指示，结果卡无缝接上 */
       setPhotoUri(res.assets[0].uri);
+      b64CacheRef.current = {
+        uri: res.assets[0].uri,
+        p: FileSystem.readAsStringAsync(res.assets[0].uri, { encoding: FileSystem.EncodingType.Base64 }),
+      };
+      void b64CacheRef.current.p.catch(() => { b64CacheRef.current = null; });
       setPreviewing(true);
       await recognizeFromUri(res.assets[0].uri);
     } catch (e) {
@@ -400,6 +413,12 @@ export default function FoodScanScreen() {
       workUri = comp.uri;
     } catch (me) { console.warn('[FoodScan] 压缩失败，用原图:', me); }
     setPhotoUri(workUri);
+    // ★ 2026-12-03 提速：预览淡入的同时后台读 base64，用户点 ✓ 时通常已就绪
+    b64CacheRef.current = {
+      uri: workUri,
+      p: FileSystem.readAsStringAsync(workUri, { encoding: FileSystem.EncodingType.Base64 }),
+    };
+    void b64CacheRef.current.p.catch(() => { b64CacheRef.current = null; });
     setCamOpen(false);
     setPreviewing(true); // 应用内相机无外部 Activity 关闭动画，直接淡入即可，无需延时
   }, []);
@@ -1403,6 +1422,17 @@ function PhotoPreview({ uri, scanning, onRetake, onConfirm }: {
   useEffect(() => {
     Animated.timing(fade, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   }, [fade]);
+  /* ★ 2026-12-03（用户：「拍照不丝滑，拍完要等一会儿」）：
+   *   实测拍照→预览 <0.5s，真正慢的是点 ✓ 后的 VLM 识别（~17s）。
+   *   v6 把分阶段提示换成了静态小转圈，等待无预期 → 显得"卡住"。
+   *   这里恢复秒数 + 分阶段文案，但仍保持照片中央内联 pill（不遮挡画面）。 */
+  const [scanSec, setScanSec] = useState(0);
+  useEffect(() => {
+    if (!scanning) { setScanSec(0); return; }
+    const t = setInterval(() => setScanSec((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [scanning]);
+  const scanHint = SCAN_HINTS[Math.min(SCAN_HINTS.length - 1, Math.floor(scanSec / 4))];
   return (
     <Animated.View style={[pv.wrap, { opacity: fade }]}>
       <Image
@@ -1415,7 +1445,10 @@ function PhotoPreview({ uri, scanning, onRetake, onConfirm }: {
       {scanning ? (
         <View style={pv.scanPill} pointerEvents="none">
           <ActivityIndicator size="small" color={theme.colors.textWhite} />
-          <Text style={pv.scanText}>正在识别这一餐…</Text>
+          <View style={pv.scanTextCol}>
+            <Text style={pv.scanText}>{scanHint}</Text>
+            <Text style={pv.scanSub}>{scanSec > 0 ? `已等待 ${scanSec} 秒 · 通常 10~20 秒` : '刚开始'}</Text>
+          </View>
         </View>
       ) : (
         <View style={[pv.btnRow, { paddingBottom: Math.max(theme.sp(4), insets.bottom + theme.sp(3)) }]}>
@@ -1452,6 +1485,8 @@ const pv = StyleSheet.create({
     paddingHorizontal: theme.sp(4), paddingVertical: theme.sp(2.5),
   },
   scanText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
+  scanTextCol: { gap: 2 },
+  scanSub: { fontSize: theme.fontSize.xs, color: 'rgba(255,255,255,0.75)' },
 });
 
 /* ══════════════════ 餐食分析弹卡（Modal）══════════════════ */
