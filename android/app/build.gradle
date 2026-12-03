@@ -157,8 +157,8 @@ android {
         applicationId 'com.miraringfashion.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 195
-        versionName "1.6.43"
+        versionCode 197
+        versionName "1.6.45"
     }
     signingConfigs {
         debug {

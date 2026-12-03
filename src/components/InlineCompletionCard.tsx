@@ -61,11 +61,13 @@ export default function InlineCompletionCard({ kind, title, content, snapshot, o
       {diffInfo.curve ? <Text style={ic.curve}>{diffInfo.curve}</Text> : null}
       {diffInfo.diffs.length > 0 ? (
         <View style={ic.metricBox}>
+          {/* ★ 2026-12-03：补「练习前后」说明；去掉方向好坏色，只陈述前后读数 */}
+          <Text style={ic.metricHint}>练习开始 → 完成时，戒指读数的变化</Text>
           {diffInfo.diffs.map((d) => (
             <View key={d.label} style={ic.metricRow}>
               <Text style={ic.metricLabel}>{d.label}</Text>
               <Text style={ic.metricArrow}>{d.before} → </Text>
-              <Text style={[ic.metricAfter, d.direction === 'down' && ic.metricDown]}>{d.after}</Text>
+              <Text style={ic.metricAfter}>{d.after}</Text>
             </View>
           ))}
         </View>
@@ -105,11 +107,11 @@ const ic = StyleSheet.create({
     marginTop: theme.sp(2), width: '100%', paddingVertical: theme.sp(1.5), paddingHorizontal: theme.sp(2.5),
     backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: theme.radius.md,
   },
+  metricHint: { fontSize: theme.fontSize.micro, color: mm.colors.inkFaint, marginBottom: theme.sp(0.8) },
   metricRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: theme.sp(0.8) },
   metricLabel: { color: mm.colors.inkSoft, fontSize: theme.fontSize.xs, width: 62 },
   metricArrow: { color: mm.colors.inkFaint, fontSize: theme.fontSize.xs, flex: 1 },
-  metricAfter: { color: mm.colors.limeDeep, fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never },
-  metricDown: { color: mm.colors.roseDeep },
+  metricAfter: { color: mm.colors.ink, fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never },
   hint: { fontSize: theme.fontSize.micro, lineHeight: theme.fs(16), color: mm.colors.inkFaint, textAlign: 'center', marginTop: theme.sp(2.5), paddingHorizontal: theme.sp(2) },
   closeBtn: {
     marginTop: theme.sp(2.5), borderRadius: theme.radius.pill,

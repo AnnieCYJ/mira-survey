@@ -22,8 +22,10 @@ import OnboardingScreen from './screens/OnboardingScreen';
 import RingConnectScreen from './screens/RingConnectScreen';
 import RootStackNavigator from './navigation/RootStackNavigator';
 import { navRef } from './navigation/navRef'; // ★ 2026-11-30：dev 深链自测导航
+import { useCompletionFeedback } from './components/CompletionFeedbackProvider'; // ★ 2026-12-03 QA：反馈卡深链验证
 
 export default function AuthGate() {
+  const qaFb = useCompletionFeedback(); // ★ 2026-12-03 QA：dev/emotion?qa=feedback 弹完成反馈卡
   const [ready, setReady] = useState(false);
   const [splashMinDone, setSplashMinDone] = useState(false);
   const [session, setSession] = useState({ loggedIn: false, onboardingDone: false, ringSetupDone: false });
@@ -75,7 +77,23 @@ export default function AuthGate() {
         if (u.host.toLowerCase() === 'dev' && (path === 'meditation' || path === 'aimeditate' || path === 'emotion')) {
           if (navRef.isReady()) {
             if (path === 'meditation') navRef.navigate('Breathing' as never);
-            else if (path === 'emotion') navRef.navigate('EmotionIntervene' as never);
+            else if (path === 'emotion') {
+              navRef.navigate('EmotionIntervene' as never);
+              // ★ 2026-12-03 QA：?qa=feedback 直接弹完成反馈卡，验证指标对比文案（华为机 tap 对列表卡不响应）
+              if (u.searchParams.get('qa') === 'feedback') {
+                setTimeout(() => {
+                  try {
+                    qaFb.begin();
+                    // QA：间隔 12s 让戒指实时数据产生自然波动；传 response 且 ai 永不 resolve → 卡片不自动消失，便于截图取证
+                    setTimeout(() => qaFb.show({
+                      title: '品味小事',
+                      subtitle: '舒服的一刻被你留住了。',
+                      response: { fallback: '想看多久看多久。', ai: new Promise(() => {}) },
+                    }), 12000);
+                  } catch (e) { console.log('[FB-QA] failed', String(e)); }
+                }, 600);
+              }
+            }
             else navRef.navigate('AIMeditate' as never);
           }
           // ★ 2026-12-01 QA：?action=start 用手动触发播放（摇一摇已不再启动），供自动化验收造场景

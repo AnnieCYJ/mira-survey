@@ -77,7 +77,8 @@ const METRIC_DEFS: Array<{ key: keyof RingLike['metrics']; label: string; unit: 
   { key: 'hrv', label: 'HRV', unit: 'ms' },
   { key: 'spo2', label: '血氧', unit: '%' },
   { key: 'rr', label: '呼吸率', unit: '次/分' },
-  { key: 'eda', label: '皮肤电', unit: '' },
+  // ★ 2026-12-03：Veepoo 协议无 EDA 皮肤电导，此值实为皮肤含水量相对读数(1–99)，旧名「皮肤电」不准确，改名如实反映。
+  { key: 'eda', label: '皮肤含水量', unit: '' },
 ];
 const GENTLE_LINES = [
   '慢慢来，已经记下了。',
@@ -207,11 +208,13 @@ export default function CompletionFeedbackProvider({ children }: { children: Rea
               {curve ? <Text style={styles.curve}>{curve}</Text> : null}
               {diffs.length > 0 ? (
                 <View style={styles.metricBox}>
+                  {/* ★ 2026-12-03：补「练习前后」说明；去掉方向好坏色（下降可能正是放松），只陈述前后读数 */}
+                  <Text style={styles.metricHint}>练习开始 → 完成时，戒指读数的变化</Text>
                   {diffs.map((d) => (
                     <View key={d.label} style={styles.metricRow}>
                       <Text style={styles.metricLabel}>{d.label}</Text>
                       <Text style={styles.metricArrow}>{d.before} → </Text>
-                      <Text style={[styles.metricAfter, d.direction === 'down' && styles.metricDown]}>{d.after}</Text>
+                      <Text style={styles.metricAfter}>{d.after}</Text>
                     </View>
                   ))}
                 </View>
@@ -244,11 +247,11 @@ const styles = StyleSheet.create({
     marginTop: 16, width: '100%', paddingVertical: 10, paddingHorizontal: 14,
     backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14,
   },
+  metricHint: { color: 'rgba(255,255,255,0.5)', fontSize: 11, marginBottom: 4 },
   metricRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5 },
   metricLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 14, width: 62 },
   metricArrow: { color: 'rgba(255,255,255,0.55)', fontSize: 14, flex: 1 },
-  metricAfter: { color: '#C9E88A', fontSize: 15, fontWeight: '600' as any },
-  metricDown: { color: '#F2B8D0' },
+  metricAfter: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '600' as any },
   line: { color: 'rgba(255,255,255,0.75)', fontSize: 14, marginTop: 16, textAlign: 'center', lineHeight: 21 },
   // ★ 基于所写内容的回应：视觉上是主角，稍微放大提亮
   responseLine: {
