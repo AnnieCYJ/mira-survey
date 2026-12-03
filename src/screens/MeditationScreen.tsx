@@ -165,6 +165,21 @@ export default function MeditationScreen() {
   /* 分类胶囊：全部 + 4 个真实工具；点击筛选下方卡片 */
   const [filter, setFilter] = useState('all');
   const shown = filter === 'all' ? tools : tools.filter((t) => t.key === filter);
+
+  /* 2026-12-03 修复：从「全部」滑到最右再点分类，卡片轨道 offset 不归零，
+     筛选后只剩 1 张卡却停在视口外 → 用户看到空白。切换分类时强制回到 x=0。 */
+  const railRef = useRef<ScrollView | null>(null);
+  const changeFilter = useCallback((next: string) => {
+    setFilter(next);
+    try { railRef.current?.scrollTo({ x: 0, animated: false }); } catch { /* noop */ }
+  }, []);
+  useEffect(() => {
+    // 渲染提交后再兜底归零一次，避免 contentSize 变化把 offset clamp 到非 0
+    const id = requestAnimationFrame(() => {
+      try { railRef.current?.scrollTo({ x: 0, animated: false }); } catch { /* noop */ }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [filter]);
   const openTool = useCallback((item: ToolItem) => {
     if (!item.route) return;
     // @ts-ignore —— route.name 为已知导航名，params 已按各页约定写好
@@ -259,7 +274,7 @@ export default function MeditationScreen() {
           <TouchableOpacity
             key="all"
             activeOpacity={0.8}
-            onPress={() => setFilter('all')}
+            onPress={() => changeFilter('all')}
             style={[styles.chip, filter === 'all' && styles.chipOn]}
           >
             <Text style={[styles.chipTxt, filter === 'all' && styles.chipTxtOn]}>全部</Text>
@@ -268,7 +283,7 @@ export default function MeditationScreen() {
             <TouchableOpacity
               key={t.key}
               activeOpacity={0.8}
-              onPress={() => setFilter(t.key)}
+              onPress={() => changeFilter(t.key)}
               style={[styles.chip, filter === t.key && styles.chipOn]}
             >
               <Text style={[styles.chipTxt, filter === t.key && styles.chipTxtOn]}>{t.key}</Text>
@@ -277,12 +292,12 @@ export default function MeditationScreen() {
         </ScrollView>
 
         <View style={styles.sectionHead}>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => setFilter('all')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => changeFilter('all')}>
             <Text style={styles.sectionAction}>查看全部 ›</Text>
           </TouchableOpacity>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+        <ScrollView ref={railRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
           {shown.map((t) => (
             <TouchableOpacity
               key={t.key}
