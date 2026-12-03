@@ -5665,6 +5665,15 @@ class RingConnectionImpl {
     }
   }
 
+  /** ★ 2026-12-03 QA 专用：miraringfashion://dev/battery-alert?pct=X 深链注入电量状态，
+   *   验证 LowBatteryAlert 低电量弹窗 UI（只改内存 state，不写库、不冒充测量数据）。
+   *   仅 adb 手动触发，不影响正常用户链路。 */
+  qaSetBattery(pct: number) {
+    const v = Math.max(0, Math.min(100, Math.round(pct)));
+    postLog('RingBle', `[QA] qaSetBattery -> ${v}%`);
+    this.applyPatch({ battery: v });
+  }
+
   private applyPatch(patch: StatePatch) {
     // ★ 2026-11-13（用户：「固件不显示，连的时候不知道要连哪个戒指」）：
     //   原生在 confirmDevicePwd 的 PwdData 回调里才给固件版本，扫描帧里没有。

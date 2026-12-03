@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运动盲盒 · 行程地图原型（腾讯地图 GL JS）</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;
+    background:#EDEFF4;color:#1B2240;
+    display:flex;align-items:center;justify-content:center;padding:32px;
+  }
+  .phone{
+    width:390px;height:760px;border-radius:56px;background:#0B1220;padding:12px;
+    box-shadow:0 24px 48px -20px rgba(20,32,56,.35), 0 4px 12px rgba(20,32,56,.12);
+    position:relative;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;background:#0A294F;
+  }
+  #map{width:100%;height:100%;}
+  .top{
+    position:absolute;top:0;left:0;right:0;z-index:10;
+    padding:58px 24px 18px;display:flex;align-items:center;
+    background:linear-gradient(180deg,rgba(10,41,79,.82),rgba(10,41,79,0));
+    color:#fff;pointer-events:none;
+  }
+  .back{
+    width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.15);
+    border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;
+  }
+  .title{font-size:18px;font-weight:600;margin-left:14px;}
+  .card{
+    position:absolute;left:20px;right:20px;bottom:20px;z-index:10;
+    border-radius:24px;padding:20px 22px;
+    background:rgba(10,41,79,.78);border:1px solid rgba(255,255,255,.22);
+    color:#fff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  }
+  .card .head{font-size:17px;font-weight:600;}
+  .card .sub{font-size:13.5px;color:rgba(255,255,255,.74);margin-top:6px;line-height:1.5;}
+  .stats{display:flex;gap:32px;margin-top:18px;}
+  .stats div{display:flex;flex-direction:column;}
+  .stats b{font-size:22px;font-weight:600;letter-spacing:-.01em;}
+  .stats span{font-size:13.5px;color:rgba(255,255,255,.74);margin-top:4px;}
+  .actions{display:flex;gap:12px;margin-top:20px;}
+  .btn{
+    flex:1;text-align:center;padding:13px 0;border-radius:999px;font-size:16px;font-weight:600;
+  }
+  .btn.primary{background:#FFFFFF;color:#1B2240;}
+  .btn.ghost{background:transparent;color:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.30);}
+</style>
+<script type="text/javascript">
+  window._TMapSecurityConfig = {
+    serviceHost: 'http://127.0.0.1:__WB_HTTP_PORT__/_TMapService/_wbt/__WB_TMAP_SECRET__',
+  };
+</script>
+<script src="https://map.qq.com/api/gljs?v=1.exp"></script>
+</head>
+<body>
+
+<div class="phone"><div class="screen">
+  <div id="map"></div>
+  <div class="top"><div class="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></div><div class="title">这一程</div></div>
+  <div class="card">
+    <div class="head">走到了 · 滨河步道公园</div>
+    <div class="sub">出发 → 目的地，下面是你实际走过的路。</div>
+    <div class="stats">
+      <div><b>2.05</b><span>已走 km</span></div>
+      <div><b>26:40</b><span>用时</span></div>
+      <div><b>2 km</b><span>盲盒距离</span></div>
+    </div>
+    <div class="actions">
+      <div class="btn ghost">换个距离</div>
+      <div class="btn primary">再抽一个</div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+  // 腾讯地图 GL JS 默认向量底图，不传 key、不传 mapStyleId。
+  const map = new TMap.Map('map', {
+    center: new TMap.LatLng(30.2555, 120.1485),
+    zoom: 14,
+  });
+
+  // 示意路线（GCJ-02）：起点、途中点、目的地。实际运行时替换为本次收集的 GPS 轨迹。
+  const route = [
+    [30.2500, 120.1450],
+    [30.2512, 120.1458],
+    [30.2523, 120.1454],
+    [30.2535, 120.1466],
+    [30.2548, 120.1462],
+    [30.2561, 120.1474],
+    [30.2570, 120.1468],
+    [30.2584, 120.1478],
+    [30.2598, 120.1486],
+    [30.2610, 120.1492],
+    [30.2625, 120.1501],
+    [30.2640, 120.1508],
+    [30.2652, 120.1514],
+    [30.2660, 120.1520],
+  ];
+  const path = route.map(([lat, lng]) => new TMap.LatLng(lat, lng));
+
+  new TMap.MultiPolyline({
+    map,
+    styles: {
+      track: new TMap.PolylineStyle({
+        color: '#FFFFFF',
+        width: 8,
+        borderWidth: 2,
+        borderColor: 'rgba(31,76,126,0.65)',
+        lineCap: 'round',
+      }),
+    },
+    geometries: [{ id: 'walked', styleId: 'track', paths: path }],
+  });
+
+  const pin = (text) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">' +
+      '<circle cx="32" cy="32" r="24" fill="#FFFFFF" stroke="#1B2240" stroke-width="3"/>' +
+      '<text x="32" y="41" text-anchor="middle" font-size="26" font-family="PingFang SC, sans-serif" font-weight="600" fill="#1B2240">' + text + '</text>' +
+    '</svg>'
+  );
+
+  new TMap.MultiMarker({
+    map,
+    styles: {
+      start: new TMap.MarkerStyle({ width: 32, height: 32, anchor: { x: 16, y: 16 }, src: pin('起') }),
+      end: new TMap.MarkerStyle({ width: 32, height: 32, anchor: { x: 16, y: 16 }, src: pin('终') }),
+    },
+    geometries: [
+      { id: 'start', styleId: 'start', position: path[0] },
+      { id: 'end', styleId: 'end', position: path[path.length - 1] },
+    ],
+  });
+
+  new TMap.MultiLabel({
+    map,
+    styles: {
+      tag: new TMap.LabelStyle({ color: '#FFFFFF', size: 13, offset: { x: 0, y: -28 }, alignment: 'center', verticalAlignment: 'middle' }),
+    },
+    geometries: [
+      { id: 'start-label', styleId: 'tag', position: path[0], content: '出发' },
+      { id: 'end-label', styleId: 'tag', position: path[path.length - 1], content: '目的地' },
+    ],
+  });
+</script>
+
+</body>
+</html>

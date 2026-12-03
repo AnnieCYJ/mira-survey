@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运动盲盒 · UI 概念稿 v3（新增行程地图）</title>
+<style>
+  /* ═══ App 真实设计 token（src/theme/theme.ts，mira-ocean）═══ */
+  :root{
+    --bg-top:#1F4C7E; --bg-mid:#113861; --bg-bottom:#0A294F;
+    --card:rgba(255,255,255,0.13); --card-soft:rgba(255,255,255,0.08);
+    --line:rgba(255,255,255,0.22); --line-soft:rgba(255,255,255,0.16);
+    --w:#FFFFFF; --w82:rgba(255,255,255,0.82); --w74:rgba(255,255,255,0.74);
+    --ink:#1B2240; --radius-card:24px; --radius-pill:999px;
+    --fs-h1:36px; --fs-card:18px; --fs-sm:13.5px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{-webkit-font-smoothing:antialiased;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;
+    background:#EDEFF4; color:#1B2240; padding:56px 32px 72px;
+  }
+  ::selection{background:rgba(124,106,224,.25);}
+
+  .pagehead{max-width:1500px;margin:0 auto 34px;}
+  .pagehead h1{font-size:28px;font-weight:600;letter-spacing:-0.02em;}
+  .pagehead p{font-size:14px;color:#5A6072;margin-top:8px;line-height:1.65;}
+  .differences{
+    max-width:1500px;margin:22px auto 36px;background:#fff;border:1px solid #E2E5EC;
+    border-radius:14px;padding:16px 20px;display:flex;gap:28px;flex-wrap:wrap;
+  }
+  .differences b{font-size:13px;font-weight:600;color:#2A3040;display:block;margin-bottom:6px;}
+  .differences span{font-size:12.5px;color:#5A6072;line-height:1.6;}
+
+  .row{display:flex;gap:32px 28px;justify-content:center;flex-wrap:wrap;max-width:1500px;margin:0 auto;}
+  .shot{display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .shot .cap{font-size:13.5px;font-weight:600;color:#2A3040;text-align:center;}
+  .shot .cap span{font-weight:400;color:#5A6072;}
+
+  /* ── 手机框 ── */
+  .phone{
+    width:390px;height:760px;border-radius:56px;background:#0B1220;padding:12px;
+    box-shadow:0 24px 48px -20px rgba(20,32,56,.35), 0 4px 12px rgba(20,32,56,.12);
+    position:relative;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;
+    background:linear-gradient(180deg,var(--bg-top) 0%,var(--bg-mid) 46%,var(--bg-bottom) 100%);
+    color:var(--w);
+  }
+  .statusbar{
+    position:absolute;top:0;left:0;right:0;height:52px;z-index:5;
+    display:flex;align-items:flex-end;justify-content:space-between;
+    padding:0 28px 6px;font-size:14px;font-weight:600;color:var(--w);
+  }
+  .statusbar .right{display:flex;align-items:center;gap:6px;}
+  .sig{display:flex;align-items:flex-end;gap:2px;}
+  .sig i{width:3px;background:var(--w);border-radius:1px;display:block;}
+  .sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:10px}
+  .batt{width:24px;height:12px;border:1.5px solid rgba(255,255,255,.8);border-radius:3.5px;position:relative;}
+  .batt::before{content:"";position:absolute;inset:1.5px;right:6px;background:var(--w);border-radius:1.5px;}
+  .batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:rgba(255,255,255,.8);border-radius:0 2px 2px 0;}
+
+  .content{
+    position:absolute;inset:52px 0 0 0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:0 30px 36px;text-align:center;
+  }
+  .h1{font-size:var(--fs-h1);font-weight:600;letter-spacing:-0.02em;}
+  .lead{font-size:var(--fs-card);line-height:1.62;color:var(--w82);margin-top:16px;}
+  .lead.small{font-size:16px;color:var(--w74);margin-top:0;}
+  .note{font-size:var(--fs-sm);line-height:1.62;color:var(--w74);margin-top:26px;max-width:290px;}
+  .note.tight{margin-top:14px;}
+
+  .chips{display:flex;gap:8px;margin-top:30px;justify-content:center;flex-wrap:nowrap;}
+  .chip{
+    padding:11px 15px;border-radius:var(--radius-pill);white-space:nowrap;
+    background:var(--card);border:1px solid var(--line);
+    font-size:13.5px;font-weight:600;color:var(--w82);
+  }
+  .chip.on{background:#fff;border-color:#fff;color:var(--ink);}
+
+  .btn{
+    margin-top:26px;padding:15px 42px;border-radius:var(--radius-pill);
+    background:#fff;color:var(--ink);font-size:17px;font-weight:600;
+    box-shadow:0 8px 20px -8px rgba(4,16,38,.5);
+  }
+  .btn.ghost{background:transparent;color:var(--w82);border:1px solid rgba(255,255,255,.30);box-shadow:none;font-weight:500;margin-top:28px;padding:13px 34px;}
+  .link{font-size:var(--fs-sm);color:var(--w74);text-decoration:underline;text-underline-offset:3px;margin-top:16px;}
+
+  /* 行动页入口 */
+  .action-title{position:absolute;top:72px;left:30px;}
+  .action-title .t{font-size:30px;font-weight:600;letter-spacing:-0.02em;}
+  .action-title .s{font-size:15px;color:var(--w74);margin-top:6px;}
+  .daily-card{
+    position:absolute;top:152px;left:30px;right:30px;border-radius:20px;
+    background:var(--card);border:1px solid var(--line-soft);padding:14px 16px;
+    display:flex;align-items:center;gap:12px;
+  }
+  .daily-check{
+    width:34px;height:34px;border-radius:50%;background:#BCCB62;color:#1B2240;
+    display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex:none;
+  }
+  .daily-card .dt{font-size:15px;font-weight:600;text-align:left;}
+  .daily-card .ds{font-size:12.5px;color:var(--w74);margin-top:3px;text-align:left;}
+  .daily-card .tag{margin-left:auto;font-size:12px;color:var(--w74);white-space:nowrap;}
+  .action-chips{position:absolute;top:236px;left:24px;right:24px;}
+  .action-chips .chips{gap:6px;margin-top:0;}
+  .action-chips .chip{padding:8px 11px;font-size:12.5px;}
+  .deck-wrap{position:relative;height:400px;margin-top:20px;}
+  .deck-card{
+    position:absolute;border-radius:22px;overflow:hidden;
+    background:var(--card);border:1px solid var(--line-soft);
+  }
+  .deck-card.back1{left:10px;right:10px;top:0;height:372px;background:rgba(190,203,255,.10);transform:rotate(-2deg);}
+  .deck-card.back2{left:18px;right:18px;top:8px;height:372px;background:rgba(126,166,248,.10);transform:rotate(2deg);}
+  .deck-card.front{
+    left:24px;right:24px;top:16px;bottom:0;
+    background-image:linear-gradient(180deg,rgba(10,41,79,0) 38%,rgba(10,41,79,.82) 100%),url('../../src/assets/tool_walkbox.jpg');
+    background-size:cover;background-position:center 58%;
+    box-shadow:none;
+  }
+  .deck-card.front .txt{position:absolute;left:18px;right:18px;bottom:18px;text-align:left;}
+  .deck-card.front .t{font-size:18px;font-weight:600;}
+  .deck-card.front .s{font-size:12.5px;color:var(--w82);margin-top:5px;line-height:1.5;}
+  .dots{position:absolute;left:0;right:0;bottom:92px;display:flex;gap:6px;justify-content:center;}
+  .dots i{width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);}
+  .dots i.on{width:14px;background:var(--ink);}
+  .tabbar{
+    position:absolute;left:30px;right:30px;bottom:22px;height:56px;border-radius:28px;
+    background:var(--card);border:1px solid var(--line-soft);
+    display:flex;align-items:center;justify-content:space-around;
+  }
+  .tabbar svg{opacity:.82;}
+
+  /* 配图 */
+  .hero{
+    width:100%;height:300px;border-radius:20px;margin-top:22px;
+    background-image:url('../../src/assets/tool_walkbox.jpg');
+    background-size:cover;background-position:center 58%;
+    border:1px solid var(--line-soft);
+  }
+
+  /* 走路中：全页唯一动效 */
+  .arrow{margin:30px 0 26px;}
+  .arrow svg{display:block;}
+  @keyframes sway{0%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(7deg) translateY(-6px)}100%{transform:rotate(-7deg) translateY(0)}}
+  .screen.walking .arrow{animation:sway 4.5s ease-in-out infinite;}
+  .big{font-size:64px;font-weight:600;letter-spacing:-0.03em;line-height:1;}
+  .unit{font-size:16px;color:var(--w74);margin-top:6px;}
+  .stats{display:flex;gap:32px;margin-top:32px;}
+  .stat b{display:block;font-size:22px;font-weight:600;letter-spacing:-0.01em;}
+  .stat span{display:block;font-size:var(--fs-sm);color:var(--w74);margin-top:4px;}
+
+  .reveal{
+    margin-top:24px;min-width:250px;padding:22px 28px;border-radius:var(--radius-card);
+    background:var(--card);border:1px solid var(--line-soft);
+  }
+  .reveal .lbl{font-size:var(--fs-sm);color:var(--w74);}
+  .reveal .name{font-size:26px;font-weight:600;margin-top:8px;letter-spacing:-0.01em;}
+
+  .mapimg{
+    width:390px;height:760px;object-fit:cover;object-position:center;
+    border-radius:56px;display:block;
+  }
+
+  .footnote{max-width:1500px;margin:46px auto 0;font-size:12.5px;color:#5A6072;line-height:1.75;}
+  .footnote b{color:#2A3040;}
+</style>
+</head>
+<body>
+
+<div class="pagehead">
+  <h1>运动盲盒 · UI 概念稿 v3</h1>
+  <p>按本轮反馈新增「行程地图」终屏：结束后能看到出发位置、目的位置，以及中间实际走过的那条线。其余沿用 1.6.26 已发布的 mira-ocean 视觉与玩法口径：选距离 → 只有一个箭头 → 30 米内揭晓，不做评分与健康解读。地图原型单独放在 <code>walkbox_map_prototype.html</code>，使用腾讯地图 GL JS。</p>
+</div>
+
+<div class="differences">
+  <div><b>相对 v1 的改动</b><span>① 入口卡换 v3 实拍配图 + 磨砂压字<br>② 选距离页加同款 hero 图<br>③ 主按钮白底墨字（修白底白字）</span></div>
+  <div><b>补齐状态</b><span>④ 等第一个定位点<br>⑤ 定位权限拒绝<br>⑥ 放弃揭晓页按钮文字可见</span></div>
+  <div><b>排版建议</b><span>⑦ 四个胶囊缩到一屏内完整露出（当前真机第 4 个半露）。仅概念稿提案，未改 App 代码。</span></div>
+  <div><b>v3 新增</b><span>⑧ 行程地图终屏：出发「起」+ 目的地「终」+ 实际轨迹线。地图原型见 <code>walkbox_map_prototype.html</code>。</span></div>
+</div>
+
+<div class="row">
+
+  <!-- ① 行动页入口 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="action-title"><div class="t">行动</div><div class="s">小的改变积累起来也很了不起</div></div>
+      <div class="daily-card">
+        <div class="daily-check">✓</div>
+        <div><div class="dt">有一餐专心吃</div><div class="ds">完成 ✓ 这一餐已经记下来了</div></div>
+        <div class="tag">每日一练</div>
+      </div>
+      <div class="action-chips">
+        <div class="chips">
+          <div class="chip">稳定睡眠</div><div class="chip">情绪调节</div>
+          <div class="chip">营养搭配</div><div class="chip">运动盲盒</div>
+        </div>
+        <div class="deck-wrap">
+          <div class="deck-card back1"></div>
+          <div class="deck-card back2"></div>
+          <div class="deck-card front"><div class="txt"><div class="t">运动盲盒</div><div class="s">周期未记录<br>跟着箭头走，到了才知道去哪。</div></div></div>
+        </div>
+      </div>
+      <div class="dots"><i></i><i></i><i></i><i class="on"></i></div>
+      <div class="tabbar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><path d="M4 17l5-6 4 3 6-8"/><path d="M15 6h4v4"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+      </div>
+    </div></div>
+    <div class="cap">① 行动页入口 <span>· 第 4 个胶囊完整露出，牌堆前卡换 v3 配图</span></div>
+  </div>
+
+  <!-- ② 选距离 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content" style="justify-content:flex-start;padding-top:86px;">
+        <div class="h1">运动盲盒</div>
+        <div class="hero"></div>
+        <div class="lead" style="margin-top:20px;">选一个距离出发。<br>屏幕上只有一个箭头，走到目的地 30 米内，才揭晓这是哪。</div>
+        <div class="chips">
+          <div class="chip">1 km</div><div class="chip on">2 km</div>
+          <div class="chip">3 km</div><div class="chip">5 km</div>
+        </div>
+        <div class="btn">开始散步</div>
+        <div class="note tight">散步需要定位权限，仅在你走路时使用，不会在后台跟踪你。</div>
+      </div>
+    </div></div>
+    <div class="cap">② 选距离 <span>· 配图 + 白底墨字主按钮</span></div>
+  </div>
+
+  <!-- ③ 等定位 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="lead small">正在等第一个定位点…</div>
+        <div class="arrow" style="opacity:.4;">
+          <svg width="120" height="120" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 2 L18 20 L12 16 L6 20 Z"/></svg>
+        </div>
+        <div class="note" style="margin-top:0;">到窗边或户外会更快；拿到位置后盲盒立刻开出。</div>
+        <div class="btn ghost">不走了</div>
+      </div>
+    </div></div>
+    <div class="cap">③ 等定位 <span>· 首点到达才落盲盒，计时未开始</span></div>
+  </div>
+
+  <!-- ④ 走路中 -->
+  <div class="shot">
+    <div class="phone"><div class="screen walking">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="lead small">跟着箭头走</div>
+        <div class="arrow">
+          <svg width="120" height="120" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 2 L18 20 L12 16 L6 20 Z"/></svg>
+        </div>
+        <div class="big">1.43</div>
+        <div class="unit">还剩这么远（km）</div>
+        <div class="stats">
+          <div class="stat"><b>0.57</b><span>已走 km</span></div>
+          <div class="stat"><b>08:24</b><span>用时</span></div>
+          <div class="stat"><b>2</b><span>盲盒距离 km</span></div>
+        </div>
+        <div class="btn ghost">今天就到这里</div>
+        <div class="note tight">保持亮屏；熄屏后定位会暂停。</div>
+      </div>
+    </div></div>
+    <div class="cap">④ 走路中 <span>· 没有地图，箭头随朝向转；唯一动效</span></div>
+  </div>
+
+  <!-- ⑤ 到了 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="h1">到了</div>
+        <div class="reveal"><div class="lbl">目的地是</div><div class="name">滨河步道公园</div></div>
+        <div class="stats">
+          <div class="stat"><b>2.05</b><span>已走 km</span></div>
+          <div class="stat"><b>26:40</b><span>用时</span></div>
+        </div>
+        <div class="btn">再抽一个</div>
+        <div class="link">换个距离</div>
+        <div class="note tight">走到才算数，这次是完整的一程。</div>
+      </div>
+    </div></div>
+    <div class="cap">⑤ 到了 <span>· 30 米内触发揭晓（地名为示意文案）</span></div>
+  </div>
+
+  <!-- ⑥ 今天就到这里 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="h1">今天就到这里</div>
+        <div class="reveal"><div class="lbl">没走到也揭晓 · 目的地是</div><div class="name">老城石碑巷</div></div>
+        <div class="stats">
+          <div class="stat"><b>1.31</b><span>已走 km</span></div>
+          <div class="stat"><b>18:02</b><span>用时</span></div>
+          <div class="stat"><b>0.69</b><span>还差 km</span></div>
+        </div>
+        <div class="note">没走到也值得记录——路上看到的比终点更多。</div>
+        <div class="btn" style="margin-top:20px;">再抽一个</div>
+        <div class="link">换个距离</div>
+      </div>
+    </div></div>
+    <div class="cap">⑥ 今天就到这里 <span>· 放弃也揭晓 + 记录</span></div>
+  </div>
+
+  <!-- ⑦ 定位拒绝 -->
+  <div class="shot">
+    <div class="phone"><div class="screen">
+      <div class="statusbar"><span>6:36</span><div class="right"><div class="sig"><i></i><i></i><i></i><i></i></div><div class="batt"></div></div></div>
+      <div class="content">
+        <div class="h1">需要定位权限</div>
+        <div class="lead">盲盒散步要在你走路时读取位置和朝向，<br>只在前台使用，不会后台跟踪。</div>
+        <div class="btn">打开定位权限</div>
+        <div class="note tight">如果不打开，仍可在设置里随时改回来。</div>
+      </div>
+    </div></div>
+    <div class="cap">⑦ 定位拒绝 <span>· 说明读取范围与恢复方式</span></div>
+  </div>
+
+  <!-- ⑧ 行程地图（终屏） -->
+  <div class="shot">
+    <img class="mapimg" src="walkbox_map_result.png" alt="行程地图：出发、目的地与实际走过的线">
+    <div class="cap">⑧ 行程地图 <span>· 出发「起」+ 目的地「终」+ 实际轨迹线</span></div>
+  </div>
+
+</div>
+
+<div class="footnote">
+  <b>口径说明：</b>视觉零新增——全部取自 App 现行主题 token（深海渐变 / 玻璃卡 / 胶囊 / 24px 卡圆角），配图为已上线的 <code>tool_walkbox.jpg</code>（低机位步履，无脸无身形曲线）。揭晓页地名为示意文案，真实运行时由逆地理服务取名，取不到时回退显示坐标，取名过程中显示「正在查…」。箭头是全页唯一动效（随朝向弹簧转向 + 轻微步伐摆动），不做评分、不出现任何健康解读文案。<br>
+  <b>行程地图口径：</b>终屏展示三个要素——出发点、目的位置、中间实际走过的轨迹线。地图原型用腾讯地图 GL JS（GCJ-02，默认向量底图，无前端 key），截图见 <code>walkbox_map_result.png</code>、源码见 <code>walkbox_map_prototype.html</code>；不使用 Google / Apple / OpenStreetMap 等境外图源。真机落地需在走路过程中逐点记录 GPS 轨迹，结束后把轨迹点序列喂给地图折线图层。<br>
+  <b>待确认：</b>第 4 个胶囊默认完整露出为概念稿提案；若在真机落地，需改行动页胶囊行的 padding / gap，属实现改动，本稿未动代码。
+</div>
+
+</body>
+</html>

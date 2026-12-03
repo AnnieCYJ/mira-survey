@@ -23,6 +23,7 @@ import RingConnectScreen from './screens/RingConnectScreen';
 import RootStackNavigator from './navigation/RootStackNavigator';
 import { navRef } from './navigation/navRef'; // ★ 2026-11-30：dev 深链自测导航
 import { useCompletionFeedback } from './components/CompletionFeedbackProvider'; // ★ 2026-12-03 QA：反馈卡深链验证
+import LowBatteryAlert from './components/LowBatteryAlert'; // ★ 2026-12-03：低电量 10%/5% 全局提醒
 
 export default function AuthGate() {
   const qaFb = useCompletionFeedback(); // ★ 2026-12-03 QA：dev/emotion?qa=feedback 弹完成反馈卡
@@ -201,6 +202,19 @@ export default function AuthGate() {
           })();
           return;
         }
+        // ★ 2026-12-03 QA 深链：miraringfashion://dev/battery-alert?pct=X
+        //   注入电量状态验证低电量弹窗 UI（10%/5% 档）。仅 QA，不写库。
+        if (u.host.toLowerCase() === 'dev' && path === 'battery-alert') {
+          const pct = Number(u.searchParams.get('pct'));
+          if (Number.isFinite(pct)) {
+            void (async () => {
+              const { RingBle } = await import('./ble/RingBleManager');
+              RingBle.qaSetBattery(pct);
+            })();
+          }
+          return;
+        }
+
         // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
         //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。
         if (u.host.toLowerCase() !== 'dev' || path !== 'login') return;
@@ -231,8 +245,14 @@ export default function AuthGate() {
   if (!session.loggedIn) return <LoginScreen onAuthenticated={refresh} />;
   if (!session.onboardingDone) return <OnboardingScreen onDone={refresh} />;
   // ★ 2026-11-07（用户）：资料收集完成后、进主页前，先过「连接戒指」引导页
+  // ★ 2026-12-03：引导页之后所有阶段挂全局低电量提醒（电量 10%/5% 弹窗，BLE 层零改动）
   if (!session.ringSetupDone) return <RingConnectScreen onDone={refresh} />;
-  return <RootStackNavigator />;
+  return (
+    <>
+      <RootStackNavigator />
+      <LowBatteryAlert />
+    </>
+  );
 }
 
 function Splash({ fontsLoaded }: { fontsLoaded: boolean }) {
