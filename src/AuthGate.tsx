@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
 import { theme } from './theme/theme';
 import { userStore, onSessionChange } from './data/userStore';
+import type { UserProfile } from './data/userStore';
 import LoginScreen from './screens/LoginScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
 import RingConnectScreen from './screens/RingConnectScreen';
@@ -87,6 +88,50 @@ export default function AuthGate() {
               } catch (e) { console.log('[GESTURESIM] start failed', e); }
             }, 400);
           }
+          return;
+        }
+        // ★ 2026-12-03 QA 深链：miraringfashion://dev/food-kcal?h=165&w=55&a=30&g=female&e=weekly12
+        //   可控注入档案 + 清除热量目标手动覆盖，用于验证三级来源切换；无参数时档案为空 → 回退 1800。
+        //   仅在手动 adb 发深链时触发，不影响正常用户入口。
+        if (u.host.toLowerCase() === 'dev' && path === 'food-kcal') {
+          void (async () => {
+            try {
+              const { setKcalOverride } = await import('./lib/nutritionTarget');
+              const q = u.searchParams;
+              const num = (k: string): number | undefined => {
+                const v = Number(q.get(k));
+                return Number.isFinite(v) && v > 0 ? v : undefined;
+              };
+              const genderRaw = q.get('g');
+              const exerciseRaw = q.get('e');
+              const profile = {
+                height: num('h'),
+                weight: num('w'),
+                age: num('a'),
+                gender: (genderRaw === 'male' || genderRaw === 'female' ? genderRaw : undefined) as UserProfile['gender'],
+                exerciseHabit: (exerciseRaw === 'rare' || exerciseRaw === 'weekly12' || exerciseRaw === 'weekly3plus' ? exerciseRaw : undefined) as UserProfile['exerciseHabit'],
+              };
+              const s0 = await userStore.loadSession();
+              if (!s0.loggedIn) await userStore.register('13900000000', '本地验证', 'devonly');
+              await userStore.completeOnboarding(profile);
+              await userStore.completeRingSetup();
+              await setKcalOverride(null);
+              const s = await userStore.loadSession();
+              setSession({ loggedIn: s.loggedIn, onboardingDone: s.onboardingDone, ringSetupDone: !!s.ringSetupDone });
+              console.log('[FOODKCAL-QA] injected', JSON.stringify(profile));
+              // 冷启动时导航容器可能还没挂载，轮询等待 ready 再跳，避免丢跳转
+              let tries = 0;
+              const navTimer = setInterval(() => {
+                tries += 1;
+                if (navRef.isReady()) {
+                  clearInterval(navTimer);
+                  navRef.navigate('FoodScan' as never);
+                } else if (tries >= 30) {
+                  clearInterval(navTimer);
+                }
+              }, 200);
+            } catch (e) { console.log('[FOODKCAL-QA] failed', String(e)); }
+          })();
           return;
         }
         // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
