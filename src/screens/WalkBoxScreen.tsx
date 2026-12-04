@@ -747,13 +747,14 @@ export default function WalkBoxScreen() {
       {(phase === 'arrived' || phase === 'quit') && (
         /* ★ 2026-12-04 一页式结果页：上半屏真实地图 + 下半屏「目的地 + 8 项运动数据」卡。
            竞品（COLMI 公版 App）的户外步行结果页只有运动数据、没有目的地；
-           我们反过来——目的地揭晓是主角，运动数据是佐证。 */
-        <ScrollView
-          style={styles.resultRoot}
-          contentContainerStyle={styles.resultScroll}
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-        >
+           我们反过来——目的地揭晓是主角，运动数据是佐证。
+
+           ★ 2026-12-04 真机实锤修正：地图必须**独立于 ScrollView**（自己占上半屏），
+             数据卡单独一个 ScrollView。
+             原因：地图放在 ScrollView 里时，ScrollView 会抢走垂直滑动手势 →
+             地图拖不动（真机实锤：swipe 后地图纹丝不动）。
+             拆开之后：地图区滑动 = 平移地图，数据卡区滑动 = 滚页面，互不干扰。 */
+        <View style={styles.resultRoot}>
           <View style={[styles.resultMapWrap, { height: resultMapH }]}>
             <WebView
               source={mapSource}
@@ -767,7 +768,13 @@ export default function WalkBoxScreen() {
             />
           </View>
 
-          <View style={styles.resultCard}>
+          <ScrollView
+            style={styles.resultDataScroll}
+            contentContainerStyle={styles.resultScroll}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            <View style={styles.resultCard}>
             <View style={styles.resultDestRow}>
               <View style={styles.resultDestCol}>
                 <Text style={styles.revealLabel}>{phase === 'quit' ? '没走到也揭晓 · 目的地是' : '目的地是'}</Text>
@@ -818,8 +825,9 @@ export default function WalkBoxScreen() {
                 <Text style={styles.actionSolidTxt}>完成</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </ScrollView>
+            </View>
+          </ScrollView>
+        </View>
       )}
 
       {/* 结果页顶栏：固定浮层（不随内容滚动）——绝对定位放在 ScrollView 之外，
@@ -1001,6 +1009,8 @@ const styles = StyleSheet.create({
   },
   /* ── 结果页（一页式：地图 + 数据卡，2026-12-04）── */
   resultRoot: { flex: 1 },
+  /** 数据卡滚动区：独立于地图，地图滑动 = 平移地图，这里滑动 = 滚页面 */
+  resultDataScroll: { flex: 1 },
   resultScroll: { paddingBottom: theme.sp(10) },
   /** 固定顶栏容器（绝对定位在页面层，不随 ScrollView 滚动） */
   resultTop: { position: 'absolute', top: 0, left: 0, right: 0, height: MAP_TOP_PX + 28 },
