@@ -231,14 +231,23 @@ function computeTurnHint(
 
 /** 转向提示文案：优先用后端给的中文 instruction（自然），否则用 modifier + 路名拼 */
 function turnTitle(s: RouteStep): string {
+  const cn = MODIFIER_CN[s.modifier] || '沿路前行';
   const raw = String(s.instruction || '').trim().replace(/[。.．]\s*$/, '');
+  const name = String(s.name || '').trim();
+
+  // ★ 泛称路名优化：「左转进入步道」→「左转，走步道」
+  //   注意：Valhalla 在没有正式路名时，泛称只出现在 **instruction** 里（name 为空串），
+  //   所以要同时检查 name 和 instruction 的尾部。
+  const GENERIC = '步道|小路|人行道|道路|街道|巷|通道|便道';
+  const genericName = new RegExp(`^(?:${GENERIC})$`).test(name);
+  const genericTail = new RegExp(`(?:进入|走|沿)\\s*(?:${GENERIC})$`).test(raw);
+  if (genericName || genericTail) {
+    const g = genericName ? name : (raw.match(new RegExp(`(?:进入|走|沿)\\s*(${GENERIC})$`))?.[1] || '路');
+    const dir = /左转/.test(raw) ? '左转' : /右转/.test(raw) ? '右转' : /掉头/.test(raw) ? '掉头' : cn;
+    return `${dir}，走${g}`;
+  }
   // Valhalla 的 instruction 是长句（"向左掉头进入金田路。"），一行放不下 → 改用「方向 + 路名」
   if (raw && raw.length <= 14) return raw;
-  const cn = MODIFIER_CN[s.modifier] || '沿路前行';
-  // 「步道」「小路」「人行道」这类泛称读起来别扭（"左转进入步道"）→ 改成「左转，走步道」
-  const GENERIC = /^(步道|小路|人行道|道路|街道|巷|通道|便道)$/;
-  const name = String(s.name || '').trim();
-  if (GENERIC.test(name)) return `${cn}，走${name}`;
   return name ? `${cn}进入${name}` : cn.slice(0, 14);
 }
 
