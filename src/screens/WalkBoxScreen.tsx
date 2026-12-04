@@ -35,6 +35,7 @@ import Geolocation from '@react-native-community/geolocation';
 import { Magnetometer, Accelerometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from '@react-navigation/native';
 import { theme } from '../theme/theme';
 import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
 // ★ 2026-12-02 路网导航：箭头按步行路网路线指（腾讯步行路径规划），不再隔马路/栏杆指直线
@@ -43,7 +44,7 @@ import { fetchNearbyPoi, type WalkPoi } from '../lib/walkPoi';
 // ★ 2026-12-03 箭头修复：倾斜补偿罗盘 + ±180° 解卷绕（旧 atan2 平持近似手机一立就偏飞）
 import { headingFromTilt, smoothHeading, type Vec3 } from '../lib/compass';
 // ★ 2026-12-03 取名兜底：BFF 逆地理（腾讯 geocoder + D1 网格缓存），替换 Nominatim（境外源国内超时）
-import { bffWalkReverse, bffWalkStaticMap } from '../lib/walkBff';
+import { bffWalkReverse, bffWalkStaticMap, WALK_TILE_BASE } from '../lib/walkBff';
 // ★ 2026-12-02 首页联动：walking 期间广播会话心跳，TodayScreen 显示「正在运动中」
 import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
 import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
@@ -139,6 +140,7 @@ function MetricCell({ label, value, unit }: { label: string; value: string | nul
 }
 
 export default function WalkBoxScreen() {
+  const navigation = useNavigation<any>();
   const [phase, setPhase] = useState<Phase>('setup');
   const [pickKm, setPickKm] = useState(2);
   const [deniedOnce, setDeniedOnce] = useState(false);
@@ -161,11 +163,12 @@ export default function WalkBoxScreen() {
   const [locErr, setLocErr] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
 
-  // ★ 2026-12-04 终点地图改「真实底图」：后端静态图（真实路网 + 起终点标记 + 实际轨迹）。
-  //   静态图由 Worker 取图后存 D1，同一张图再打开直接命中缓存，不再耗地图厂商配额；
-  //   客户端不直接连地图厂商，key 也不出服务端。
+  // ★ 2026-12-04 终点地图的底图来源（两层，客户端都不碰地图厂商 key）：
+  //   ① 瓦片底图（WALK_TILE_BASE，Worker 代理免 key 瓦片源）—— 主路径，真实底图 + 可拖动缩放
+  //   ② 后端静态图（Worker 取图 + D1 缓存）—— 兜底，静态快照
   const [staticMapUrl, setStaticMapUrl] = useState<string | null>(null);
-  const [staticMapLoading, setStaticMapLoading] = useState(false);
+  /** 瓦片底图是否已确认失败（true → 才去取耗配额的静态图兜底） */
+  const [tileFailed, setTileFailed] = useState(false);
 
   // ★ 2026-12-04 结果页中段指标（竞品只有 GPS+计步器，我们多一个戒指心率）：
   //   心率 —— 步行期间采戒指实时 HR 的样本点，结束时求均值（<2 个点不给值）。
@@ -430,6 +433,7 @@ export default function WalkBoxScreen() {
     setRevealName(null);
     setRevealSub(null);
     setStaticMapUrl(null); // 新的一程 → 旧的底图作废，重新向 BFF 要
+    setTileFailed(false);  // 新的一程 → 重置瓦片失败标记
     snapshotRingBase(); // 新的一程 → 重新拍戒指当日累计值基线（步数/热量差值起点）
     setPhase('waiting');
 
@@ -571,6 +575,16 @@ export default function WalkBoxScreen() {
     setPhase('setup');
   }, [stopAll]);
 
+  /** 「完成」：结束这一程，回到 App 首页（Tab 的 Today）。 */
+  const finishWalk = useCallback(() => {
+    stopAll();
+    try {
+      navigation.navigate('Main' as never, { screen: 'Today' } as never);
+    } catch {
+      navigation.goBack();
+    }
+  }, [stopAll, navigation]);
+
   const openAppSettings = useCallback(() => {
     void Location.requestForegroundPermissionsAsync().then((r) => {
       if (r.status === 'granted') setPhase('setup');
@@ -605,25 +619,26 @@ export default function WalkBoxScreen() {
   const stageTopPct = (MAP_TOP_PX / win.height) * 100;
   const stageHeightPct = (mapRegionH / win.height) * 100;
 
-  // 向 BFF 要一张真实底图（后端取图 + D1 缓存）。
-  // ★ 走完那一刻就预取，用户点「查看这一程地图」时直接出图，不闪。
+  // 向 BFF 要一张静态底图（后端取图 + D1 缓存）—— **仅作兜底**。
+  // ★ 2026-12-04 竞品同构架构：底图主路径是瓦片（零 key、零 LBS 配额、不会锁）。
+  //   静态图每张都要耗一次地图厂商配额，所以只在「瓦片确实拿不到」时才去取，
+  //   否则每次开地图都白烧一次配额。瓦片层通过 WebView postMessage 回报成败。
   useEffect(() => {
     if (phase !== 'map' && phase !== 'arrived' && phase !== 'quit') return;
+    if (!tileFailed) return; // 瓦片正常 → 不取静态图，省配额
     let cancelled = false;
     const run = async () => {
       const start = startRef.current ?? lastFixRef.current;
       const dest = destRef.current ?? start;
       if (!start || !dest) return;
       const path = pathRef.current.length > 0 ? pathRef.current : [start, dest];
-      setStaticMapLoading(true);
       const url = await bffWalkStaticMap(start, dest, path, mapAspect).catch(() => null);
       if (cancelled) return;
-      setStaticMapLoading(false);
       if (url) setStaticMapUrl(url);
     };
     void run();
     return () => { cancelled = true; };
-  }, [phase, mapAspect]);
+  }, [phase, mapAspect, tileFailed]);
 
   const mapSource = useMemo(() => {
     const start = startRef.current ?? lastFixRef.current ?? { lat: 0, lon: 0 };
@@ -636,6 +651,9 @@ export default function WalkBoxScreen() {
       revealName: revealName ?? revealSub ?? '目的地',
       mapKey,
       staticMapUrl,
+      // ★ 2026-12-04 竞品同构架构：底图走瓦片代理（零 key、零 LBS 配额、不会锁），
+      //   轨迹用手机 GPS 自己采的路径。瓦片不可用时页面内自动降级到 SVG 示意图。
+      tileBase: WALK_TILE_BASE,
       // 结果页地图铺满整块区域；独立地图页要给底部信息卡留出空间
       stageTopPct: isResultPhase ? 0 : stageTopPct,
       stageHeightPct: isResultPhase ? 100 : stageHeightPct,
@@ -646,6 +664,19 @@ export default function WalkBoxScreen() {
 
   const openMap = useCallback(() => setPhase('map'), []);
   const closeMap = useCallback(() => setPhase(resultPhaseRef.current), []);
+
+  /**
+   * 地图 WebView 的消息回调（2026-12-04）：
+   *   tileReady → 瓦片底图可用（主路径成功，零配额）
+   *   tileFail  → 瓦片全挂 → 触发后端静态图兜底（会耗一次地图厂商配额）
+   * 瓦片正常时不再预取静态图 → 每次开地图不再白烧一次配额。
+   */
+  const handleMapMessage = useCallback((e: any) => {
+    try {
+      const data = JSON.parse(e?.nativeEvent?.data || '{}');
+      if (data?.type === 'tileFail') setTileFailed(true);
+    } catch { /* 忽略非 JSON 消息 */ }
+  }, []);
 
   return (
     <View style={styles.page}>
@@ -732,6 +763,7 @@ export default function WalkBoxScreen() {
               originWhitelist={['*']}
               scrollEnabled={false}
               bounces={false}
+              onMessage={handleMapMessage}
             />
           </View>
 
@@ -767,12 +799,25 @@ export default function WalkBoxScreen() {
             </View>
 
             <Text style={styles.note}>{phase === 'arrived' ? '走到才算数，这次是完整的一程。' : '没走到也值得记录——路上看到的比终点更多。'}</Text>
-            <TouchableOpacity style={styles.primary} onPress={start}>
-              <Text style={styles.primaryTxt}>再抽一个</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={backToSetup}>
-              <Text style={styles.link}>换个距离</Text>
-            </TouchableOpacity>
+            {/* ★ 2026-12-04（用户：「那两个按钮怎么这么奇怪呢？大小呀，然后就两个嘛，左边换个距离，右边完成，左右两个就好了」）：
+                改为左右并排、等宽等高的一对按钮。原设计是「白底大圆钮 + 下划线文字链」，
+                一个 360 宽一个只有几个字，视觉重量严重失衡。 */}
+            <View style={styles.resultActions}>
+              <TouchableOpacity
+                style={styles.actionGhost}
+                onPress={backToSetup}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.actionGhostTxt}>换个距离</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionSolid}
+                onPress={finishWalk}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.actionSolidTxt}>完成</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       )}
@@ -802,6 +847,7 @@ export default function WalkBoxScreen() {
             javaScriptEnabled
             domStorageEnabled
             originWhitelist={['*']}
+            onMessage={handleMapMessage}
           />
           <View style={styles.mapTop}>
             <TouchableOpacity style={styles.mapBack} onPress={closeMap}>
@@ -812,14 +858,10 @@ export default function WalkBoxScreen() {
           <View style={styles.mapCard}>
             <Text style={styles.mapHead}>{resultPhaseRef.current === 'arrived' ? '走到了' : '今天就到这里'} · {revealName ?? revealSub ?? '目的地'}</Text>
             <Text style={styles.mapSub}>出发 → 目的地，下面是你实际走过的路。</Text>
-            {!staticMapUrl ? (
-              <Text style={styles.mapSub}>
-                {staticMapLoading
-                  ? '正在加载真实底图…'
-                  : hasMapKey
-                    ? '主底图暂不可用 · 正在尝试备用底图'
-                    : '底图暂不可用 · 显示示意路线，仍可看到起终点与走过的路'}
-              </Text>
+            {/* ★ 2026-12-04：底图改瓦片后，这行只在「瓦片也拿不到」时才出现。
+                原来按静态图 staticMapUrl 判断 → 瓦片已出图却仍显示「主底图暂不可用」（真机实锤）。 */}
+            {!hasMapKey && !staticMapUrl ? (
+              <Text style={styles.mapSub}>底图暂不可用 · 显示示意路线，仍可看到起终点与走过的路</Text>
             ) : null}
             <View style={styles.statRow}>
               <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(walkedM)}</Text><Text style={styles.statLabel}>已走 {walkedM >= 1000 ? 'km' : 'm'}</Text></View>
@@ -1011,6 +1053,43 @@ const styles = StyleSheet.create({
     marginTop: theme.sp(1),
   },
   mUnit: { fontSize: theme.fontSize.xs, color: theme.colors.textSub, marginTop: 1 },
+  /* ── 结果页底部双按钮（2026-12-04：左右并排、等宽等高）── */
+  resultActions: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: theme.sp(3),
+    marginTop: theme.sp(5),
+  },
+  /** 次要按钮「换个距离」：描边 + 透明底 */
+  actionGhost: {
+    flex: 1,
+    height: theme.sp(13),
+    borderRadius: theme.radius.pill,
+    borderWidth: 1,
+    borderColor: theme.colors.ui.white30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  actionGhostTxt: {
+    color: theme.colors.textWhite,
+    fontSize: theme.fontSize.card,
+    fontWeight: theme.weight.semibold as any,
+  },
+  /** 主按钮「完成」：白底 + 墨字（与 setup 页主按钮同一套视觉口径） */
+  actionSolid: {
+    flex: 1,
+    height: theme.sp(13),
+    borderRadius: theme.radius.pill,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionSolidTxt: {
+    color: '#1B2240',
+    fontSize: theme.fontSize.card,
+    fontWeight: theme.weight.semibold as any,
+  },
   /* ── 行程地图终屏 ── */
   ghostMap: {
     marginTop: theme.sp(3),

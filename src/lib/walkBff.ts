@@ -101,6 +101,15 @@ export async function bffWalkReverse(
 }
 
 /**
+ * 瓦片代理前缀（2026-12-04 新增）：竞品同构架构的「底图在客户端渲染」层。
+ *
+ * 瓦片源免 key、不消耗任何 LBS 厂商配额 → 不会被锁、恒为 0 元。
+ * 客户端把 {z}/{x}/{y}.png 拼到该前缀后即为可直接放进 <img src> 的 URL。
+ * D1 做二级缓存 + 上游熔断兜底，Worker 边缘 28–56ms。
+ */
+export const WALK_TILE_BASE = `${BACKEND_BASE_URL.replace(/\/$/, '')}/v1/public/tile`;
+
+/**
  * 静态图（2026-12-04）：真实底图 + 起点/终点标记 + 实际轨迹，一张 PNG。
  * 后端取图后存 D1，返回可直接放进 <img src> 的绝对 URL；
  * 同一张图再打开直接命中缓存，不再耗地图厂商配额。

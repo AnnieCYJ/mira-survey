@@ -1,20 +1,27 @@
 /**
- * 运动盲盒「行程地图」的 WebView HTML 生成（2026-12-04 静态图优先版）。
+ * 运动盲盒「行程地图」的 WebView HTML 生成（2026-12-04 瓦片底图优先版）。
  *
  * 用户实锤：「我希望是真实的地图，不是这种旁边啥也没有的。」
  * 真机（华为 P30）WebView 没有 WebGL → 矢量 JS 地图起不来，只能白屏。
- * 所以渲染链改成 **静态图优先**，静态图由后端代理取图并缓存，零 WebGL 依赖。
+ *
+ * ★ 2026-12-04 架构修正（竞品同构）：
+ *   竞品（COLMI 公版 App）能免费出真实底图，靠的是**底图在手机端渲染**，
+ *   走「基础地图定位」大额池；轨迹来自手机 GPS；戒指只出步数/心率/卡路里。
+ *   → 我们把底图改成**瓦片在客户端拼**（零 key、零 LBS 配额、不会锁、恒 0 元），
+ *     轨迹用手机 GPS 自己采的路径，戒指数据照常叠在结果卡上。
  *
  * 渲染链（任一层成功即停）：
- *   ① 后端静态图（/v1/public/walk-staticmap → D1 缓存）—— 真实底图 + 起终点标记 + 实际轨迹
- *   ② 腾讯 GL JS 矢量图 —— 需要 WebGL + key（iOS / 新机可用）
- *   ③ 腾讯静态图直连 —— 需要 key（① 挂了但腾讯 key 还有效时的兜底）
- *   ④ 本地 SVG 示意图 —— 永不空白
+ *   ① 瓦片底图（Worker 代理 /v1/public/tile/{z}/{x}/{y}.png）+ GPS 轨迹 —— 真实底图，可拖动缩放
+ *   ② 后端静态图（/v1/public/walk-staticmap → D1 缓存）—— 静态快照兜底
+ *   ③ 腾讯 GL JS 矢量图 —— 需要 WebGL + key（iOS / 新机可用）
+ *   ④ 腾讯静态图直连 —— 需要 key
+ *   ⑤ 本地 SVG 示意图 —— 永不空白
  *
- * 合规：底图只用腾讯 / 高德（国内合规图源），坐标统一 GCJ-02。
+ * 合规：底图只用腾讯 / 高德 / OSM-CARTO（均需标注来源），坐标口径见各层。
  */
 import { TENCENT_MAP_KEY } from '../config/mapKeys';
 import { wgs84ToGcj02, type LatLon } from './geoCoordinate';
+import { buildTileMapHtml } from './walkTileMapHtml';
 
 export type WalkMapParams = {
   start: LatLon;
@@ -25,6 +32,8 @@ export type WalkMapParams = {
   mapKey?: string;
   /** 后端静态图 URL（bffWalkStaticMap 返回）；有它就优先渲染真实底图。 */
   staticMapUrl?: string | null;
+  /** 瓦片代理前缀（形如 https://data.lunamiraring.com/v1/public/tile）；有它就渲染真实底图。 */
+  tileBase?: string | null;
   /** 可见地图区在 WebView 里的纵向位置（百分比），用来把静态图铺在信息卡上方。 */
   stageTopPct?: number;
   /** 可见地图区高度（百分比）。 */
@@ -275,6 +284,43 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </script></body></html>`;
 }
 
+/**
+ * 瓦片底图页（第 ① 层）：真实底图 + GPS 轨迹 + 起终点标记，可拖动缩放。
+ * 瓦片全失败时通过 window.__miraTileFail 通知外层降级（由 buildWalkBoxMapHtml 拼装）。
+ */
+function buildTilePage(params: WalkMapParams, fallbackHtml: string) {
+  const tileHtml = buildTileMapHtml({
+    start: params.start,
+    dest: params.dest,
+    path: params.path,
+    revealName: params.revealName,
+    tileBase: params.tileBase ?? '',
+    stageTopPct: params.stageTopPct ?? 11.8,
+    stageHeightPct: params.stageHeightPct ?? 60,
+  });
+  // 在瓦片脚本之前注入失败回调 + 降级 HTML
+  const injected = tileHtml.replace(
+    '<script>\n(function(){',
+    `<script>
+window.__miraTileFail = function(){
+  try {
+    var f = document.getElementById('__mira_fallback');
+    if (!f) {
+      f = document.createElement('div');
+      f.id = '__mira_fallback';
+      f.style.cssText = 'position:absolute;left:0;right:0;top:0;height:100%;';
+      document.body.appendChild(f);
+    }
+    f.innerHTML = ${safeJson(fallbackHtml)};
+  } catch (e) {}
+};
+</script>
+<script>
+(function(){`,
+  );
+  return injected;
+}
+
 export function buildWalkBoxMapHtml(params: WalkMapParams) {
   const key = (params.mapKey ?? TENCENT_MAP_KEY).trim();
   const hasKey = key.length > 0 && !key.includes('Please apply');
@@ -284,6 +330,15 @@ export function buildWalkBoxMapHtml(params: WalkMapParams) {
   const destG = wgs84ToGcj02(params.dest);
   const stageTopPct = params.stageTopPct ?? 11.8;
   const stageHeightPct = params.stageHeightPct ?? 60;
+  const fallbackSvg = buildSchematicSvgInner(params);
+
+  // ★ 第 ① 层：瓦片底图（零 key、零配额、不会锁）+ GPS 轨迹 —— 竞品同构架构。
+  //   瓦片全失败时页面内自动降级到 SVG 示意图（永不空白）。
+  if (params.tileBase) {
+    return buildTilePage(params, buildSchematicHtml(params));
+  }
+
+  // 没有瓦片代理时走旧链：后端静态图 → 腾讯 GL JS → 腾讯静态图 → SVG
   // 有后端静态图时不需要 key 也能出真实底图；没有 key 且没有静态图 → 直接 SVG
   if (!hasKey && !params.staticMapUrl) return buildSchematicHtml(params);
   return buildTencentHtml(
@@ -291,7 +346,7 @@ export function buildWalkBoxMapHtml(params: WalkMapParams) {
     hasKey ? key : '',
     [startG.lat, startG.lon],
     [destG.lat, destG.lon],
-    buildSchematicSvgInner(params),
+    fallbackSvg,
     params.staticMapUrl ?? null,
     stageTopPct,
     stageHeightPct,
