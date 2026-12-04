@@ -18,7 +18,7 @@ import MiraTag from '../components/MiraTag';
 import ProgressRing from '../components/ProgressRing';
 import { TickGauge } from '../components/FoodGauges';
 import BottomSheetOverlay from '../components/BottomSheetOverlay';
-import FoodLibraryView from '../components/FoodLibraryView';
+import FoodLibraryView, { DrawSheet } from '../components/FoodLibraryView';
 import MealDetailView from '../components/MealDetailView';
 import DateAnchorPicker from '../components/DateAnchorPicker';
 import {
@@ -179,6 +179,9 @@ export default function FoodScanScreen() {
   const [mode, setMode] = useState<'home' | 'detail' | 'library' | 'meal'>('home');
   /** 餐次详情当前选中的一餐（mode==='meal' 时渲染 MealDetailView） */
   const [selLog, setSelLog] = useState<FoodLog | null>(null);
+  /** ★ 2026-12-04：抽签弹层状态提到页面根 —— 挂在根 fragment 时遮罩相对整屏，
+   *   不会再出现「顶部标题栏露在暗区外 + 直角深块」的黑框。 */
+  const [drawSheet, setDrawSheet] = useState<{ pool: Array<LibFood | LibMeal>; tab: 'dish' | 'meal' } | null>(null);
   /* ★ 2026-12-04（饮食改版，D-03）：detail/library/meal 子页按系统返回 = 回记录页，不退出模块 */
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -579,24 +582,25 @@ export default function FoodScanScreen() {
       {/* 固定列结构：头部 + 内容（自己滚）+ 底栏（钉死屏幕底）。
        *  不再包 ScreenContainer——它自带外层 ScrollView，底栏会被外层滚动拖着走，永远钉不住。 */}
       <View style={[styles.col, { paddingTop: theme.space.screen + insets.top }]}>
-        {/* 头部 */}
-        <View style={styles.header}>
-          {/* ★ 2026-11-14：去掉页面内重复的「返回」圆钮后，顶部返回在拍照态先回记录页，
-              不再一点就直接退出整个饮食模块。 */}
-          {/* ★ 2026-12-04（饮食改版）：home→退出模块；detail/library/meal→回记录页（library 额外清抽签态） */}
-          <TouchableOpacity activeOpacity={0.7} style={styles.back} onPress={() => (mode === 'home' ? navigation.goBack() : setMode('home'))}>
-            <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
-          </TouchableOpacity>
-          <View style={styles.headText}>
-            <Text style={styles.title}>{mode === 'home' ? '饮食记录' : mode === 'detail' ? '拍照识别' : mode === 'library' ? '食物库' : '餐次详情'}</Text>
-            <Text style={styles.subtitle}>
-              {mode === 'home' ? '拍照记一餐 · 看懂今天的热量'
-                : mode === 'detail' ? '对准食物 · 自动识别'
-                : mode === 'library' ? `${dayLogs.length > 0 ? '常吃排前 · ' : ''}想吃就抽一张`
-                : '这一餐的明细与营养'}
-            </Text>
+        {/* 头部 —— ★ 2026-12-04 修复：meal 模式不渲染，避免与 MealDetailView 大图内的返回钮重复成两个箭头 */}
+        {mode !== 'meal' ? (
+          <View style={styles.header}>
+            {/* ★ 2026-11-14：去掉页面内重复的「返回」圆钮后，顶部返回在拍照态先回记录页，
+                不再一点就直接退出整个饮食模块。 */}
+            {/* ★ 2026-12-04（饮食改版）：home→退出模块；detail/library→回记录页 */}
+            <TouchableOpacity activeOpacity={0.7} style={styles.back} onPress={() => (mode === 'home' ? navigation.goBack() : setMode('home'))}>
+              <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
+            </TouchableOpacity>
+            <View style={styles.headText}>
+              <Text style={styles.title}>{mode === 'home' ? '饮食记录' : mode === 'detail' ? '拍照识别' : '食物库'}</Text>
+              <Text style={styles.subtitle}>
+                {mode === 'home' ? '拍照记一餐 · 看懂今天的热量'
+                  : mode === 'detail' ? '对准食物 · 自动识别'
+                  : `${dayLogs.length > 0 ? '常吃排前 · ' : ''}想吃就抽一张`}
+              </Text>
+            </View>
           </View>
-        </View>
+        ) : null}
 
         {mode === 'home' ? (
           <View style={styles.homeStack}>
@@ -785,7 +789,11 @@ export default function FoodScanScreen() {
           </View>
         ) : mode === 'library' ? (
           /* ★ 2026-12-04（饮食改版）：食物库（搜索 + 分类 + 网格 + 抽签） */
-          <FoodLibraryView logs={logs} onRecord={recordQuickFood} onClose={() => setMode('home')} />
+          <FoodLibraryView
+            logs={logs}
+            onRecord={recordQuickFood}
+            onOpenDraw={(pool, tab) => setDrawSheet({ pool, tab })}
+          />
         ) : mode === 'meal' && selLog ? (
           /* ★ 2026-12-04（饮食改版）：餐次详情（大图 + 成分拆解，只读 + 删除） */
           <MealDetailView
@@ -920,6 +928,17 @@ export default function FoodScanScreen() {
         <PhotoPreview uri={photoUri} scanning={scanning} onRetake={retakePreview} onConfirm={confirmPreview} />
       ) : null}
       {/* ★ v3（用户）：识别成功 → 分析卡先展示不入库，卡内可手动改（千卡/删条目），底部「记录/重拍」 */}
+    {/* ★ 2026-12-04：抽签弹层挂根层（全屏遮罩，消除直角深块） */}
+    {drawSheet ? (
+      <BottomSheetOverlay onRequestClose={() => setDrawSheet(null)} closeLabel="关闭抽签">
+        <DrawSheet
+          list={drawSheet.pool}
+          tab={drawSheet.tab}
+          onRecord={(f) => { setDrawSheet(null); recordQuickFood(f); }}
+          onClose={() => setDrawSheet(null)}
+        />
+      </BottomSheetOverlay>
+    ) : null}
     <MealModal
       visible={mealModal}
       items={currentItems}

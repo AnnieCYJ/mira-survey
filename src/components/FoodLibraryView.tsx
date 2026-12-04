@@ -7,7 +7,6 @@ import {
   buildFoodLibrary, buildMealPresets, FOOD_CATS,
   type LibFood, type LibMeal, type FoodCatFilter,
 } from '../lib/foodLibrary';
-import BottomSheetOverlay from './BottomSheetOverlay';
 
 /**
  * FoodLibraryView — 食物库 + 「今天吃什么」随机抽签（2026-12-04 饮食改版新增，参考「食小记」形态）：
@@ -29,16 +28,17 @@ const CAT_TINT: Record<string, { bg: string; fg: string }> = {
   零食: { bg: mm.chipBg.pink.bg, fg: mm.chipBg.pink.fg },
 };
 
-export default function FoodLibraryView({ logs, onRecord, onClose }: {
+export default function FoodLibraryView({ logs, onRecord, onOpenDraw }: {
   logs: FoodLog[];
   /** 抽中 / 点格 → 记入今日（父层走 saveMeal 入库 + 反馈；菜品=标准份单条，整餐=整份 items） */
   onRecord: (f: LibFood | LibMeal) => void;
-  onClose: () => void;
+  /** ★ 2026-12-04：抽签弹层交给父层挂根 fragment —— 挂在 col 内时遮罩只覆盖内容区，
+   *   顶部标题栏露在暗区外形成直角深块（用户反馈「外头一个黑框」）。 */
+  onOpenDraw: (pool: Array<LibFood | LibMeal>, tab: 'dish' | 'meal') => void;
 }) {
   const [tab, setTab] = useState<'dish' | 'meal'>('dish');
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<FoodCatFilter>('全部');
-  const [drawOpen, setDrawOpen] = useState(false);
   const dishes = useMemo(() => buildFoodLibrary(logs), [logs]);
   const meals = useMemo(() => buildMealPresets(logs), [logs]);
   const q = query.trim();
@@ -83,7 +83,7 @@ export default function FoodLibraryView({ logs, onRecord, onClose }: {
           <TouchableOpacity
             activeOpacity={0.8}
             style={lv.drawBtn}
-            onPress={() => setDrawOpen(true)}
+            onPress={() => onOpenDraw(tab === 'dish' ? dishes : meals, tab)}
             accessibilityRole="button"
             accessibilityLabel="今天吃什么，随机抽一张"
           >
@@ -188,17 +188,12 @@ export default function FoodLibraryView({ logs, onRecord, onClose }: {
         </View>
       </ScrollView>
 
-      {drawOpen ? (
-        <BottomSheetOverlay onRequestClose={() => setDrawOpen(false)} closeLabel="关闭抽签">
-          <DrawSheet list={tab === 'dish' ? dishes : meals} tab={tab} onRecord={(f) => { setDrawOpen(false); onRecord(f); }} onClose={() => setDrawOpen(false)} />
-        </BottomSheetOverlay>
-      ) : null}
     </View>
   );
 }
 
 /* ── 抽签弹层 ── */
-function DrawSheet({ list, tab, onRecord, onClose }: {
+export function DrawSheet({ list, tab, onRecord, onClose }: {
   /** 抽签池 = 当前维度的全量（菜品 / 整餐） */
   list: Array<LibFood | LibMeal>;
   tab: 'dish' | 'meal';
@@ -256,10 +251,8 @@ function DrawSheet({ list, tab, onRecord, onClose }: {
               const face = faceOf(f);
               return (
                 <View key={`${'cat' in f ? f.name : f.key}-${i}`} style={[ds.card, { transform: [{ translateX: p.tx }, { translateY: p.ty }, { rotate: p.rot }] }]}>
-                  <View style={[ds.cardTile, { backgroundColor: face.tint }]}>
+                  <View style={ds.cardInner}>
                     <Text style={ds.cardEmoji}>{face.emoji}</Text>
-                  </View>
-                  <View style={ds.cardCap}>
                     <Text style={ds.cardCapName} numberOfLines={1}>{face.name}</Text>
                     <Text style={ds.cardCapKcal}>{face.sub}</Text>
                   </View>
@@ -272,10 +265,8 @@ function DrawSheet({ list, tab, onRecord, onClose }: {
               return (
                 <View style={[ds.card, ds.cardWin]}>
                   <View style={ds.badge}><Text style={ds.badgeText}>选中</Text></View>
-                  <View style={[ds.cardTile, { backgroundColor: face.tint }]}>
-                    <Text style={[ds.cardEmoji, { fontSize: theme.fs(44) }]}>{face.emoji}</Text>
-                  </View>
-                  <View style={ds.cardCap}>
+                  <View style={ds.cardInner}>
+                    <Text style={[ds.cardEmoji, { fontSize: theme.fs(48) }]}>{face.emoji}</Text>
                     <Text style={[ds.cardCapName, { fontSize: theme.fontSize.sm }]} numberOfLines={1}>{face.name}</Text>
                     <Text style={ds.cardCapKcal}>{face.sub}</Text>
                   </View>
@@ -403,21 +394,18 @@ const ds = StyleSheet.create({
     position: 'absolute', left: '50%', top: '50%',
     width: theme.sp(37), height: theme.sp(47),
     marginLeft: -theme.sp(18.5), marginTop: -theme.sp(23.5),
-    borderRadius: theme.sp(4), overflow: 'hidden',
-    // ★ D-04：近实底深海蓝——半透明 glass 会让底层网格文字穿透卡面显乱
-    backgroundColor: 'rgba(16,49,86,0.97)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.20)',
+    borderRadius: theme.sp(5), overflow: 'hidden',
+    // ★ 2026-12-04 修复：整卡一张磨砂玻璃（大圆角统一），不再用分段的直角色块 + 深色 cap，
+    //   避免「中间黑框 + 外面框」；近实底仍挡住底层网格文字穿透。
+    backgroundColor: 'rgba(24,64,108,0.96)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
   },
   cardWin: {
     borderColor: 'rgba(240,196,110,0.85)', borderWidth: 1.5,
     transform: [{ scale: 1.12 }],
     // RN 无 zindex elevated API for siblings order → 放最后 + scale 即可视觉置顶
   },
-  cardTile: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  cardEmoji: { fontSize: theme.fs(34) },
-  cardCap: {
-    paddingHorizontal: theme.sp(2), paddingTop: theme.sp(1), paddingBottom: theme.sp(2),
-    backgroundColor: 'rgba(10,41,79,0.82)',
-  },
+  cardInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5), paddingHorizontal: theme.sp(2) },
+  cardEmoji: { fontSize: theme.fs(40) },
   cardCapName: { fontSize: theme.fontSize.micro, fontWeight: theme.weight.semibold as never, color: mm.colors.ink },
   cardCapKcal: { fontSize: theme.fontSize.tiny, color: mm.colors.honeyCore, marginTop: 1 },
   cardEmpty: { fontSize: theme.fontSize.sm, color: mm.colors.inkFaint, textAlign: 'center', paddingHorizontal: theme.sp(3) },
