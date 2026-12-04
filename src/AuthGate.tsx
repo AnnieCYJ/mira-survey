@@ -218,12 +218,13 @@ export default function AuthGate() {
         //   种子假会话直接开「这一程地图」页，真机自验终点地图渲染（WebGL 兜底）不用真走。
         // ★ 2026-12-04 QA 深链：miraringfashion://dev/walkresult
         //   同一条种子会话，直接开「一页式结果页」（地图 + 目的地 + 8 项运动数据卡）。
-        if (u.host.toLowerCase() === 'dev' && (path === 'walkmap' || path === 'walkresult' || path === 'walkresultquit')) {
+        if (u.host.toLowerCase() === 'dev' && (path === 'walkmap' || path === 'walkresult' || path === 'walkresultquit' || path === 'walklive')) {
           void (async () => {
             try {
               const { walkboxQa } = await import('./screens/WalkBoxScreen');
               if (path === 'walkresult') walkboxQa.openResultWithSeed = true;
               else if (path === 'walkresultquit') walkboxQa.openResultQuitWithSeed = true;
+              else if (path === 'walklive') walkboxQa.openLive = true; // ★ 真实落盒链路（免费源全链路）
               else walkboxQa.openMapWithSeed = true;
               const s = await userStore.loadSession();
               setSession({ loggedIn: s.loggedIn, onboardingDone: s.onboardingDone, ringSetupDone: !!s.ringSetupDone });

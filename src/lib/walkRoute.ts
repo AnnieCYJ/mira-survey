@@ -14,7 +14,25 @@
 import { bffWalkRoute } from './walkBff';
 
 export type RoutePoint = { lat: number; lon: number };
-export type WalkRoute = { pts: RoutePoint[]; distM: number };
+
+/**
+ * 转向步骤：后端统一后的结构。
+ *   type      depart | turn | arrive | roundabout
+ *   modifier  left | right | slight-left | slight-right | sharp-left | sharp-right | uturn | straight | roundabout | ''
+ *   bearing   转向后的行进方向（0=正北，顺时针）；null = 后端未给出
+ */
+export type RouteStep = {
+  lat: number;
+  lon: number;
+  bearing: number | null;
+  type: string;
+  modifier: string;
+  name: string;
+  instruction: string;
+  distM: number;
+};
+
+export type WalkRoute = { pts: RoutePoint[]; distM: number; steps: RouteStep[] };
 
 /** 请求步行路线；任何失败（无 key / 网络 / 配额 / 数据缺失）返回 null，由调用方回退直线 */
 export async function fetchWalkingRoute(
@@ -33,5 +51,21 @@ export async function fetchWalkingRoute(
     pts.push({ lat: p.lat, lon: p.lon });
   }
   if (pts.length < 2) return null;
-  return { pts, distM: r.distM };
+
+  // 转向步骤：逐条校验，坏数据直接丢，不让一条脏 step 毁掉整条路线
+  const steps: RouteStep[] = [];
+  for (const s of r.steps || []) {
+    if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+    steps.push({
+      lat: s.lat,
+      lon: s.lon,
+      bearing: Number.isFinite(s.bearing as number) ? (s.bearing as number) : null,
+      type: String(s.type || 'turn'),
+      modifier: String(s.modifier || ''),
+      name: String(s.name || ''),
+      instruction: String(s.instruction || ''),
+      distM: Number.isFinite(s.distM) ? s.distM : 0,
+    });
+  }
+  return { pts, distM: r.distM, steps };
 }

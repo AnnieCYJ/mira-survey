@@ -290,23 +290,47 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
     svg.setAttribute('width',vw); svg.setAttribute('height',vh);
   }
 
+  // QA 观测钩子：无头浏览器里读当前 zoom / 中心点，用来验证「单击放大」「拖动平移」
+  window.__miraMapState=function(){ return {zoom:zoom, center:{lat:center.lat,lon:center.lon}, vw:vw, vh:vh}; };
+
   function redraw(){
     layout();
     renderTiles();
     drawRoute();
   }
 
-  // ── 交互：单指拖动平移 + 双指捏合缩放 + 双击放大 ──
+  // ── 交互：单指拖动平移 + 双指捏合缩放 + **单击放大** ──
   var dragging=false, lastX=0, lastY=0;
   var pinchStartDist=0, pinchStartZoom=0, pinchCenter=null;
+  var tapStart=null, tapMoved=0, lastTouchAt=0;
   function dist(t){ return Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY); }
   function mid(t){ return [(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2]; }
 
+  /**
+   * ★ 2026-12-04（用户：「地图点击以后能不能放大？点击就放大」）：单击放大，
+   *   并以点击点为锚（点击处的内容保持在原位，不是整张图突然放大到别处）。
+   *   缩放等级上限 18（再往上 OSM 瓦片没有更细的层级）。
+   */
+  function zoomInAt(clientX, clientY){
+    if(zoom>=18) return;
+    var rect=stage.getBoundingClientRect();
+    var px=clientX-rect.left, py=clientY-rect.top;
+    var anchor=unproj(px, py, zoom);          // 点击点的地理坐标（当前 zoom）
+    zoom=zoom+1;
+    var c=proj(center.lat,center.lon,zoom);
+    var ap=proj(anchor.lat,anchor.lon,zoom);
+    center=unproj(c[0]+(px-ap[0]), c[1]+(py-ap[1]), zoom);
+    redraw();
+  }
+
   stage.addEventListener('touchstart',function(e){
+    lastTouchAt=Date.now();
     if(e.touches.length===1){
       dragging=true; lastX=e.touches[0].clientX; lastY=e.touches[0].clientY;
+      tapStart={x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now()};
+      tapMoved=0;
     } else if(e.touches.length===2){
-      dragging=false;
+      dragging=false; tapStart=null;
       pinchStartDist=dist(e.touches); pinchStartZoom=zoom;
       pinchCenter=mid(e.touches);
     }
@@ -317,6 +341,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
       var dx=e.touches[0].clientX-lastX;
       var dy=e.touches[0].clientY-lastY;
       lastX=e.touches[0].clientX; lastY=e.touches[0].clientY;
+      tapMoved=tapMoved+Math.abs(dx)+Math.abs(dy);
       var c=proj(center.lat,center.lon,zoom);
       var p=unproj(c[0]-dx, c[1]-dy, zoom);
       center=p;
@@ -333,13 +358,21 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   },{passive:false});
 
   stage.addEventListener('touchend',function(e){
-    if(e.touches.length===0){ dragging=false; pinchStartDist=0; }
+    if(e.touches.length===0){
+      dragging=false; pinchStartDist=0;
+      // 单击判定：手指几乎没移动 + 按下时长短 → 视为「点击放大」
+      if(tapStart && tapMoved<12 && (Date.now()-tapStart.t)<400){
+        zoomInAt(tapStart.x, tapStart.y);
+      }
+      tapStart=null;
+    }
   },{passive:true});
 
-  stage.addEventListener('dblclick',function(e){
-    zoom=Math.min(18, zoom+1);
-    redraw();
-  },{passive:true});
+  // 桌面/无头浏览器预览走 mouse click；真机上 touchend 已处理过 → 用时间戳去重
+  stage.addEventListener('click',function(e){
+    if(Date.now()-lastTouchAt<800) return;
+    zoomInAt(e.clientX, e.clientY);
+  });
 
   // ★ 首次渲染就按「真实视口」算 zoom —— 不能信 TS 侧按假想尺寸（360×640）算的值：
   //   WebView 实际尺寸由布局决定，可能与假想值差很多（无头浏览器实测 500×553），

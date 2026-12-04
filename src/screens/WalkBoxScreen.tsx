@@ -19,9 +19,9 @@
  *   - 指南针：★ 2026-12-03 倾斜补偿罗盘（accel+mag 旋转矩阵，lib/compass.ts 可单测）
  *     + GPS 航迹向融合（走起来以实际移动方向为准）+ ±180° 解卷绕/低通。
  *     旧 atan2 平持近似已废弃（用户实锤：手机一立/一晃箭头就指错方向）。
- *   - 目的地 = 真实 POI（腾讯 place/search 周边搜，友好品类）优先，随机落点回退；
+ *   - 目的地 = 真实 POI（Worker → Overpass/Nominatim 周边搜，友好品类）优先，随机落点回退；
  *     直线距离 ≈ 所选档位（步行路线距离按路线实际长度计）。
- *   - 目的地名称：★ 2026-12-03 降级链 = POI 名 → BFF 逆地理（腾讯 geocoder + D1 缓存）
+ *   - 目的地名称：★ 降级链 = POI 名 → BFF 逆地理（Nominatim + D1 缓存）→ 方位描述
  *     → 方位描述「出发点东北方向 约2.1公里处」；不再显示裸坐标（用户吐槽实锤）。
  *   - 不做认知反馈/评分，只报事实（剩余/已走/用时）——与 Mira 产品铁律一致。
  */
@@ -38,12 +38,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../theme/theme';
 import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
-// ★ 2026-12-02 路网导航：箭头按步行路网路线指（腾讯步行路径规划），不再隔马路/栏杆指直线
-import { fetchWalkingRoute, type WalkRoute } from '../lib/walkRoute';
+// ★ 路网导航：箭头按步行路网路线指（Worker → Valhalla pedestrian 真实步行路线），不再隔马路/栏杆指直线
+import { fetchWalkingRoute, type WalkRoute, type RouteStep, type RoutePoint } from '../lib/walkRoute';
 import { fetchNearbyPoi, type WalkPoi } from '../lib/walkPoi';
 // ★ 2026-12-03 箭头修复：倾斜补偿罗盘 + ±180° 解卷绕（旧 atan2 平持近似手机一立就偏飞）
 import { headingFromTilt, smoothHeading, type Vec3 } from '../lib/compass';
-// ★ 2026-12-03 取名兜底：BFF 逆地理（腾讯 geocoder + D1 网格缓存），替换 Nominatim（境外源国内超时）
+// ★ 取名兜底：BFF 逆地理（Nominatim + D1 网格缓存）。
+//   注：Nominatim 在**本机**会被代理挡住，但 Worker 边缘节点完全通 —— 判断可用性必须在边缘测。
 import { bffWalkReverse, bffWalkStaticMap, WALK_TILE_BASE } from '../lib/walkBff';
 // ★ 2026-12-02 首页联动：walking 期间广播会话心跳，TodayScreen 显示「正在运动中」
 import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
@@ -97,13 +98,172 @@ function fmtKm(m: number) {
   return m >= 1000 ? `约${(m / 1000).toFixed(1)}公里` : `约${Math.round(m)}米`;
 }
 
+/* ── ★ 2026-12-04 路网转向提示 ──────────────────────────────────────────────
+ * 后端已把各厂商的转向语义统一成 modifier 枚举 + 中文 instruction，
+ * 这里只负责翻译成一句人话 + 一个方向图标。
+ */
+const MODIFIER_CN: Record<string, string> = {
+  left: '左转',
+  right: '右转',
+  'slight-left': '稍向左',
+  'slight-right': '稍向右',
+  'sharp-left': '急左转',
+  'sharp-right': '急右转',
+  uturn: '掉头',
+  straight: '直行',
+  roundabout: '进环岛',
+};
+
+/** modifier → 方向图标（纯文本符号，避免为 8 个方向各引一张图） */
+const MODIFIER_GLYPH: Record<string, string> = {
+  left: '↰',
+  right: '↱',
+  'slight-left': '↖',
+  'slight-right': '↗',
+  'sharp-left': '⤴',
+  'sharp-right': '⤵',
+  uturn: '↺',
+  straight: '↑',
+  roundabout: '↻',
+};
+
+/**
+ * 把转向步骤挂到路线折线的点上。
+ * 步骤坐标本身就落在路线上（转向点），取最近的折线点作为「这一步在路线的第几个点」，
+ * 并记下它沿路线的累计里程（米）——转向判定用里程，不用「最近点下标」。
+ */
+function mapTurnStepsToRoute(
+  steps: RouteStep[],
+  pts: RoutePoint[],
+  cum: number[],
+): Array<{ step: RouteStep; routeIdx: number; s: number }> {
+  const out: Array<{ step: RouteStep; routeIdx: number; s: number }> = [];
+  if (!steps.length || pts.length < 2) return out;
+  for (const s of steps) {
+    if (s.type !== 'turn' && s.type !== 'roundabout') continue;
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = haversine(s, pts[i]);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    out.push({ step: s, routeIdx: best, s: cum[best] ?? 0 });
+  }
+  return out;
+}
+
+/** 路线折线各点的累计里程（cum[0]=0） */
+function cumulativeDistances(pts: RoutePoint[]): number[] {
+  const cum: number[] = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + haversine(pts[i - 1], pts[i]));
+  }
+  return cum;
+}
+
+/**
+ * ★ 2026-12-04：把人投影到路线折线上，返回「沿路里程 s」（米）。
+ *
+ * 为什么不用「最近路点下标」：真实步行路线会有**折返**（例如「向左掉头进入金田路」，
+ * 折返段会沿着同一条街走回去）。用「离 pts[idx] < 20m 就前进」的规则，
+ * 指针在折返段会直接卡死 —— 表现为转向提示永远停在第一个转向、距离越走越远。
+ * 沿路里程是按折线顺序参数化的，穿过折返段也继续往前长（配合单调钳制）。
+ */
+function projectOnRoute(p: RoutePoint, pts: RoutePoint[]): number {
+  let bestS = 0;
+  let bestD = Infinity;
+  let cum = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const segLen = haversine(a, b);
+    // 平面近似投影到线段（短线段足够准，误差 < 1m）
+    const latScale = Math.cos(toRad((a.lat + b.lat) / 2));
+    const mx = (b.lon - a.lon) * latScale;
+    const my = b.lat - a.lat;
+    const px = (p.lon - a.lon) * latScale;
+    const py = p.lat - a.lat;
+    const len2 = mx * mx + my * my;
+    let t = len2 > 0 ? (px * mx + py * my) / len2 : 0;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    const proj = { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t };
+    const d = haversine(p, proj);
+    if (d < bestD) { bestD = d; bestS = cum + segLen * t; }
+    cum += segLen;
+  }
+  return bestS;
+}
+
+/**
+ * ★ 2026-12-04：算出「下一个该拐哪 + 还有多远」。
+ *
+ * 抽成独立函数的原因：**落盒那一刻人往往站着不动**，
+ * 而 onFix 只在定位有变化时才触发（distanceFilter=8m），
+ *   → 站着不动就永远算不出转向点 → 转向提示卡一直不显示。
+ *   所以落盒成功后要立刻调一次本函数，让用户马上看到「先往哪走」。
+ *
+ * @param p       当前 GPS 点
+ * @param route   路线（含 pts）
+ * @param turns   已挂载到路线里程的转向步骤（按 s 升序）
+ * @param sRef    沿路里程（单调不减，内部钳制）
+ * @returns       { remainM, next, dTurn } —— next 为 null 表示已无转向（箭头指终点）
+ */
+function computeTurnHint(
+  p: RoutePoint,
+  route: WalkRoute,
+  turns: Array<{ step: RouteStep; routeIdx: number; s: number }>,
+  sRef: { current: number },
+  routeLen: number,
+) {
+  const rawS = projectOnRoute(p, route.pts);
+  // 单调钳制：GPS 抖动 / 折返重叠段不许把里程往回拉
+  if (rawS > sRef.current) sRef.current = rawS;
+  const s = sRef.current;
+  const remain = Math.max(0, routeLen - s);
+  // 25m 容差：走到/刚过转向点时仍显示这一条（人正要拐的那一下不能闪掉）
+  let next: { step: RouteStep; routeIdx: number; s: number } | null = null;
+  for (const t of turns) {
+    if (t.s > s - 25) { next = t; break; }
+  }
+  return { remainM: remain, next, dTurn: next ? Math.max(0, next.s - s) : 0 };
+}
+
+/** 转向提示文案：优先用后端给的中文 instruction（自然），否则用 modifier + 路名拼 */
+function turnTitle(s: RouteStep): string {
+  const raw = String(s.instruction || '').trim().replace(/[。.．]\s*$/, '');
+  // Valhalla 的 instruction 是长句（"向左掉头进入金田路。"），一行放不下 → 改用「方向 + 路名」
+  if (raw && raw.length <= 14) return raw;
+  const cn = MODIFIER_CN[s.modifier] || '沿路前行';
+  // 「步道」「小路」「人行道」这类泛称读起来别扭（"左转进入步道"）→ 改成「左转，走步道」
+  const GENERIC = /^(步道|小路|人行道|道路|街道|巷|通道|便道)$/;
+  const name = String(s.name || '').trim();
+  if (GENERIC.test(name)) return `${cn}，走${name}`;
+  return name ? `${cn}进入${name}` : cn.slice(0, 14);
+}
+
 /* ── 到达阈值：Dokoka 同款 30 米（GPS 精度 ±10~30 m，MVP 接受）── */
 const ARRIVE_M = 30;
 const DIST_OPTS = [1, 2, 3, 5]; // km
 
 /** ★ 2026-12-03 QA：dev/walkmap 深链种子开关（AuthGate 置位 → 本屏挂载时种假会话开地图页）
  *  ★ 2026-12-04 QA：dev/walkresult 深链种子开关（同上，直接开一页式结果页） */
-export const walkboxQa = { openMapWithSeed: false, openResultWithSeed: false, openResultQuitWithSeed: false };
+export const walkboxQa = {
+  openMapWithSeed: false,
+  openResultWithSeed: false,
+  openResultQuitWithSeed: false,
+  /**
+   * ★ 2026-12-04 QA 深链 dev/walklive：走**真实**落盒流程。
+   *   与 walkmap/walkresult 的区别 —— 这三个注入的是假会话/假指标，
+   *   而 walklive 会真正调用：
+   *     · 真实手机 GPS 定位
+   *     · 真实免费 POI 搜索（Worker → Overpass/Nominatim）
+   *     · 真实免费步行路线（Worker → Valhalla pedestrian）
+   *     · 真实转向步骤（用于验证「以走路路线为准的转向箭头」）
+   *   目的：验证「全免费链路」在真机上确实跑通，且不消耗任何付费配额。
+   */
+  openLive: false,
+};
 
 type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'map' | 'denied';
 
@@ -203,8 +363,16 @@ export default function WalkBoxScreen() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTsRef = useRef(0);
   const routeRef = useRef<WalkRoute | null>(null); // 步行路网路线（null = 回退直线）
-  const wpIdxRef = useRef(0); // 当前指向的路线航点下标
   const plantingRef = useRef(false); // 落盲盒异步请求进行中（防定位流重入）
+  // ★ 2026-12-04 路网转向：把转向步骤挂到路线折线上，供「下一个该拐哪」实时判定
+  const turnStepsRef = useRef<Array<{ step: RouteStep; routeIdx: number; s: number }>>([]);
+  // ★ 沿路里程（米）：人在路线上走到哪了。折返段也能正确推进（见 projectOnRoute 注释）
+  const routeSRef = useRef(0);
+  const routeCumRef = useRef<number[]>([]);
+  const routeLenRef = useRef(0);
+  // 下一个转向点的坐标：箭头指它（它就在路线上，所以箭头永远沿着路走）
+  const turnTargetRef = useRef<LatLon | null>(null);
+  const [turnHint, setTurnHint] = useState<{ title: string; glyph: string; distM: number } | null>(null);
 
   const stopAll = useCallback(() => {
     walkSessionStop(); // 到达/放弃/返回/卸载都停掉首页「正在运动中」
@@ -311,7 +479,7 @@ export default function WalkBoxScreen() {
 
   /**
    * 目的地取名（★ 2026-12-03 降级链重做，用户实锤「首先选的那个位置还是坐标系」）：
-   * ① 种盒时搜到的真实 POI 名 → ② BFF 逆地理（腾讯 geocoder + D1 缓存）
+   * ① 种盒时搜到的真实 POI 名 → ② BFF 逆地理（Nominatim + D1 缓存）
    * → ③ 方位描述「出发点东偏北 · 约2.1公里外」。
    * 旧链路 Nominatim reverse（境外源国内基本超时）→ 失败显示裸坐标，已整体移除。
    */
@@ -374,17 +542,34 @@ export default function WalkBoxScreen() {
       }
     }
     lastFixRef.current = p;
-    // ★ 2026-12-02 路网路线：剩余 = 沿路线到终点（先推进航点指针，20m 内视为已过）
+    // ★ 2026-12-02 路网路线：剩余 = 沿路线到终点
+    //   ★ 2026-12-04：改用「沿路里程」判定（折返段也不会卡死，见 projectOnRoute 注释）
     const route = routeRef.current;
     let remain: number;
     if (route) {
-      let idx = wpIdxRef.current;
-      while (idx < route.pts.length - 1 && haversine(p, route.pts[idx]) < 20) idx++;
-      wpIdxRef.current = idx;
-      remain = haversine(p, route.pts[idx]);
-      for (let i = idx; i < route.pts.length - 1; i++) remain += haversine(route.pts[i], route.pts[i + 1]);
+      // ★ 路网转向：下一个该做的动作 + 沿路剩余距离
+      const turns = turnStepsRef.current;
+      const { remainM: r2, next, dTurn } = computeTurnHint(
+        p, route, turns, routeSRef, routeLenRef.current,
+      );
+      remain = r2;
+      if (next) {
+        turnTargetRef.current = { lat: next.step.lat, lon: next.step.lon };
+        const title = turnTitle(next.step);
+        setTurnHint((prev) =>
+          prev && prev.title === title && Math.abs(prev.distM - dTurn) < 12
+            ? prev
+            : { title, glyph: MODIFIER_GLYPH[next.step.modifier] || '↑', distM: dTurn },
+        );
+      } else {
+        // 没有更多转向 → 箭头指终点
+        turnTargetRef.current = null;
+        setTurnHint((prev) => (prev === null ? prev : null));
+      }
     } else {
       remain = haversine(p, dest);
+      turnTargetRef.current = null;
+      setTurnHint((prev) => (prev === null ? prev : null));
     }
     setRemainM(remain);
     if (remain <= ARRIVE_M) {
@@ -419,8 +604,13 @@ export default function WalkBoxScreen() {
     startRef.current = null;
     pathRef.current = [];
     routeRef.current = null;
+    turnStepsRef.current = [];
+    routeSRef.current = 0;
+    routeCumRef.current = [];
+    routeLenRef.current = 0;
+    turnTargetRef.current = null;
+    setTurnHint(null);
     destPoiRef.current = null;
-    wpIdxRef.current = 0;
     plantingRef.current = false;
     headSmoothRef.current = null;
     gpsHeadRef.current = null;
@@ -443,7 +633,7 @@ export default function WalkBoxScreen() {
       (pos) => {
         const p = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         if (!destRef.current && !plantingRef.current) {
-          // ★ 2026-12-02 路网导航：落盲盒前先向腾讯步行路径规划要一条真实人行路线
+          // ★ 路网导航：落盲盒前先要一条真实人行路线（Worker → Valhalla pedestrian，免 key）
           //   （随机方向重试 4 次，路线长度合理才收）；失败回退直线落点（旧行为）。
           //   箭头指向路线下一航点、剩余距离沿路线累计——不再隔着马路/栏杆指直线。
           plantingRef.current = true;
@@ -458,9 +648,13 @@ export default function WalkBoxScreen() {
             let lastPoi: WalkPoi | null = null; // 搜到但路线没过的最近一个 POI（直线兜底用）
             // ★ 2026-12-03：POI/路线改走自有 BFF，key 只在 Worker secret。
             //   hasMapKey 只管地图 WebView 那块，不再门槛这里（后端有 key）。
-            // ★ 2026-12-03 重试 4→2：配额打满时 4 轮每轮都白烧 POI+路线额度且让用户干等；
-            //   2 轮足够覆盖随机方向试错，失败立刻走降级链（POI 直线/方位描述）。
-            for (let i = 0; i < 2 && !route; i++) {
+            // ★ 2026-12-04 重试 2→4 + 放宽上限：
+            //   免费源（Valhalla）给的路线更贴近真实人行道，绕行系数常在 1.3~1.5，
+            //   2km 档位实测会算出 3915m（=1.96×）→ 被 1.9× 的上限挡掉。
+            //   旧值（2 轮 + 1.9× 上限）在真实路网下几乎必然两轮都卡在边界外 → 只能退直线。
+            //   现在：4 轮机会 + 2.4× 上限（1.4× 绕行系数留足余量）。
+            //   免费源零配额，多试几轮不花钱，只是多几秒。
+            for (let i = 0; i < 4 && !route; i++) {
               const dir = Math.random() * 360;
               const cand = destinationPoint(p.lat, p.lon, dir, meters);
               // 候选落点周边搜店/公园（走 BFF），搜到再按它要步行路线
@@ -468,16 +662,41 @@ export default function WalkBoxScreen() {
               if (poiCand) lastPoi = poiCand;
               const aim = poiCand ?? cand;
               const r = await fetchWalkingRoute(p, aim);
-              if (r && r.distM >= meters * 0.6 && r.distM <= meters * 1.9) {
+              if (r && r.distM >= meters * 0.6 && r.distM <= meters * 2.4) {
                 route = r;
                 poi = poiCand;
               }
             }
             if (route) {
               routeRef.current = route;
+              // ★ 2026-12-04：沿路里程表 + 转向步骤挂载（箭头/转向提示都靠它）
+              const cum = cumulativeDistances(route.pts);
+              routeCumRef.current = cum;
+              routeLenRef.current = cum[cum.length - 1] || route.distM;
+              turnStepsRef.current = mapTurnStepsToRoute(route.steps || [], route.pts, cum);
+              routeSRef.current = 0;
+              turnTargetRef.current = null;
+              setTurnHint(null);
               destRef.current = route.pts[route.pts.length - 1];
               setTargetM(route.distM);
               setRemainM(route.distM);
+              // ★ 2026-12-04：落盒瞬间人往往站着不动 → onFix 不会立刻触发
+              //   → 转向提示卡会一直空着。这里立刻算一次，让用户马上看到
+              //   「先往哪走 / 第一个拐弯还有多远」。
+              {
+                const t0 = computeTurnHint(
+                  p, route, turnStepsRef.current, routeSRef, routeLenRef.current,
+                );
+                const nx = t0.next;
+                if (nx) {
+                  turnTargetRef.current = { lat: nx.step.lat, lon: nx.step.lon };
+                  setTurnHint({
+                    title: turnTitle(nx.step),
+                    glyph: MODIFIER_GLYPH[nx.step.modifier] || '↑',
+                    distM: t0.dTurn,
+                  });
+                }
+              }
             } else if (lastPoi) {
               // 有真实 POI 但路线规划没过 → 直线引导到 POI 门口（仍是真实地名）
               poi = lastPoi;
@@ -495,8 +714,7 @@ export default function WalkBoxScreen() {
               console.log(`[WalkBox] walking route unavailable → straight-line fallback dir=${dir.toFixed(0)}°`);
             }
             destPoiRef.current = poi;
-            wpIdxRef.current = 0;
-            plantingRef.current = false;
+                    plantingRef.current = false;
             setPhase('walking');
             walkSessionStart(); // 首页「正在运动中」联动
             // 计时从落盲盒那一刻起（等待定位期间不计入）
@@ -535,6 +753,26 @@ export default function WalkBoxScreen() {
     });
   }, [onFix, pickKm, maybeMarkWalkDone]);
 
+  /**
+   * ★ 2026-12-04 QA 深链 dev/walklive：走**真实**落盒流程。
+   *
+   * 与 walkmap / walkresult 的区别 —— 那两个注入的是假会话 + 假指标；
+   * walklive 不注入任何假数据，而是调用真实的 `start()`：
+   *   · 真实手机 GPS 定位（系统 LocationManager）
+   *   · 真实免费 POI 搜索（Worker → Overpass / Nominatim）
+   *   · 真实免费步行路线（Worker → Valhalla pedestrian）
+   *   · 真实转向步骤（用于验证「以走路路线为准的转向箭头」）
+   *
+   * 目的：验收「全免费链路」在真机上确实跑通，且不消耗任何付费配额。
+   * 权限已被授予时立即开始；未授予则停在 denied 态（由用户手动授权后重开深链）。
+   */
+  useEffect(() => {
+    if (!walkboxQa.openLive) return;
+    walkboxQa.openLive = false;
+    console.log('[WalkBox-QA] walklive: 开始真实落盒链路');
+    void start();
+  }, [start]);
+
   // 箭头角 = 目的地方位角 - 当前朝向（GPS 航迹向优先，罗盘兜底；弹簧过渡提速）
   useEffect(() => {
     if (phase !== 'walking') return;
@@ -546,9 +784,23 @@ export default function WalkBoxScreen() {
       const gpsFresh = gpsHeadRef.current != null && Date.now() - gpsHeadTsRef.current < 20000;
       const head = gpsFresh ? gpsHeadRef.current : headSmoothRef.current;
       if (dest && cur && head != null) {
-        // ★ 2026-12-02 路网导航：有路线时指向下一航点（拐弯合规），无路线回退直线方位
+        // ★ 路网导航：优先指「下一个转向点」——转向点坐标就在路线折线上，
+        //   所以箭头永远沿着人行道走（不再隔着马路/栏杆指直线）。
+        //   没有转向点了就指「沿路再走 30m 的那个路线点」（同样在路上，不会指偏）；
+        //   完全没路线才回退直线方位。
         const route = routeRef.current;
-        const target = route ? route.pts[Math.min(wpIdxRef.current, route.pts.length - 1)] : dest;
+        const turnT = turnTargetRef.current;
+        let target: LatLon | null = turnT;
+        if (!target && route && route.pts.length) {
+          const cum = routeCumRef.current;
+          const want = routeSRef.current + 30;
+          let bi = route.pts.length - 1;
+          for (let i = 0; i < cum.length; i++) {
+            if (cum[i] >= want) { bi = i; break; }
+          }
+          target = route.pts[bi];
+        }
+        if (!target) target = dest;
         const rel = (bearingDeg(cur, target) - head + 540) % 360 - 180;
         Animated.spring(rot, { toValue: rel, friction: 12, tension: 140, useNativeDriver: true }).start();
       }
@@ -726,6 +978,18 @@ export default function WalkBoxScreen() {
           </Animated.View>
           {phase === 'walking' ? (
             <>
+              {/* ★ 2026-12-04 路网转向提示：箭头指着下一个转向点，这里说清「拐哪 + 还有多远」 */}
+              {turnHint ? (
+                <View style={styles.turnBanner}>
+                  <Text style={styles.turnGlyph}>{turnHint.glyph}</Text>
+                  <Text style={styles.turnTitle} numberOfLines={1}>{turnHint.title}</Text>
+                  <Text style={styles.turnDist}>
+                    {turnHint.distM >= 1000
+                      ? `${(turnHint.distM / 1000).toFixed(1)} km`
+                      : `${Math.round(turnHint.distM)} 米`}
+                  </Text>
+                </View>
+              ) : null}
               <Text style={styles.bigNum}>{fmtBig(remainM)}</Text>
               <Text style={styles.leadSmall}>{fmtUnit(remainM)}</Text>
               <View style={styles.statRow}>
@@ -986,6 +1250,29 @@ const styles = StyleSheet.create({
     marginBottom: theme.sp(1),
   },
   statRow: { flexDirection: 'row', gap: theme.sp(6), marginTop: theme.sp(6) },
+  // ★ 2026-12-04 路网转向提示卡：白底 + 墨字（与主按钮同体系，深海底上对比最强）
+  turnBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.sp(3),
+    alignSelf: 'center',
+    maxWidth: '92%',
+    marginTop: theme.sp(2),
+    marginBottom: theme.sp(2),
+    paddingLeft: theme.sp(4),
+    paddingRight: theme.sp(4),
+    paddingVertical: theme.sp(3),
+    borderRadius: theme.radius.pill,
+    backgroundColor: '#FFFFFF',
+  },
+  turnGlyph: { fontSize: theme.sp(6), color: '#1B2240', fontWeight: theme.weight.semibold as any },
+  turnTitle: {
+    flexShrink: 1,
+    fontSize: theme.fontSize.card,
+    color: '#1B2240',
+    fontWeight: theme.weight.semibold as any,
+  },
+  turnDist: { fontSize: theme.fontSize.sm, color: '#5A6180' },
   stat: { alignItems: 'center' },
   statNum: { fontSize: theme.sp(5), fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
   statLabel: { fontSize: theme.fontSize.sm, color: theme.colors.textWhite70, marginTop: theme.sp(1) },

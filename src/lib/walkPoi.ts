@@ -50,16 +50,25 @@ const BAD_TITLE_HINTS = ['停车场', '厕所', '垃圾', '充电', '加油站',
 const MAX_ONLINE_TRIES = 2;
 
 /**
- * ★ 2026-12-03 配额熔断：BFF 不可用（含腾讯 key 121 配额打满）后 10 分钟内
- * 不再在线尝试——每盒 2 次搜索白烧设备限流额度，用户连续开盒会把配额烧穿。
- * 模块级标记，App 进程内生效；腾讯配额每日 0 点重置，10 分钟后自动恢复尝试。
+ * ★ 熔断（2026-12-03 起为配额设计，2026-12-04 调整为适配免 key 源）。
+ *
+ * 背景变化：搜索源已换成 **Overpass + Nominatim（免 key，零配额）**，
+ *   不再存在「配额烧穿」问题 → 原先 10 分钟的熔断会让用户在源短暂抖动后
+ *   连续 10 个盒子都拿不到目的地（体验倒退）。
+ *
+ * 现在策略：
+ *   · 仅在 **BFF 完全不可达**（网络错 / 5xx）时熔断，且只熔断 60 秒；
+ *   · **返回空结果不算失败**（这个地点周边本来就没有这类店，是正常业务结果），
+ *     继续尝试下一个关键词/下一个盒子；
+ *   · 客户端本地缓存（7 天）与 Worker 服务端缓存照旧生效，仍然零请求。
  */
+const POI_OFFLINE_COOLDOWN_MS = 60 * 1000;
 let poiOfflineUntil = 0;
 function isPoiOffline() {
   return Date.now() < poiOfflineUntil;
 }
 function markPoiOffline() {
-  poiOfflineUntil = Date.now() + 10 * 60 * 1000;
+  poiOfflineUntil = Date.now() + POI_OFFLINE_COOLDOWN_MS;
 }
 
 function cleanTitle(t: string): string {
@@ -139,9 +148,10 @@ export async function fetchNearbyPoi(
         void writePoiCache(origin.lat, origin.lon, r.keyword, r.data);
       }
     } else {
-      // BFF 失败/空结果（多为 key 配额 121 或网络问题）→ 熔断 10 分钟，别白烧限流额度
+      // ★ 只有「BFF 完全不可达」才熔断（60 秒）；返回空数组是正常业务结果，不熔断。
+      //   免 key 源没有配额问题，空结果说明这个地点周边确实没有该品类 POI。
       markPoiOffline();
-      console.log('[WalkPoi] BFF unavailable/empty → poi offline 10min');
+      console.log('[WalkPoi] BFF unavailable → poi offline 60s');
     }
   }
 

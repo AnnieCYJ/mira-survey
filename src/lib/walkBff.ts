@@ -3,7 +3,8 @@
  *
  * key 只在 Worker secret，手机端拿不到、也不再直连地图厂商 API。
  * 本模块只调自有后端 data.lunamiraring.com，后端负责：
- *   · 代理腾讯 / 高德双厂商（任一配额打满自动切另一家）
+ *   · 代理免 key 源：路线 Valhalla/OSRM foot、POI Overpass/Nominatim、逆地理 Nominatim
+ *   · 付费厂商（腾讯/高德）已从主链路移除，需显式开关 WALK_PAID_PROVIDERS=1 才启用
  *   · D1 缓存（网格 + 7 天 / 静态图二进制 + 7 天）与按设备每日限流
  *   · 坐标统一：对外一律 WGS84 点数组（腾讯差分、高德明文 polyline 都在服务端解完）
  *
@@ -18,7 +19,33 @@ import { getLocalDeviceId } from '../data/ringIdentity';
 
 export type BffLatLon = { lat: number; lon: number };
 export type BffPoi = { keyword: string; data: Array<{ title: string; address: string; lat: number; lon: number }> };
-export type BffRoute = { pts: BffLatLon[]; distM: number; cached?: boolean };
+
+/**
+ * 转向步骤（2026-12-04）：后端已把各厂商的转向语义统一成这一套结构。
+ *   type      depart | turn | arrive | roundabout
+ *   modifier  left | right | slight-left | slight-right | sharp-left | sharp-right | uturn | straight | roundabout | ''
+ *   bearing   转向后的行进方向（0=正北，顺时针；null=未知）
+ *   name      路名（中文）
+ *   instruction 完整中文指令（如「右转进入福中路。」）
+ */
+export type BffRouteStep = {
+  lat: number;
+  lon: number;
+  bearing: number | null;
+  type: string;
+  modifier: string;
+  name: string;
+  instruction: string;
+  distM: number;
+};
+
+export type BffRoute = {
+  pts: BffLatLon[];
+  distM: number;
+  steps?: BffRouteStep[];
+  provider?: string | null;
+  cached?: boolean;
+};
 
 let deviceIdPromise: Promise<string> | null = null;
 function deviceId(): Promise<string> {
