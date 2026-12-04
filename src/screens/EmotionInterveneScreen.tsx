@@ -188,7 +188,9 @@ const PLANS: { key: string; name: string; sub: string; group: PlanGroup; grad: [
 ];
 
 // ★ 2026-12-04 Calm 式结构：顶部全幅大图沿用 App 原有自然湖景图，不新增素材
-const IMG_HERO_EMO = require('../assets/breathing/bg_calm_v2.jpg');
+/** 2026-12-04 用户纠正：情绪调节 Hero 用回 App 原有「闭眼大笑女性 + 蓝天」图（tool_emotion.jpg，
+ *  即 MeditationScreen「情绪调节」分类原配图），不是上一版的湖景 bg_calm_v2。无水印、不新增素材。 */
+const IMG_HERO_EMO = require('../assets/tool_emotion.jpg');
 
 type FilterKey = 'all' | 'emo' | 'daily' | 'bed';
 const FILTERS: { key: FilterKey; label: string }[] = [
