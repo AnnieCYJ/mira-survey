@@ -28,6 +28,7 @@ import {
   sumMacros, macroCals,
   type MealItem, type FoodLog, type Macros,
 } from '../lib/foodAi';
+import type { LibFood, LibMeal } from '../lib/foodLibrary';
 import { analyzeElements, ELEMENT_META, type ElementKey } from '../lib/mealAnalysis';
 import { logSelfReport } from '../data/selfReportLog';
 import { useRingState } from '../hooks/useRingState';
@@ -338,19 +339,36 @@ export default function FoodScanScreen() {
 
   /* ★ 2026-12-04（饮食改版）：食物库点格 / 抽签抽中 → 一键记一餐（标准份量，走 saveMeal 入库 + 反馈）。
    *  缺热量（待补充）的条目 kcal=0：照实记 0 会在汇总里被当没吃 → 改为不落库，提示先拍一餐或手填。 */
-  const recordQuickFood = useCallback((f: { name: string; emoji: string; kcal: number; portion: string; protein: number; carbs: number; fat: number }) => {
-    if (f.kcal <= 0) {
-      // 留在食物库（用户可能还想继续挑），只提示这条缺数据
-      fb.show({ title: '这条还缺热量', subtitle: '先拍一餐或到分析卡里手填克数，再记入今日', autoCloseMs: 3000 });
-      return;
+  /* ★ 2026-12-04（饮食改版）：食物库点格 / 抽签抽中 → 一键记一餐。
+   *  两种维度（用户 13:16）：菜品（LibFood，标准份单条） / 整餐（LibMeal，历史组合整份复记，份量照抄当时）。 */
+  const recordQuickFood = useCallback((f: LibFood | LibMeal) => {
+    if ('cat' in f) {
+      // ── 菜品 ──
+      if (f.kcal <= 0) {
+        // 留在食物库（用户可能还想继续挑），只提示这条缺数据
+        fb.show({ title: '这条还缺热量', subtitle: '先拍一餐或到分析卡里手填克数，再记入今日', autoCloseMs: 3000 });
+        return;
+      }
+      const item: MealItem = { name: `${f.emoji} ${f.name}`, portion: f.portion, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat };
+      void (async () => {
+        const total = await saveMeal([item], 'manual');
+        setSelDate(todayKey);
+        setMode('home');
+        fb.show({ title: '记下这一餐', subtitle: `${total ?? f.kcal} 千卡 · 吃进肚子的，身体都记得`, autoCloseMs: 3000 });
+      })();
+    } else {
+      // ── 整餐（历史组合整份复记，不重新估算）──
+      if (f.totalKcal <= 0 || f.items.length === 0) {
+        fb.show({ title: '这餐还缺热量', subtitle: '当时的记录没有热量明细，先拍一餐补上吧', autoCloseMs: 3000 });
+        return;
+      }
+      void (async () => {
+        const total = await saveMeal(f.items, 'manual');
+        setSelDate(todayKey);
+        setMode('home');
+        fb.show({ title: '照着上次吃', subtitle: `${total ?? f.totalKcal} 千卡 · ${f.title}`, autoCloseMs: 3000 });
+      })();
     }
-    const item: MealItem = { name: `${f.emoji} ${f.name}`, portion: f.portion, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat };
-    void (async () => {
-      const total = await saveMeal([item], 'manual');
-      setSelDate(todayKey);
-      setMode('home');
-      fb.show({ title: '记下这一餐', subtitle: `${total ?? f.kcal} 千卡 · 吃进肚子的，身体都记得`, autoCloseMs: 3000 });
-    })();
   }, [saveMeal, todayKey]);
 
   /* ★ 2026-12-01：识别 + 分流（从 pickImage 拆出，供全屏预览 ✓ 之后调用）。

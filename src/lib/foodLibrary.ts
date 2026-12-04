@@ -124,3 +124,59 @@ export function buildFoodLibrary(logs: FoodLog[]): LibFood[] {
   list.sort((a, b) => b.freq - a.freq || a.name.localeCompare(b.name, 'zh-Hans-CN'));
   return list;
 }
+
+/* ── 整餐维度（2026-12-04 用户）：从历史记录里挑「之前吃过的整餐」一键复记 ── */
+
+export interface LibMeal {
+  /** 组合去重 key（菜名排序后 join） */
+  key: string;
+  title: string;
+  emoji: string;
+  /** 完整条目（复记时整份入库，份量/克数照抄当时记录） */
+  items: MealItemLite[];
+  totalKcal: number;
+  /** 这个组合吃过几次 */
+  freq: number;
+}
+
+/** 复记用的轻量条目（与 foodAi.MealItem 字段对齐，避免循环依赖直接引类型） */
+export interface MealItemLite {
+  name: string;
+  portion: string;
+  kcal: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
+/**
+ * 从历史记录提取「整餐组合」预设：同组合（菜名集合相同，忽略顺序/份量浮动）合并计数。
+ * 单菜餐（只有一项）不进整餐池——那和「菜品」维度重复。
+ */
+export function buildMealPresets(logs: FoodLog[]): LibMeal[] {
+  const map = new Map<string, { items: MealItemLite[]; kcal: number[]; freq: number }>();
+  for (const log of logs) {
+    if (log.items.length < 2) continue;
+    const names = log.items.map((it) => stripLeadingEmoji(it.name)).sort().join('|');
+    if (!names) continue;
+    const rec = map.get(names) ?? { items: log.items, kcal: [], freq: 0 };
+    rec.freq += 1;
+    rec.kcal.push(log.totalKcal);
+    map.set(names, rec);
+  }
+  const list: LibMeal[] = [];
+  for (const [key, rec] of map) {
+    const totalKcal = Math.round(avg(rec.kcal));
+    const first = stripLeadingEmoji(rec.items[0].name);
+    list.push({
+      key,
+      title: rec.items.length === 2 ? `${first} + ${stripLeadingEmoji(rec.items[1].name)}` : `${first} 等 ${rec.items.length} 项`,
+      emoji: leadingEmojiOf(rec.items[0].name),
+      items: rec.items,
+      totalKcal,
+      freq: rec.freq,
+    });
+  }
+  list.sort((a, b) => b.freq - a.freq || b.totalKcal - a.totalKcal || a.key.localeCompare(b.key, 'zh-Hans-CN'));
+  return list;
+}

@@ -4,16 +4,18 @@ import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 import { macroCals, type FoodLog } from '../lib/foodAi';
 import {
-  buildFoodLibrary, FOOD_CATS, type LibFood, type FoodCatFilter,
+  buildFoodLibrary, buildMealPresets, FOOD_CATS,
+  type LibFood, type LibMeal, type FoodCatFilter,
 } from '../lib/foodLibrary';
 import BottomSheetOverlay from './BottomSheetOverlay';
 
 /**
  * FoodLibraryView — 食物库 + 「今天吃什么」随机抽签（2026-12-04 饮食改版新增，参考「食小记」形态）：
- *  · 搜索 + 分类 chips + 3 列网格（emoji 玻璃格 + 菜名 + kcal + 三色宏量比例条）
- *  · 「吃什么」→ 底部弹层：卡牌扇形堆叠，打开即抽一张（减少空等），可再抽 / 记入今日 / 只看不做
- *  · 数据 = buildFoodLibrary（内置 36 种 + 用户历史自定义菜，常吃频次降序）
- *  · 不编数据：历史菜缺热量 → 标「待补充」，不显示猜测值
+ *  · 两个维度（tab 切换，用户 13:16 反馈）：
+ *    「菜品」= 内置 36 种常吃 + 历史记录里出现过的菜（搜索 + 分类 chips + 3 列网格）
+ *    「整餐」= 历史记录里出现过的餐组合（≥2 菜），整份复记，份量照抄当时
+ *  · 「吃什么」→ 底部弹层：卡牌扇形堆叠，打开即抽一张，抽签池跟随当前维度
+ *  · 不编数据：历史菜缺热量 → 标「待补充」
  *
  * 视觉口径：深海玻璃（cardBg / cardBorder），分类格底用 mm.chipBg 色相玻璃，与手动选菜 chips 同族。
  */
@@ -29,22 +31,38 @@ const CAT_TINT: Record<string, { bg: string; fg: string }> = {
 
 export default function FoodLibraryView({ logs, onRecord, onClose }: {
   logs: FoodLog[];
-  /** 抽中 / 点格 → 记入今日（父层走 saveMeal 入库 + 反馈） */
-  onRecord: (f: LibFood) => void;
+  /** 抽中 / 点格 → 记入今日（父层走 saveMeal 入库 + 反馈；菜品=标准份单条，整餐=整份 items） */
+  onRecord: (f: LibFood | LibMeal) => void;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState<'dish' | 'meal'>('dish');
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState<FoodCatFilter>('全部');
   const [drawOpen, setDrawOpen] = useState(false);
-  const list = useMemo(() => buildFoodLibrary(logs), [logs]);
-  const shown = useMemo(() => {
-    const q = query.trim();
-    return list.filter((f) => (cat === '全部' || f.cat === cat) && (!q || f.name.includes(q)));
-  }, [list, query, cat]);
+  const dishes = useMemo(() => buildFoodLibrary(logs), [logs]);
+  const meals = useMemo(() => buildMealPresets(logs), [logs]);
+  const q = query.trim();
+  const shownDishes = useMemo(() =>
+    dishes.filter((f) => (cat === '全部' || f.cat === cat) && (!q || f.name.includes(q))),
+  [dishes, query, cat]);
+  const shownMeals = useMemo(() =>
+    meals.filter((m) => !q || m.title.includes(q) || m.items.some((it) => it.name.includes(q))),
+  [meals, query]);
 
   return (
     <View style={lv.page}>
       <ScrollView style={lv.scroll} contentContainerStyle={lv.scrollContent} showsVerticalScrollIndicator={false} bounces>
+        {/* 维度切换：菜品 / 整餐 */}
+        <View style={lv.dimRow}>
+          <TouchableOpacity activeOpacity={0.8} style={[lv.dimTab, tab === 'dish' && lv.dimTabOn]} onPress={() => setTab('dish')}>
+            <Text style={[lv.dimTabText, tab === 'dish' && lv.dimTabTextOn]}>菜品</Text>
+          </TouchableOpacity>
+          <TouchableOpacity activeOpacity={0.8} style={[lv.dimTab, tab === 'meal' && lv.dimTabOn]} onPress={() => setTab('meal')}>
+            <Text style={[lv.dimTabText, tab === 'meal' && lv.dimTabTextOn]}>整餐</Text>
+            <Text style={[lv.dimTabCount, tab === 'meal' && lv.dimTabTextOn]}>{meals.length}</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* 搜索 + 吃什么 */}
         <View style={lv.searchRow}>
           <View style={lv.search}>
@@ -52,7 +70,7 @@ export default function FoodLibraryView({ logs, onRecord, onClose }: {
               style={lv.searchInput}
               value={query}
               onChangeText={setQuery}
-              placeholder="搜索食物"
+              placeholder={tab === 'dish' ? '搜索食物' : '搜整餐里的菜'}
               placeholderTextColor={mm.colors.inkFaint}
               returnKeyType="search"
             />
@@ -73,22 +91,24 @@ export default function FoodLibraryView({ logs, onRecord, onClose }: {
           </TouchableOpacity>
         </View>
 
-        {/* 分类 chips */}
-        <View style={lv.chips}>
-          {FOOD_CATS.map((c) => {
-            const on = c === cat;
-            return (
-              <TouchableOpacity key={c} activeOpacity={0.8} onPress={() => setCat(c)} style={[lv.chip, on && lv.chipOn]}>
-                <Text style={[lv.chipText, on && lv.chipTextOn]}>{c}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {/* 分类 chips（仅菜品维度） */}
+        {tab === 'dish' ? (
+          <View style={lv.chips}>
+            {FOOD_CATS.map((c) => {
+              const on = c === cat;
+              return (
+                <TouchableOpacity key={c} activeOpacity={0.8} onPress={() => setCat(c)} style={[lv.chip, on && lv.chipOn]}>
+                  <Text style={[lv.chipText, on && lv.chipTextOn]}>{c}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : null}
 
         {/* 网格 */}
-        {shown.length > 0 ? (
+        {tab === 'dish' && shownDishes.length > 0 ? (
           <View style={lv.grid}>
-            {shown.map((f) => {
+            {shownDishes.map((f) => {
               const tint = CAT_TINT[f.cat] ?? CAT_TINT.零食;
               const c = f.pending ? null : macroCals({ protein: f.protein, carbs: f.carbs, fat: f.fat });
               const total = Math.max(1, c?.total ?? 1);
@@ -124,24 +144,53 @@ export default function FoodLibraryView({ logs, onRecord, onClose }: {
               );
             })}
           </View>
+        ) : tab === 'meal' && shownMeals.length > 0 ? (
+          <View style={lv.grid}>
+            {shownMeals.map((m) => {
+              const tint = CAT_TINT.主食;
+              return (
+                <TouchableOpacity
+                  key={m.key}
+                  activeOpacity={0.8}
+                  style={lv.cell}
+                  onPress={() => onRecord(m)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`复记整餐 ${m.title}，合计 ${m.totalKcal} 千卡`}
+                >
+                  <View style={[lv.ph, { backgroundColor: tint.bg }]}>
+                    <Text style={lv.phEmoji}>{m.emoji}</Text>
+                    {m.freq > 1 ? <View style={lv.freqBadge}><Text style={lv.freqBadgeText}>{m.freq}</Text></View> : null}
+                  </View>
+                  <View style={lv.fi}>
+                    <Text style={lv.fn} numberOfLines={2}>{m.title}</Text>
+                    <Text style={lv.fk}>{m.totalKcal} kcal · {m.items.length} 项</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         ) : (
           <View style={lv.empty}>
-            <Text style={lv.emptyTitle}>没有匹配的食物</Text>
-            <Text style={lv.emptySub}>换个关键词，或用「吃什么」抽一张。</Text>
+            <Text style={lv.emptyTitle}>{tab === 'dish' ? '没有匹配的食物' : '还没有整餐组合'}</Text>
+            <Text style={lv.emptySub}>
+              {tab === 'dish' ? '换个关键词，或用「吃什么」抽一张。' : '吃过的餐里有两道菜以上的组合会出现在这里；先拍一餐吧。'}
+            </Text>
           </View>
         )}
 
         {/* 口径说明（不编数据） */}
         <View style={lv.note}>
           <Text style={lv.noteText}>
-            食物库只放常吃 / 记过的食物，热量取记录值；缺数据的标「待补充」，点格记一餐时可在分析卡里手填克数。
+            {tab === 'dish'
+              ? '食物库只放常吃 / 记过的食物，热量取记录值；缺数据的标「待补充」，点格记一餐时可在分析卡里手填克数。'
+              : '整餐 = 你之前记录过的组合，复记时菜名、份量、热量照抄当时，不做估算。'}
           </Text>
         </View>
       </ScrollView>
 
       {drawOpen ? (
         <BottomSheetOverlay onRequestClose={() => setDrawOpen(false)} closeLabel="关闭抽签">
-          <DrawSheet list={list} onRecord={(f) => { setDrawOpen(false); onRecord(f); }} onClose={() => setDrawOpen(false)} />
+          <DrawSheet list={tab === 'dish' ? dishes : meals} tab={tab} onRecord={(f) => { setDrawOpen(false); onRecord(f); }} onClose={() => setDrawOpen(false)} />
         </BottomSheetOverlay>
       ) : null}
     </View>
@@ -149,18 +198,20 @@ export default function FoodLibraryView({ logs, onRecord, onClose }: {
 }
 
 /* ── 抽签弹层 ── */
-function DrawSheet({ list, onRecord, onClose }: {
-  list: LibFood[];
-  onRecord: (f: LibFood) => void;
+function DrawSheet({ list, tab, onRecord, onClose }: {
+  /** 抽签池 = 当前维度的全量（菜品 / 整餐） */
+  list: Array<LibFood | LibMeal>;
+  tab: 'dish' | 'meal';
+  onRecord: (f: LibFood | LibMeal) => void;
   onClose: () => void;
 }) {
-  const [drawn, setDrawn] = useState<LibFood | null>(null);
-  const [sides, setSides] = useState<LibFood[]>([]);
+  const [drawn, setDrawn] = useState<LibFood | LibMeal | null>(null);
+  const [sides, setSides] = useState<Array<LibFood | LibMeal>>([]);
   const draw = () => {
     if (list.length === 0) return;
     const pool = [...list];
     const pick = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    const others: LibFood[] = [];
+    const others: Array<LibFood | LibMeal> = [];
     while (others.length < 4 && pool.length > 0) {
       others.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     }
@@ -170,6 +221,11 @@ function DrawSheet({ list, onRecord, onClose }: {
   // 打开即抽一张：少一步「点抽取才见结果」的空等
   useEffect(() => { draw(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, []);
 
+  const faceOf = (f: LibFood | LibMeal) =>
+    'cat' in f
+      ? { emoji: f.emoji, tint: (CAT_TINT[f.cat] ?? CAT_TINT.零食).bg, name: f.name, sub: f.pending ? '待补充' : `${f.kcal} kcal · ${f.portion}` }
+      : { emoji: f.emoji, tint: CAT_TINT.主食.bg, name: f.title, sub: `${f.totalKcal} kcal · ${f.items.length} 项` };
+
   // 侧卡位置：左右各两张，扇形展开（±11°/±5°）
   const sidePos = [
     { tx: -72, ty: -10, rot: '-11deg' },
@@ -178,13 +234,14 @@ function DrawSheet({ list, onRecord, onClose }: {
     { tx: 72, ty: -10, rot: '11deg' },
   ];
 
+  const poolSize = list.length;
   return (
     <View style={ds.sheet}>
       <View style={ds.grab} />
       <View style={ds.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={ds.headTitle}>今天吃什么</Text>
-          <Text style={ds.headSub}>从 {list.length} 种常吃食物里随机抽一张</Text>
+          <Text style={ds.headSub}>{tab === 'dish' ? `从 ${poolSize} 种常吃食物里随机抽一张` : `从 ${poolSize} 顿吃过的整餐里随机抽一份`}</Text>
         </View>
         <TouchableOpacity style={ds.xBtn} onPress={onClose} accessibilityLabel="关闭抽签" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Text style={ds.xBtnText}>✕</Text>
@@ -196,33 +253,39 @@ function DrawSheet({ list, onRecord, onClose }: {
           <>
             {sides.map((f, i) => {
               const p = sidePos[i];
+              const face = faceOf(f);
               return (
-                <View key={`${f.name}-${i}`} style={[ds.card, { transform: [{ translateX: p.tx }, { translateY: p.ty }, { rotate: p.rot }] }]}>
-                  <View style={[ds.cardTile, { backgroundColor: (CAT_TINT[f.cat] ?? CAT_TINT.零食).bg }]}>
-                    <Text style={ds.cardEmoji}>{f.emoji}</Text>
+                <View key={`${'cat' in f ? f.name : f.key}-${i}`} style={[ds.card, { transform: [{ translateX: p.tx }, { translateY: p.ty }, { rotate: p.rot }] }]}>
+                  <View style={[ds.cardTile, { backgroundColor: face.tint }]}>
+                    <Text style={ds.cardEmoji}>{face.emoji}</Text>
                   </View>
                   <View style={ds.cardCap}>
-                    <Text style={ds.cardCapName} numberOfLines={1}>{f.name}</Text>
-                    <Text style={ds.cardCapKcal}>{f.pending ? '待补充' : `${f.kcal} kcal`}</Text>
+                    <Text style={ds.cardCapName} numberOfLines={1}>{face.name}</Text>
+                    <Text style={ds.cardCapKcal}>{face.sub}</Text>
                   </View>
                 </View>
               );
             })}
             {/* 选中卡：放大 + 蜜色描边 */}
-            <View style={[ds.card, ds.cardWin]}>
-              <View style={ds.badge}><Text style={ds.badgeText}>选中</Text></View>
-              <View style={[ds.cardTile, { backgroundColor: (CAT_TINT[drawn.cat] ?? CAT_TINT.零食).bg }]}>
-                <Text style={[ds.cardEmoji, { fontSize: theme.fs(44) }]}>{drawn.emoji}</Text>
-              </View>
-              <View style={ds.cardCap}>
-                <Text style={[ds.cardCapName, { fontSize: theme.fontSize.sm }]} numberOfLines={1}>{drawn.name}</Text>
-                <Text style={ds.cardCapKcal}>{drawn.pending ? '待补充' : `${drawn.kcal} kcal · ${drawn.portion}`}</Text>
-              </View>
-            </View>
+            {(() => {
+              const face = faceOf(drawn);
+              return (
+                <View style={[ds.card, ds.cardWin]}>
+                  <View style={ds.badge}><Text style={ds.badgeText}>选中</Text></View>
+                  <View style={[ds.cardTile, { backgroundColor: face.tint }]}>
+                    <Text style={[ds.cardEmoji, { fontSize: theme.fs(44) }]}>{face.emoji}</Text>
+                  </View>
+                  <View style={ds.cardCap}>
+                    <Text style={[ds.cardCapName, { fontSize: theme.fontSize.sm }]} numberOfLines={1}>{face.name}</Text>
+                    <Text style={ds.cardCapKcal}>{face.sub}</Text>
+                  </View>
+                </View>
+              );
+            })()}
           </>
         ) : (
           <View style={[ds.card, ds.cardWin, { alignItems: 'center', justifyContent: 'center' }]}>
-            <Text style={ds.cardEmpty}>还没有可抽的食物</Text>
+            <Text style={ds.cardEmpty}>{tab === 'dish' ? '还没有可抽的食物' : '还没有吃过的整餐'}</Text>
           </View>
         )}
       </View>
@@ -234,9 +297,9 @@ function DrawSheet({ list, onRecord, onClose }: {
           disabled={!drawn}
           onPress={() => { if (drawn) onRecord(drawn); }}
           accessibilityRole="button"
-          accessibilityLabel={drawn ? `记一餐 ${drawn.name}` : '抽一张'}
+          accessibilityLabel={drawn ? `记一餐 ${faceOf(drawn).name}` : '抽一张'}
         >
-          <Text style={ds.primaryText}>{drawn ? `记这一餐 · ${drawn.name}` : '抽一张'}</Text>
+          <Text style={ds.primaryText}>{drawn ? `记这一餐 · ${faceOf(drawn).name}` : '抽一张'}</Text>
         </TouchableOpacity>
         <TouchableOpacity activeOpacity={0.7} style={ds.ghost} onPress={draw} accessibilityRole="button" accessibilityLabel="再抽一次">
           <Text style={ds.ghostText}>再抽一次</Text>
@@ -252,6 +315,17 @@ const lv = StyleSheet.create({
   page: { flex: 1, width: '100%' },
   scroll: { flex: 1, width: '100%' },
   scrollContent: { paddingBottom: theme.sp(4) },
+  /* 维度切换（菜品 / 整餐） */
+  dimRow: { flexDirection: 'row', gap: theme.sp(2), marginBottom: theme.sp(2.5) },
+  dimTab: {
+    height: theme.sp(8.5), paddingHorizontal: theme.sp(3.5), borderRadius: theme.radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: theme.sp(1),
+    backgroundColor: mm.colors.emptyFill, borderWidth: 1, borderColor: theme.colors.ui.borderSoft,
+  },
+  dimTabOn: { backgroundColor: 'rgba(255,255,255,0.9)', borderColor: 'transparent' },
+  dimTabText: { fontSize: theme.fontSize.xs, fontWeight: theme.weight.semibold as never, color: mm.colors.inkSoft },
+  dimTabTextOn: { color: '#123055' },
+  dimTabCount: { fontSize: theme.fontSize.tiny, fontWeight: theme.weight.bold as never, color: mm.colors.inkFaint },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2), marginBottom: theme.sp(2.5) },
   search: {
     flex: 1, minWidth: 0, height: theme.sp(10), borderRadius: theme.radius.pill,
