@@ -31,6 +31,8 @@ import { RingBle } from '../ble/RingBleManager';
 import { addInterventionEntry, ensureInterventionLogLoaded } from '../data/interventionLog';
 import { useCompletionFeedback, takeRingSnapshot, type Snapshot } from '../components/CompletionFeedbackProvider';
 import InlineCompletionCard from '../components/InlineCompletionCard';
+import CalmHero from '../components/calm/CalmHero';
+import { DailyCard, SectionHead, Rail, type CalmItem } from '../components/calm/CalmCards';
 
 type Nav = ReturnType<typeof useNavigation<any>>;
 
@@ -185,6 +187,9 @@ const PLANS: { key: string; name: string; sub: string; group: PlanGroup; grad: [
   { key: 'outdoor', name: '到户外去', sub: '10 分钟 · 楼下也算', group: 'daily', grad: [mm.colors.skyMid, mm.colors.skySoft], thumb: require('../assets/breathing/thumb_energize.jpg') },
 ];
 
+// ★ 2026-12-04 Calm 式结构：顶部全幅大图沿用 App 原有自然湖景图，不新增素材
+const IMG_HERO_EMO = require('../assets/breathing/bg_calm_v2.jpg');
+
 type FilterKey = 'all' | 'emo' | 'daily' | 'bed';
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -193,36 +198,12 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'bed', label: '睡前' },
 ];
 
-/** 单行方案：播放圆钮 + 名称/一句话 + 右侧渐变色块 */
-function PlanRow({ plan, onPress }: { plan: typeof PLANS[number]; onPress: () => void }) {
-  return (
-    <TouchableOpacity
-      activeOpacity={theme.press.opacity}
-      style={ei.pRow}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={plan.name}
-    >
-      <View style={ei.playCircle}>
-        <Icon name="play" size={theme.fontSize.xs} color={mm.colors.ink} strokeWidth={2.2} />
-      </View>
-      <View style={ei.pBody}>
-        <Text style={ei.pName}>{plan.name}</Text>
-        <Text style={ei.pSub}>{plan.sub}</Text>
-      </View>
-      <Image source={plan.thumb} style={ei.thumbImg} resizeMode="cover" />
-    </TouchableOpacity>
-  );
-}
-
-/** 分组小标题：左标签 + 右说明 */
-function SecHead({ left, right }: { left: string; right: string }) {
-  return (
-    <View style={ei.secRow}>
-      <Text style={ei.secLbl}>{left}</Text>
-      <Text style={ei.secRight}>{right}</Text>
-    </View>
-  );
+/** ★ 2026-12-04：PLANS 行 → Calm 横向大图卡轨道项（复用每个方案已有缩略图，不新增图） */
+function emoRowsToItems(rows: typeof PLANS, setOpen: (key: string) => void): CalmItem[] {
+  return rows.map((p) => ({
+    key: p.key, title: p.name, sub: p.sub, source: p.thumb,
+    onPress: () => setOpen(p.key),
+  }));
 }
 
 /* ── 方案弹卡：底部滑入的暖白大卡（内容不多，不再整页跳转） ──
@@ -296,37 +277,31 @@ export function EmotionInterveneHome() {
       colors={[...theme.colors.bgGradStops] as unknown as string[]}
       locations={[...theme.colors.bgGradLocs] as unknown as number[]}
     >
-    <ScreenContainer topFadeColor={theme.colors.bgTop}>
-      <View style={ei.head}>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => navigation.goBack()}
-          style={ei.back}
-          accessibilityRole="button"
-          accessibilityLabel="返回"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
-        </TouchableOpacity>
-        <View style={ei.headText}>
-          <Text style={ei.title}>情绪调节</Text>
-          <Text style={ei.sub}>情绪调节只需两三分钟</Text>
-        </View>
-        {/* ★ 2026-11-29（v159）：右侧「历史」入口 → 月历看每天做过的记录 */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => setHistoryOpen(true)}
-          style={ei.histBtn}
-          accessibilityRole="button"
-          accessibilityLabel="历史记录"
-        >
-          <Icon name="calendar" size={theme.fs(18)} color={theme.colors.bgBottom} strokeWidth={2} />
-          <Text style={ei.histBtnText}>历史</Text>
-        </TouchableOpacity>
-      </View>
+    {/* ★ 2026-12-04 Calm 式：顶部零留白让大图全幅到状态栏；左右留白交给区块自己控制 */}
+    <ScreenContainer contentStyle={{ paddingTop: 0 }} innerStyle={{ paddingHorizontal: 0 }} topFadeColor={null}>
+      {/* ——— 全幅大图头（返回 + 标题 + 历史入口都压在图上）——— */}
+      <CalmHero
+        source={IMG_HERO_EMO}
+        kicker="EMOTION · CARE"
+        title="情绪调节"
+        sub="情绪调节只需两三分钟"
+        onBack={() => navigation.goBack()}
+        right={
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setHistoryOpen(true)}
+            style={ei.histBtnGlass}
+            accessibilityRole="button"
+            accessibilityLabel="历史记录"
+          >
+            <Icon name="calendar" size={theme.fs(16)} color="#fff" strokeWidth={2} />
+            <Text style={ei.histBtnGlassText}>历史</Text>
+          </TouchableOpacity>
+        }
+      />
 
-      {/* 筛选 chips */}
-      <View style={ei.chipsRow}>
+      {/* 筛选 chips（位置/逻辑不变，上移到紧接大图头） */}
+      <View style={[ei.chipsRow, { paddingHorizontal: theme.space.screen, marginTop: theme.sp(2) }]}>
         {FILTERS.map((f) => {
           const on = filter === f.key;
           return (
@@ -344,23 +319,30 @@ export function EmotionInterveneHome() {
         })}
       </View>
 
-      {/* 组一：情绪来了（睡前筛选时只留 睡前记两笔，不出组头） */}
-      {showEmo ? (
+      {/* ——— 当日推荐大卡：缓一缓（沿用情绪来了第一位，点击行为不变）——— */}
+      {showEmo && emoRows.length > 0 ? (
+        <View style={{ paddingHorizontal: theme.space.screen, marginTop: theme.sp(2) }}>
+          <DailyCard item={{
+            key: emoRows[0].key, title: emoRows[0].name, sub: emoRows[0].sub, source: emoRows[0].thumb,
+            tag: emoRows[0].sub.includes('2') ? '推荐 · 2 分钟' : '推荐',
+            onPress: () => setOpen(emoRows[0].key),
+          }} />
+        </View>
+      ) : null}
+
+      {/* 组一：情绪来了（睡前筛选时只留 睡前记两笔，不出组头）—— 改横向大图卡轨道 */}
+      {showEmo && emoRows.length > 0 ? (
         <>
-          {filter !== 'bed' ? <SecHead left="情绪来了 · 挑一个" right="两三分钟" /> : null}
-          {emoRows.map((p) => (
-            <PlanRow key={p.key} plan={p} onPress={() => setOpen(p.key)} />
-          ))}
+          {filter !== 'bed' ? <SectionHead title="情绪来了 · 挑一个" right="两三分钟" /> : null}
+          <Rail items={emoRowsToItems(emoRows, setOpen)} />
         </>
       ) : null}
 
-      {/* 组二：每天一件小事 */}
-      {showDaily ? (
+      {/* 组二：每天一件小事 —— 改横向大图卡轨道 */}
+      {showDaily && dailyRows.length > 0 ? (
         <>
-          <SecHead left="每天一件小事 · 不用打卡" right="每天任意一件" />
-          {dailyRows.map((p) => (
-            <PlanRow key={p.key} plan={p} onPress={() => setOpen(p.key)} />
-          ))}
+          <SectionHead title="每天一件小事 · 不用打卡" right="每天任意一件" />
+          <Rail items={emoRowsToItems(dailyRows, setOpen)} />
         </>
       ) : null}
 
@@ -1262,6 +1244,13 @@ const ei = StyleSheet.create({
     paddingHorizontal: theme.sp(2.5), paddingVertical: theme.sp(1.6),
   },
   histBtnText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: theme.colors.bgBottom },
+  /* ★ 2026-12-04：大图头上的「历史」改玻璃质感（白字压在深色 veiled 图上） */
+  histBtnGlass: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.sp(1),
+    height: theme.sp(8.5), paddingHorizontal: theme.sp(3), borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(12,38,72,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)',
+  },
+  histBtnGlassText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold as never, color: '#fff' },
   back: {
     width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.pill,
     alignItems: 'center', justifyContent: 'center',
@@ -1298,22 +1287,7 @@ const ei = StyleSheet.create({
   chipOn: { backgroundColor: mm.colors.limeSoft, borderColor: mm.colors.limeSoft },
   chipText: { fontSize: theme.fontSize.xs, color: mm.colors.inkSoft },
   chipTextOn: { color: mm.colors.limeDeep, fontWeight: theme.weight.semibold as never },
-  secRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: theme.sp(1), marginBottom: theme.sp(1.5) },
-  secLbl: { fontSize: theme.fontSize.micro, color: mm.colors.inkFaint },
-  secRight: { fontSize: theme.fontSize.micro, color: mm.colors.inkFaint },
-  pRow: {
-    flexDirection: 'row', alignItems: 'center', gap: theme.space.md,
-    backgroundColor: theme.colors.cardBg, borderRadius: theme.radius.md,
-    padding: theme.space.cardPad, marginBottom: theme.sp(2),
-    shadowColor: theme.colors.ui.shadowBlack, shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 8,
-    elevation: 0,
-  },
-  playCircle: { width: 40, height: 40, borderRadius: theme.radius.pill, backgroundColor: mm.colors.btnBusyBg, alignItems: 'center', justifyContent: 'center' },
-  pBody: { flex: 1 },
-  pName: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: theme.colors.textBody },
-  pSub: { fontSize: theme.fontSize.sm, color: theme.colors.textSub, marginTop: 2 },
-  thumbImg: { width: 52, height: 52, borderRadius: theme.radius.sm },
+  /* ★ 2026-12-04：pRow/playCircle/secRow 等竖列表样式随 Calm 式改造移除 */
 
   planIco: { width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
   planBody: { flex: 1 },

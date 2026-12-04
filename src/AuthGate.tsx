@@ -239,6 +239,26 @@ export default function AuthGate() {
           return;
         }
 
+        // ★ 2026-12-04 QA 深链：miraringfashion://dev/breathing / dev/emotioncalm
+        //   直达 Calm 式结构改版后的稳定睡眠页 / 情绪调节页，真机自验大图头与横滑轨道。
+        if (u.host.toLowerCase() === 'dev' && (path === 'breathing' || path === 'emotioncalm')) {
+          void (async () => {
+            try {
+              const s = await userStore.loadSession();
+              setSession({ loggedIn: s.loggedIn, onboardingDone: s.onboardingDone, ringSetupDone: !!s.ringSetupDone });
+              let tries = 0;
+              const navTimer = setInterval(() => {
+                tries += 1;
+                if (navRef.isReady()) {
+                  clearInterval(navTimer);
+                  navRef.navigate(path === 'breathing' ? 'Breathing' : 'EmotionIntervene' as never);
+                } else if (tries >= 30) clearInterval(navTimer);
+              }, 200);
+            } catch (e) { console.log('[CALM-QA] failed', String(e)); }
+          })();
+          return;
+        }
+
         // ★ 2026-12-03 发版清理：dev/gesturesim QA 深链已摘除（摇一摇扩展验收完成：白噪声冥想包真机暂停 E2E 通过；TC-A-004/A-005 口径不变）
         //   （手势用例 TC-A-004/A-005 已真机验收归档；生产重连重开通道逻辑在 RingBleManager，保留）。
         if (u.host.toLowerCase() !== 'dev' || path !== 'login') return;

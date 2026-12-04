@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Animated, BackHandler, ImageBackground, StatusBar, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, Animated, BackHandler, StatusBar } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 import ScreenContainer from '../components/ScreenContainer';
-import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
 import BreathingPlayer from '../components/breathing/BreathingPlayer';
 import MeditationPlayer from '../components/meditation/MeditationPlayer';
 import ListCard, { type ListItem } from '../components/ListCard';
+import CalmHero from '../components/calm/CalmHero';
+import { DailyCard, SectionHead, Rail, type CalmItem } from '../components/calm/CalmCards';
 import { MEDITATION_TRACKS } from '../data/meditation/tracks';
 import { PRESET_THUMBS, THUMB_DAILY_IMG } from './AIMeditateScreen'; // ★ AI 冥想入口卡同款风景缩略图
 import type { MeditationTrack } from '../data/meditation/tracks';
@@ -19,6 +20,8 @@ const IMG_BOX = require('../assets/breathing/thumb_box_v2.jpg');
 const IMG_CALM_BREATH = require('../assets/breathing/thumb_calm_v2.jpg');
 const IMG_SLEEP_BREATH = require('../assets/breathing/thumb_sleep_v2.jpg');
 const IMG_ENERGIZE = require('../assets/breathing/thumb_energize_v2.jpg');
+// ★ 2026-12-04 Calm 式结构：顶部全幅大图沿用 App 原有夜空水面图，不新增素材
+const IMG_HERO = require('../assets/breathing/bg_sleep_v2.jpg');
 
 // —— Pattern keys（共享类型）——
 type PatternKey = 'box' | 'calm' | 'energize' | 'sleep' | 'stress';
@@ -32,11 +35,11 @@ const BREATH_TRACKS: BreathTrack[] = [
   { title: '提神呼吸',  duration: '6-2 · 激活交感',         patternKey: 'energize',thumb: IMG_ENERGIZE },
 ];
 
-// —— Mini Courses ——
-interface Course { title: string; meta: string; tag?: 'live' | 'course'; patternKey: PatternKey; duration: number; }
+// —— Mini Courses（★ 2026-12-04：补缩略图 = 复用同页呼吸图，供横向大图卡轨道用，不新增素材）——
+interface Course { title: string; meta: string; tag?: 'live' | 'course'; patternKey: PatternKey; duration: number; thumb: number; }
 const COURSES: Course[] = [
-  { title: '轻松冥想入门', meta: '8 小时系列课程', tag: 'course', patternKey: 'box',  duration: 5 },
-  { title: '线上团体课',   meta: '6 人在线',       tag: 'live',   patternKey: 'calm', duration: 5 },
+  { title: '轻松冥想入门', meta: '8 小时系列课程', tag: 'course', patternKey: 'box',  duration: 5, thumb: IMG_BOX },
+  { title: '线上团体课',   meta: '6 人在线',       tag: 'live',   patternKey: 'calm', duration: 5, thumb: IMG_CALM_BREATH },
 ];
 
 // —— 睡眠科学（v18.42 并入：斯坦福平衡激素法则中与睡眠相关的条目收拢在这里）——
@@ -47,32 +50,25 @@ const SLEEP_CARDS: ListItem[] = [
   { dot: mm.colors.limeMid, title: 'NSDR：20 分钟快速回血', sub: '非睡眠深度休息（身体扫描/瑜伽休憩）能降低皮质醇、恢复多巴胺，午后低谷比咖啡好用。' },
 ];
 
-/** ★ 2026-11-30（用户「稳定睡眠里加 AI 冥想模块」）：入口卡 —— 点卡片进 AI 冥想页。 */
+/** ★ 2026-11-30（用户「稳定睡眠里加 AI 冥想模块」）：入口卡 —— 点卡片进 AI 冥想页。
+ *  ★ 2026-12-04 Calm 式结构：从「左文字+右小图」行改成当日推荐大卡，交互与状态完全不变。 */
 function AIMeditateCard({ onOpen }: { onOpen: () => void }) {
   const [status, setStatus] = useState<ReturnType<typeof AIMeditate.getStatus>>(AIMeditate.getStatus());
   useEffect(() => AIMeditate.subscribe(setStatus), []);
   const label = status.playing
     ? `播放中：${status.preset?.name ?? ''} · 摇一摇停止`
     : '按当下心率 / HRV 推荐一段冥想 · 点开看看';
-  // ★ 2026-11-30 视觉统一：撤紫色方块 icon，改用与下方卡片同款「风景缩略图 + 磨砂玻璃钮」；
-  //   播放中缩略图跟随当前预设、玻璃钮变暂停。交互与冥想音频行同约定（整卡单 Pressable，
-  //   玻璃钮为指示 View 不嵌套 —— Android 嵌套 Pressable 内层会被外层吞掉）：播放中点卡=停止，空闲=进详情页。
   const thumb = (status.playing && status.preset && PRESET_THUMBS[status.preset.id]) || THUMB_DAILY_IMG;
-  return (
-    <Pressable style={({ pressed }) => [styles.trackItem, { marginBottom: theme.space.card }, pressed && { opacity: 0.7 }]}
-      onPress={status.playing ? () => void AIMeditate.stop() : onOpen}>
-      <View style={styles.trackInfo}>
-        <Text style={styles.trackTitle}>AI 冥想{status.playing ? ' · 播放中' : ''}</Text>
-        <Text style={styles.trackDuration} numberOfLines={2}>{label}</Text>
-      </View>
-      <View style={styles.thumbWrap}>
-        <Image source={thumb} style={styles.trackThumb} />
-        <View style={[styles.glassBtn, status.playing && { backgroundColor: theme.colors.ui.black45 }]}>
-          <Icon name={status.playing ? 'pause' : 'play'} size={14} color="#fff" strokeWidth={2.4} />
-        </View>
-      </View>
-    </Pressable>
-  );
+  const item: CalmItem = {
+    key: 'ai',
+    title: `AI 冥想${status.playing ? ' · 播放中' : ''}`,
+    sub: label,
+    source: thumb,
+    tag: '今日推荐',
+    playing: status.playing,
+    onPress: status.playing ? () => void AIMeditate.stop() : onOpen,
+  };
+  return <DailyCard item={item} />;
 }
 /* ★ 2026-11-29（用户：呼吸会话全屏页底下露出一层别的页面）：
    RN 0.74 的 Modal 只加 statusBarTranslucent 时盖不住底部导航条 inset（≈110px），
@@ -122,91 +118,49 @@ export default function BreathingScreen() {
         locations={[...theme.colors.bgGradLocs] as unknown as number[]}
         style={StyleSheet.absoluteFill}
       />
-    <ScreenContainer compactTop topFadeColor={theme.colors.bgTop}>
-      {/* v16：白底 */}
-      <StatusBar barStyle="dark-content" />
+    {/* ★ 2026-12-04 Calm 式：顶部零留白让大图全幅到状态栏；左右留白交给各区块自己控制（大卡/轨道贴边） */}
+    <ScreenContainer contentStyle={{ paddingTop: 0 }} innerStyle={{ paddingHorizontal: 0 }} topFadeColor={null}>
+      <StatusBar barStyle="light-content" />
 
-      {/* ——— 返回 + 标题 ——— */}
-      <View style={styles.head}>
-        <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.goBack()} style={styles.back}
-            accessibilityRole="button"
-            accessibilityLabel="返回"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
-        </TouchableOpacity>
-        <View style={styles.headText}>
-          <Text style={styles.title}>稳定睡眠</Text>
-          <Text style={styles.sub}>呼吸放松 · 正念冥想</Text>
-        </View>
+      {/* ——— ★ 2026-12-04 Calm 式结构：全幅大图头 → 当日推荐大卡 → 横向大图卡轨道 ———
+          文案/分类/点击行为与改版前完全一致，只换组织方式；中央呼吸气泡不放。 */}
+      <CalmHero
+        source={IMG_HERO}
+        kicker="SLEEP · RESTORE"
+        title="稳定睡眠"
+        sub="呼吸放松 · 正念冥想"
+        onBack={() => navigation.goBack()}
+      />
+
+      {/* ——— 当日推荐（按当下 HR·HRV 推荐；摇一摇仅用于停止播放）——— */}
+      <View style={{ paddingHorizontal: theme.space.screen, marginTop: -theme.sp(4) }}>
+        <AIMeditateCard onOpen={() => navigation.navigate('AIMeditate')} />
       </View>
-
-      {/* ——— ★ AI 推荐（按当下 HR·HRV 推荐；摇一摇仅用于停止播放；置于页首）——— */}
-      <Text style={[styles.sectionTitle, { marginTop: 0 }]}>AI 推荐</Text>
-      <AIMeditateCard onOpen={() => navigation.navigate('AIMeditate')} />
 
       {/* ——— 呼吸引导（可视化节奏）——— */}
-      <Text style={styles.sectionTitle}>呼吸引导</Text>
-      <View style={styles.trackList}>
-        {BREATH_TRACKS.map((t, i) => (
-          <Pressable key={i} style={({ pressed }) => [styles.trackItem, pressed && { opacity: 0.7 }]}
-            onPress={() => setBreathPlayer({ patternKey: t.patternKey, duration: 5 })}
-          >
-            <View style={styles.trackInfo}>
-              <Text style={styles.trackTitle}>{t.title}</Text>
-              <Text style={styles.trackDuration}>{t.duration}</Text>
-            </View>
-            <View style={styles.thumbWrap}>
-              <Image source={t.thumb} style={styles.trackThumb} />
-              <View style={styles.glassBtn}>
-                <Icon name="play" size={14} color="#fff" strokeWidth={2.4} />
-              </View>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      <SectionHead title="呼吸引导" right="4 种节奏" />
+      <Rail items={BREATH_TRACKS.map((t) => ({
+        key: t.patternKey, title: t.title, sub: t.duration, source: t.thumb,
+        onPress: () => setBreathPlayer({ patternKey: t.patternKey, duration: 5 }),
+      }))} />
 
       {/* ——— 冥想音频（白噪声 / 自然声）——— */}
-      <Text style={styles.sectionTitle}>冥想音频</Text>
-      <View style={styles.trackList}>
-        {MEDITATION_TRACKS.map((t, i) => (
-          <Pressable key={i} style={({ pressed }) => [styles.trackItem, pressed && { opacity: 0.7 }]}
-            onPress={() => setMeditationTrack(t)}
-          >
-            <View style={styles.trackInfo}>
-              <Text style={styles.trackTitle}>{t.title}</Text>
-              <Text style={styles.trackDuration}>{t.subtitle}</Text>
-            </View>
-            <View style={styles.thumbWrap}>
-              <Image source={t.thumb} style={styles.trackThumb} />
-              <View style={styles.glassBtn}>
-                <Icon name="play" size={14} color="#fff" strokeWidth={2.4} />
-              </View>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      <SectionHead title="冥想音频" right="白噪音 · 自然声" />
+      <Rail items={MEDITATION_TRACKS.map((t) => ({
+        key: t.id, title: t.title, sub: t.subtitle, source: t.thumb,
+        onPress: () => setMeditationTrack(t),
+      }))} />
 
       {/* ——— 精选课程 ——— */}
-      <Text style={styles.sectionTitle}>精选课程</Text>
-      <View style={styles.courseList}>
-        {COURSES.map((c, i) => (
-          <Pressable key={i} style={({ pressed }) => [styles.courseItem, pressed && { opacity: 0.8 }]}
-            onPress={() => setBreathPlayer({ patternKey: c.patternKey, duration: c.duration })}
-          >
-            <View style={[styles.courseIcon, c.tag === 'live' ? { backgroundColor: mm.colors.purpleCore } : { backgroundColor: mm.colors.limeMid }]}>
-              <Icon name={c.tag === 'live' ? 'mind' : 'learn'} size={theme.fontSize.card} color={theme.colors.textWhite} strokeWidth={1.8} />
-            </View>
-            <View style={styles.courseInfo}>
-              <Text style={styles.courseTitle}>{c.title}</Text>
-              <Text style={styles.courseMeta}>{c.meta}</Text>
-            </View>
-            {c.tag === 'live' && <View style={styles.liveDot} />}
-          </Pressable>
-        ))}
-      </View>
+      <SectionHead title="精选课程" right="2 门" />
+      <Rail items={COURSES.map((c) => ({
+        key: c.patternKey + c.title, title: c.title, sub: c.meta, source: c.thumb,
+        tag: c.tag === 'live' ? '在线' : undefined,
+        onPress: () => setBreathPlayer({ patternKey: c.patternKey, duration: c.duration }),
+      }))} />
 
       {/* ——— 睡眠科学（平衡激素法则 × 睡眠，v18.42 并入）——— */}
-      <View style={{ marginTop: theme.space.lg, marginBottom: theme.space.xl }}>
+      <View style={{ marginTop: theme.space.lg, marginBottom: theme.space.xl, paddingHorizontal: theme.space.screen }}>
         <ListCard title="睡眠科学" items={SLEEP_CARDS} />
       </View>
 
@@ -237,55 +191,7 @@ export default function BreathingScreen() {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', marginTop: theme.sp(2), marginBottom: theme.space.lg },
-  back: { width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
-  headText: { flex: 1 },
-  title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium as any, color: theme.colors.textTitle },
-  sub: { fontSize: theme.fontSize.body, color: theme.colors.textSub, marginTop: theme.sp(1) },
-
-  sectionTitle: {
-    fontSize: theme.fontSize.card, fontWeight: theme.weight.medium as any,
-    color: mm.colors.ink,
-    marginTop: theme.space.lg, marginBottom: theme.space.card,
-  },
-
-  trackThumb: { width: 52, height: 52, borderRadius: theme.radius.sm },
-  thumbWrap: { width: 52, height: 52, position: 'relative' },
-  // 玻璃拟态播放钮（与呼吸/冥想播放器同款语言，压在照片缩略图上）
-  glassBtn: {
-    position: 'absolute', top: 6, left: 6, width: 40, height: 40, borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.ui.black32,
-    borderWidth: 1, borderColor: theme.colors.ui.white45,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  trackList: { gap: theme.space.card },
-  trackItem: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: theme.colors.cardBg, borderRadius: theme.radius.md,
-    padding: theme.space.cardPad, gap: theme.space.md,
-    shadowColor: theme.colors.ui.shadowBlack, shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 8,
-    elevation: 0,
-  },
-  trackInfo: { flex: 1, gap: 2 },
-  trackTitle: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold, color: theme.colors.textBody },
-  trackDuration: { fontSize: theme.fontSize.sm, color: theme.colors.textSub },
-
-  courseList: { gap: theme.space.card, marginBottom: theme.space.xl },
-  courseItem: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: theme.colors.cardBg, borderRadius: theme.radius.md,
-    padding: theme.space.cardPad, gap: theme.space.md,
-    shadowColor: theme.colors.ui.shadowBlack, shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 8,
-    elevation: 0,
-  },
-  courseIcon: { width: 40, height: 40, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
-  courseInfo: { flex: 1, gap: 2 },
-  courseTitle: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold, color: theme.colors.textBody },
-  courseMeta: { fontSize: theme.fontSize.sm, color: theme.colors.textSub },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: mm.colors.purpleCore },
-
+  // ★ 2026-12-04：head/track/course 竖列表样式随 Calm 式改造移除（保留播放器遮罩样式）
   modalBg: {
     flex: 1,
     backgroundColor: '#000',
