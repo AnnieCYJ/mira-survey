@@ -43,7 +43,13 @@ export type IconName =
   | 'briefcase'    // 💼 工作
   | 'moon'         // 🌙 睡眠
   | 'people'       // 👥 社交
-  | 'plane';       // ✈️ 出行
+  | 'plane'        // ✈️ 出行
+  // 声音混音节点（竞品 mellows Spatial Mix 风格：白色细线条，不用 emoji）
+  | 'rain'         // 🌧 细雨：云 + 雨丝
+  | 'waves'        // 🌊 海浪：双层波纹
+  | 'brownNoise'   // 棕噪：低频大起伏
+  | 'whiteNoise'   // 白噪：高频碎波
+  | 'music';       // 🎵 氛围音：音符
 
 type Node = { p: string } | { cx: number; cy: number; r: number; fill?: boolean };
 
@@ -259,6 +265,37 @@ const ICONS: Record<IconName, IconDef> = {
   plane: {
     mode: 'stroke',
     nodes: [{ p: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z' }],
+  },
+  // ── 声音节点：单色细线，和竞品 Spatial Mix 的白色线条图标同一语言 ──
+  rain: {
+    mode: 'stroke',
+    nodes: [
+      { p: 'M6 13a3.5 3.5 0 0 1 .6-6.9 5 5 0 0 1 9.5 1.2A3.3 3.3 0 0 1 17 13H6z' },
+      { p: 'M8 16.5l-1 2.5M12.5 16.5l-1 2.5M17 16.5l-1 2.5' },
+    ],
+  },
+  waves: {
+    mode: 'stroke',
+    nodes: [
+      { p: 'M2 9c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2' },
+      { p: 'M2 15c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2' },
+    ],
+  },
+  brownNoise: {
+    mode: 'stroke',
+    nodes: [{ p: 'M2 13c3 0 3-7 6-7s3 12 6 12 3-10 8-10' }],
+  },
+  whiteNoise: {
+    mode: 'stroke',
+    nodes: [{ p: 'M2 12h2l2-6 2.5 12L11 8l2.5 8L16 10l2 4h4' }],
+  },
+  music: {
+    mode: 'stroke',
+    nodes: [
+      { p: 'M9 18V5l11-2v13' },
+      { cx: 6.5, cy: 18, r: 2.5 },
+      { cx: 17.5, cy: 16, r: 2.5 },
+    ],
   },
 };
 

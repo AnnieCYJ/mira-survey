@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Animated, BackHandler, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, Animated, BackHandler, StatusBar, TouchableOpacity, Image } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { theme } from '../theme/theme';
+import Icon from '../components/Icon';
 import { mm } from '../theme/mindmate';
 import ScreenContainer from '../components/ScreenContainer';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -150,6 +151,21 @@ export default function BreathingScreen() {
         onPress: () => setMeditationTrack(t),
       }))} />
 
+      {/* ——— 圆形声场混音入口（2026-12-04 用户确认）：点进混音页，几段声音一起放 ——— */}
+      <SectionHead title="拼一段自己的声音" right="几段一起放" />
+      <View style={{ paddingHorizontal: theme.space.screen }}>
+        <TouchableOpacity activeOpacity={0.72}
+          onPress={() => navigation.navigate('SoundMix')}
+          style={styles.mixEntry} accessibilityRole="button" accessibilityLabel="进入圆形声场混音">
+          <Image source={require('../assets/meditation/bg_rain_v2.jpg')} style={styles.mixEntryImg} />
+          <View style={styles.mixEntryBody}>
+            <Text style={styles.mixEntryTitle}>几段声音，围着你放</Text>
+            <Text style={styles.mixEntrySub}>点圆上的音换一换 · 可设播多久后停</Text>
+          </View>
+          <Icon name="arrowRight" size={theme.fontSize.body} color="#fff" strokeWidth={2} />
+        </TouchableOpacity>
+      </View>
+
       {/* ——— 精选课程 ——— */}
       <SectionHead title="精选课程" right="2 门" />
       <Rail items={COURSES.map((c) => ({
@@ -191,6 +207,13 @@ export default function BreathingScreen() {
 
 const styles = StyleSheet.create({
   // ★ 2026-12-04：head/track/course 竖列表样式随 Calm 式改造移除（保留播放器遮罩样式）
+  mixEntry: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(3),
+    backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.ui.white14,
+    borderRadius: theme.radius.md, padding: theme.sp(3), marginBottom: theme.sp(2) },
+  mixEntryImg: { width: theme.sp(14), height: theme.sp(14), borderRadius: theme.radius.sm },
+  mixEntryBody: { flex: 1, gap: theme.sp(1) },
+  mixEntryTitle: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold, color: theme.colors.textWhite },
+  mixEntrySub: { fontSize: theme.fontSize.sm, color: theme.colors.textSub },
   modalBg: {
     flex: 1,
     backgroundColor: '#000',

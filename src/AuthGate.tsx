@@ -239,9 +239,9 @@ export default function AuthGate() {
           return;
         }
 
-        // ★ 2026-12-04 QA 深链：miraringfashion://dev/breathing / dev/emotioncalm
-        //   直达 Calm 式结构改版后的稳定睡眠页 / 情绪调节页，真机自验大图头与横滑轨道。
-        if (u.host.toLowerCase() === 'dev' && (path === 'breathing' || path === 'emotioncalm')) {
+        // ★ 2026-12-04 QA 深链：miraringfashion://dev/breathing / dev/emotioncalm / dev/soundmix
+        //   直达 Calm 式结构改版后的稳定睡眠页 / 情绪调节页 / 圆形声场混音页。
+        if (u.host.toLowerCase() === 'dev' && (path === 'breathing' || path === 'emotioncalm' || path === 'soundmix')) {
           void (async () => {
             try {
               const s = await userStore.loadSession();
@@ -251,7 +251,8 @@ export default function AuthGate() {
                 tries += 1;
                 if (navRef.isReady()) {
                   clearInterval(navTimer);
-                  navRef.navigate(path === 'breathing' ? 'Breathing' : 'EmotionIntervene' as never);
+                  const route = path === 'breathing' ? 'Breathing' : path === 'soundmix' ? 'SoundMix' : 'EmotionIntervene';
+                  navRef.navigate(route as never);
                 } else if (tries >= 30) clearInterval(navTimer);
               }, 200);
             } catch (e) { console.log('[CALM-QA] failed', String(e)); }

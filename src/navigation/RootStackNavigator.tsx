@@ -41,6 +41,7 @@ import BindingRitualScreen from '../screens/BindingRitualScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import QuickCheckHistoryScreen from '../screens/QuickCheckHistoryScreen';
 import QuickCheckDetailScreen from '../screens/QuickCheckDetailScreen';
+import SoundMixScreen from '../screens/SoundMixScreen'; // 圆形声场混音页（2026-12-04）
 import type { Relationship } from '../data/familyStore';
 
 export interface MetricDetailParams {
@@ -72,6 +73,7 @@ export type RootStackParamList = {
   EmotionLog: undefined;
   EmotionIntervene: undefined;
   Breathing: undefined;
+  SoundMix: undefined;
   AIMeditate: undefined;
   AccountHub: undefined;
   MemberDetail: { memberId: string };
@@ -186,6 +188,12 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="AIMeditate"
         component={AIMeditateScreen}
+        options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
+      />
+      {/* 圆形声场混音：自铺深海渐变，expo-av 多音轨同时播放 */}
+      <Stack.Screen
+        name="SoundMix"
+        component={SoundMixScreen}
         options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
       />
       {/* FoodScan 自铺 textWhite 实底渐变（不包 ScreenContainer，底栏要钉住） */}
