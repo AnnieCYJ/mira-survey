@@ -12,7 +12,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Animated,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal,
   useWindowDimensions,
 } from 'react-native';
 import { Audio } from 'expo-av';
@@ -42,11 +42,16 @@ const SOURCES: MixSource[] = [
 /** 圆上四个位置：left/top 都用百分比（节点自身靠 transform 数字偏移居中）
  *  angle = 扇形从「正上」转到该节点方向的角度（RN rotate 正值顺时针），对照竞品「面朝哪边哪边响」 */
 const SLOTS = [
-  { left: '50%', top: '8%', angle: 0 },     // 上：细雨
-  { left: '12%', top: '62%', angle: -108 }, // 左下：海浪
-  { left: '88%', top: '62%', angle: 108 },  // 右下：棕噪
-  { left: '86%', top: '22%', angle: 52 },   // 右上：氛围音
+  { left: '50%', top: '8%' },   // 上：细雨
+  { left: '12%', top: '62%' },  // 左下：海浪
+  { left: '88%', top: '62%' },  // 右下：棕噪
+  { left: '86%', top: '22%' },  // 右上：氛围音
 ];
+
+/** 焦点自动流转：按圆周角度递增的顺序走（slot 0上→3右上→2右下→1左下），
+ *  展开角度累计可 >360，保证扇形始终正向平滑转，不会来回大幅反转。 */
+const SPIN_ORDER = [0, 3, 2, 1];
+const SPIN_ANGLE = [0, 52, 108, 252];
 
 /** 默认在放的 4 段（含氛围音，保证用户要点的第 4 颗节点存在） */
 const DEFAULT_ACTIVE = ['rain', 'waves', 'brown', 'pad'];
@@ -60,11 +65,46 @@ export default function SoundMixScreen({ navigation }: any) {
 
   const [active, setActive] = useState<string[]>(DEFAULT_ACTIVE);
   const [playing, setPlaying] = useState(false);
-  const [focusSlot, setFocusSlot] = useState<number | null>(null); // 扇形当前面朝的节点
+  // ★ 焦点自己流动：焦点与扇形角度放在同一个 state，绝不可能错位。
+  //   slot=当前高亮节点；deg=扇形角度（单调递增=只顺时针转）。
+  const [focus, setFocus] = useState({ slot: 0, deg: 0 });
+  const focusSlot = focus.slot;
   const [pickerSlot, setPickerSlot] = useState<number | null>(null);
   const [tool, setTool] = useState<'timer' | 'list' | null>(null);
   const [timerMin, setTimerMin] = useState(0);
   const [remaining, setRemaining] = useState(0); // 秒
+
+  /** 纯函数：算出转到 slot 后的新 {slot,deg}，角度只增不减=顺时针。
+   *  放在 setState updater 里安全（无副作用，React 双执行也一致）。 */
+  const toFocus = useCallback((slot: number) => (prev: { slot: number; deg: number }) => {
+    const base = SPIN_ANGLE[SPIN_ORDER.indexOf(slot)];
+    if (base === undefined) return prev;
+    let deg = base + Math.floor((prev.deg - base) / 360 + 1e-6) * 360;
+    if (deg <= prev.deg + 0.5) deg += 360; // 已是该方向也再走一圈，保持一直在转
+    return { slot, deg };
+  }, []);
+
+  /* ★ 焦点自动流转：播放中每 4.5 秒沿圆周顺时针前进一格。
+   *  只做一次 setState（纯 updater），不再有独立动画/ref 造成不同步。 */
+  useEffect(() => {
+    if (!playing || pickerSlot !== null || active.length < 2) return;
+    const validSlots = SPIN_ORDER.filter(s => s < active.length);
+    if (validSlots.length < 2) return;
+    const t = setInterval(() => {
+      setFocus(prev => {
+        const idx = Math.max(0, validSlots.indexOf(prev.slot));
+        const next = validSlots[(idx + 1) % validSlots.length];
+        return toFocus(next)(prev);
+      });
+    }, 4500);
+    return () => clearInterval(t);
+  }, [playing, pickerSlot, active.length, toFocus]);
+
+  // 点节点换音时扇形也转过去指它
+  const onNodePress = useCallback((i: number) => {
+    setFocus(toFocus(i));
+    setPickerSlot(i);
+  }, [toFocus]);
 
   const soundsRef = useRef<Record<string, Audio.Sound>>({});
   const playingRef = useRef(false);
@@ -183,8 +223,6 @@ export default function SoundMixScreen({ navigation }: any) {
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
   const slotSources = active.map(id => SOURCES.find(s => s.id === id)!);
-  // 扇形绕圆心转到焦点节点方向；焦点越界时回落到 0（正上）
-  const fanAngle = SLOTS[focusSlot ?? 0]?.angle ?? 0;
 
   return (
     <View style={{ flex: 1 }}>
@@ -203,7 +241,7 @@ export default function SoundMixScreen({ navigation }: any) {
           </TouchableOpacity>
           <View style={sm.headText}>
             <Text style={sm.title}>把几段声音叠在一起</Text>
-            <Text style={sm.sub}>选几段一起放，点圆上的音随时换</Text>
+            <Text style={sm.sub}>几段一起放，光会自己慢慢转；点圆上的音换一段</Text>
           </View>
         </View>
 
@@ -211,7 +249,7 @@ export default function SoundMixScreen({ navigation }: any) {
         <View style={[sm.field, { width: circleSize, height: circleSize }]}>
           <View style={sm.ring2} />
           <View style={sm.ring3} />
-          <View style={[sm.fanLayer, { transform: [{ rotate: `${fanAngle}deg` }] }]}>
+          <View style={[sm.fanLayer, { transform: [{ rotate: `${focus.deg}deg` }] }]}>
             <View style={sm.fan} />
           </View>
           <View style={sm.me} />
@@ -223,7 +261,7 @@ export default function SoundMixScreen({ navigation }: any) {
               <TouchableOpacity
                 key={i}
                 activeOpacity={0.72}
-                onPress={() => { setFocusSlot(i); setPickerSlot(i); }}
+                onPress={() => onNodePress(i)}
                 style={[sm.node, focused && sm.nodeFocus, { left: pos.left as any, top: pos.top as any }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${src.title}，点按换音`}
@@ -233,7 +271,7 @@ export default function SoundMixScreen({ navigation }: any) {
             );
           })}
         </View>
-        <Text style={sm.hint}>点圆上的音换一段 · 扇形指着的就是当前这段</Text>
+        <Text style={sm.hint}>光会自己在几段声音之间慢慢转 · 点圆上的音换一段</Text>
         <Text style={sm.count}>正在一起放 · {active.length} 段</Text>
 
         {/* 圆下方：一行极简控制 */}
