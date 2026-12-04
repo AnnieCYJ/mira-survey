@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import BreathingPlayer from '../components/breathing/BreathingPlayer';
 import MeditationPlayer from '../components/meditation/MeditationPlayer';
 import ListCard, { type ListItem } from '../components/ListCard';
-import CalmHero from '../components/calm/CalmHero';
+import CalmHero, { calmPageGradient } from '../components/calm/CalmHero';
 import { DailyCard, SectionHead, Rail, type CalmItem } from '../components/calm/CalmCards';
 import { MEDITATION_TRACKS } from '../data/meditation/tracks';
 import { PRESET_THUMBS, THUMB_DAILY_IMG } from './AIMeditateScreen'; // ★ AI 冥想入口卡同款风景缩略图
@@ -114,8 +114,7 @@ export default function BreathingScreen() {
     <View style={{ flex: 1 }}>
       {/* v16：全白底（与 Insight/Tools 同款做法），盖住 App 根渐变 */}
       <LinearGradient
-        colors={[...theme.colors.bgGradStops] as unknown as string[]}
-        locations={[...theme.colors.bgGradLocs] as unknown as number[]}
+        {...calmPageGradient()}
         style={StyleSheet.absoluteFill}
       />
     {/* ★ 2026-12-04 Calm 式：顶部零留白让大图全幅到状态栏；左右留白交给各区块自己控制（大卡/轨道贴边） */}

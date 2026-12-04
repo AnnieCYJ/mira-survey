@@ -8,9 +8,31 @@
  *  - 不新增图片：source 由调用方传 App 已有的 require 图。
  *  - 不放呼吸气泡（用户明确不要）。
  *  - 不写死文案：kicker/title/sub 由调用方传，与原页一致。
+ *  - ★ 2026-12-04（14:45 用户）：删掉底部三个页码点——大图不能横滑，三点暗示可滑是误导。
+ *  - ★ 过渡：veil 底部填纯 theme.colors.bgTop；调用方页面根渐变须在 Hero 高度区间保持 bgTop
+ *    同色（见 BreathingScreen / EmotionInterveneScreen 的 BG_STOPS），否则 Hero 底与页面色差会出现硬切线。
  */
+
+/** Hero 高度（dp）——调用方据此让页面根渐变在 Hero 区间保持同色 */
+export const CALM_HERO_HEIGHT = 98 * 4; // theme.sp(98)
+
+/**
+ * 页面根渐变配置：Hero 高度区间内保持纯 bgTop（与 Hero veil 底部同色），
+ * 之后才按原 stops 渐变到 bgBottom。这样 Hero 底与页面不再有硬切线。
+ * locations 用「Hero 占屏比例」切入，跨机型自适应（不写死像素）。
+ */
+export function calmPageGradient() {
+  const screenH = Dimensions.get('window').height || 800;
+  const heroFrac = Math.min(0.62, CALM_HERO_HEIGHT / screenH);
+  const stops = theme.colors.bgGradStops; // [bgTop, mid, bgBottom]
+  const locs = theme.colors.bgGradLocs;   // [0, 0.46, 1]
+  // 0→heroFrac 保持 bgTop；heroFrac→1 把原渐变完整压缩进去（0.46 处的 mid 映射到 heroFrac+0.46*(1-heroFrac)）
+  const colors = [stops[0], stops[0], stops[1], stops[2]];
+  const locations = [0, heroFrac, heroFrac + locs[1] * (1 - heroFrac), 1];
+  return { colors: colors as unknown as string[], locations };
+}
 import React from 'react';
-import { View, Text, StyleSheet, ImageBackground, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ImageBackground, TouchableOpacity, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
@@ -25,18 +47,22 @@ interface Props {
   onBack: () => void;
   /** 右上角可选按钮（如「历史」），整块由调用方渲染 */
   right?: React.ReactNode;
-  /** 底部页码点数量（默认 3，呼应 Calm 首页可横滑的大图；仅作视觉提示，不诱导点击） */
-  dots?: number;
 }
 
-export default function CalmHero({ source, kicker, title, sub, onBack, right, dots = 3 }: Props) {
+export default function CalmHero({ source, kicker, title, sub, onBack, right }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <View style={ch.hero}>
       <ImageBackground source={source} style={ch.hero} resizeMode="cover">
         <LinearGradient
-          colors={['rgba(8,35,68,0.62)', 'rgba(8,35,68,0.06)', 'rgba(10,41,79,0.30)', theme.colors.bgTop]}
-          locations={[0, 0.28, 0.6, 1]}
+          colors={[
+            'rgba(8,35,68,0.62)',   // 顶部压暗，压住状态栏与返回/历史钮
+            'rgba(8,35,68,0.06)',   // 上部让图透出来
+            'rgba(16,52,94,0.34)',  // 底部渐深（色调向 bgTop 靠）
+            'rgba(28,72,120,0.72)', // 接近 bgTop、仍留一点图纹
+            theme.colors.bgTop,     // 末端纯 bgTop，与页面根渐变同色 → 无缝
+          ]}
+          locations={[0, 0.24, 0.52, 0.78, 1]}
           style={ch.veil}
           pointerEvents="none"
         />
@@ -59,11 +85,6 @@ export default function CalmHero({ source, kicker, title, sub, onBack, right, do
           <Text style={ch.title}>{title}</Text>
           <Text style={ch.sub}>{sub}</Text>
         </View>
-        {dots > 0 ? (
-          <View style={ch.dots} pointerEvents="none">
-            {Array.from({ length: dots }).map((_, i) => <View key={i} style={[ch.dot, i === 0 && ch.dotOn]} />)}
-          </View>
-        ) : null}
       </ImageBackground>
     </View>
   );
@@ -82,7 +103,4 @@ const ch = StyleSheet.create({
   kicker: { fontSize: theme.fontSize.micro, letterSpacing: 2.2, color: 'rgba(255,255,255,0.82)', marginBottom: theme.sp(1.5) },
   title: { fontSize: theme.fontSize.h1, lineHeight: theme.fs(44), fontWeight: theme.weight.semibold, color: mm.colors.ink, textShadowColor: 'rgba(0,0,0,0.32)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 12 },
   sub: { fontSize: theme.fontSize.body, color: 'rgba(255,255,255,0.88)', marginTop: theme.sp(1.5), textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 },
-  dots: { position: 'absolute', left: 0, right: 0, bottom: theme.sp(5.5), flexDirection: 'row', justifyContent: 'center', gap: theme.sp(1.5) },
-  dot: { width: theme.sp(1.5), height: theme.sp(1.5), borderRadius: theme.radius.pill, backgroundColor: 'rgba(255,255,255,0.42)' },
-  dotOn: { width: theme.sp(4.5), backgroundColor: '#fff' },
 });

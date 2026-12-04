@@ -31,7 +31,7 @@ import { RingBle } from '../ble/RingBleManager';
 import { addInterventionEntry, ensureInterventionLogLoaded } from '../data/interventionLog';
 import { useCompletionFeedback, takeRingSnapshot, type Snapshot } from '../components/CompletionFeedbackProvider';
 import InlineCompletionCard from '../components/InlineCompletionCard';
-import CalmHero from '../components/calm/CalmHero';
+import CalmHero, { calmPageGradient } from '../components/calm/CalmHero';
 import { DailyCard, SectionHead, Rail, type CalmItem } from '../components/calm/CalmCards';
 
 type Nav = ReturnType<typeof useNavigation<any>>;
@@ -276,8 +276,7 @@ export function EmotionInterveneHome() {
     // ★ 2026-11-04：整页底色从 cardBg（半透明白，违和）→ 与其他详情页统一的海色渐变（方案 B）
     <LinearGradient
       style={{ flex: 1 }}
-      colors={[...theme.colors.bgGradStops] as unknown as string[]}
-      locations={[...theme.colors.bgGradLocs] as unknown as number[]}
+      {...calmPageGradient()}
     >
     {/* ★ 2026-12-04 Calm 式：顶部零留白让大图全幅到状态栏；左右留白交给区块自己控制 */}
     <ScreenContainer contentStyle={{ paddingTop: 0 }} innerStyle={{ paddingHorizontal: 0 }} topFadeColor={null}>
