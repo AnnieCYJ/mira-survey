@@ -12,7 +12,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal,
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Animated,
   useWindowDimensions,
 } from 'react-native';
 import { Audio } from 'expo-av';
@@ -39,12 +39,13 @@ const SOURCES: MixSource[] = [
   { id: 'pad', title: '氛围音', icon: 'music', uri: require('../assets/meditation/drone_pad.wav'), volume: 0.35 },
 ];
 
-/** 圆上四个位置：left/top 都用百分比（节点自身靠 transform 数字偏移居中） */
+/** 圆上四个位置：left/top 都用百分比（节点自身靠 transform 数字偏移居中）
+ *  angle = 扇形从「正上」转到该节点方向的角度（RN rotate 正值顺时针），对照竞品「面朝哪边哪边响」 */
 const SLOTS = [
-  { left: '50%', top: '8%' },   // 上：细雨
-  { left: '12%', top: '62%' },  // 左下：海浪
-  { left: '88%', top: '62%' },  // 右下：棕噪
-  { left: '86%', top: '22%' },  // 右上：氛围音（用户要点的「音乐」那颗）
+  { left: '50%', top: '8%', angle: 0 },     // 上：细雨
+  { left: '12%', top: '62%', angle: -108 }, // 左下：海浪
+  { left: '88%', top: '62%', angle: 108 },  // 右下：棕噪
+  { left: '86%', top: '22%', angle: 52 },   // 右上：氛围音
 ];
 
 /** 默认在放的 4 段（含氛围音，保证用户要点的第 4 颗节点存在） */
@@ -59,6 +60,7 @@ export default function SoundMixScreen({ navigation }: any) {
 
   const [active, setActive] = useState<string[]>(DEFAULT_ACTIVE);
   const [playing, setPlaying] = useState(false);
+  const [focusSlot, setFocusSlot] = useState<number | null>(null); // 扇形当前面朝的节点
   const [pickerSlot, setPickerSlot] = useState<number | null>(null);
   const [tool, setTool] = useState<'timer' | 'list' | null>(null);
   const [timerMin, setTimerMin] = useState(0);
@@ -181,6 +183,8 @@ export default function SoundMixScreen({ navigation }: any) {
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
   const slotSources = active.map(id => SOURCES.find(s => s.id === id)!);
+  // 扇形绕圆心转到焦点节点方向；焦点越界时回落到 0（正上）
+  const fanAngle = SLOTS[focusSlot ?? 0]?.angle ?? 0;
 
   return (
     <View style={{ flex: 1 }}>
@@ -198,39 +202,43 @@ export default function SoundMixScreen({ navigation }: any) {
             <Icon name="back" size={theme.fontSize.h2} color="#fff" strokeWidth={2.2} />
           </TouchableOpacity>
           <View style={sm.headText}>
-            <Text style={sm.title}>拼一段自己的声音</Text>
-            <Text style={sm.sub}>你站在中间，声音围着你</Text>
+            <Text style={sm.title}>把几段声音叠在一起</Text>
+            <Text style={sm.sub}>选几段一起放，点圆上的音随时换</Text>
           </View>
         </View>
 
-        {/* 主体：大圆形声场 */}
+        {/* 主体：大圆形声场。扇形以圆心为轴转到焦点节点方向（竞品「面朝哪边」） */}
         <View style={[sm.field, { width: circleSize, height: circleSize }]}>
           <View style={sm.ring2} />
           <View style={sm.ring3} />
-          <View style={sm.fan} />
+          <View style={[sm.fanLayer, { transform: [{ rotate: `${fanAngle}deg` }] }]}>
+            <View style={sm.fan} />
+          </View>
           <View style={sm.me} />
           <Text style={sm.meLbl}>你在这</Text>
           {slotSources.map((src, i) => {
             const pos = SLOTS[i];
+            const focused = focusSlot === i;
             return (
               <TouchableOpacity
                 key={i}
                 activeOpacity={0.72}
-                onPress={() => setPickerSlot(i)}
-                style={[sm.node, { left: pos.left as any, top: pos.top as any }]}
+                onPress={() => { setFocusSlot(i); setPickerSlot(i); }}
+                style={[sm.node, focused && sm.nodeFocus, { left: pos.left as any, top: pos.top as any }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${src.title}，点按换音`}
               >
-                <Icon name={src.icon} size={theme.fs(20)} color="rgba(255,255,255,0.92)" strokeWidth={1.7} />
+                <Icon name={src.icon} size={theme.fs(20)} color={focused ? '#F0C46E' : 'rgba(255,255,255,0.92)'} strokeWidth={1.7} />
               </TouchableOpacity>
             );
           })}
         </View>
-        <Text style={sm.hint}>点圆上任意一颗音 → 弹出列表换别的</Text>
+        <Text style={sm.hint}>点圆上的音换一段 · 扇形指着的就是当前这段</Text>
+        <Text style={sm.count}>正在一起放 · {active.length} 段</Text>
 
         {/* 圆下方：一行极简控制 */}
         <View style={sm.playerBar}>
-          <Text style={sm.count}>{active.length} 段在放</Text>
+          <View style={{ width: theme.sp(13) }} />
           <TouchableOpacity activeOpacity={0.75} onPress={togglePlay}
             style={sm.playBtn} accessibilityRole="button"
             accessibilityLabel={playing ? '暂停' : '播放'}>
@@ -361,6 +369,8 @@ const sm = StyleSheet.create({
     backgroundColor: 'rgba(126,166,248,0.07)', position: 'relative' },
   ring2: { position: 'absolute', left: 54, right: 54, top: 54, bottom: 54, borderRadius: 9999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.13)' },
   ring3: { position: 'absolute', left: 108, right: 108, top: 108, bottom: 108, borderRadius: 9999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  // fanLayer 铺满整个圆，中心即圆心；旋转它 = 扇形绕圆心转到焦点方向
+  fanLayer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   fan: { position: 'absolute', left: '50%', top: 0, width: 0, height: 0,
     borderLeftWidth: 60, borderRightWidth: 60, borderTopWidth: 138,
     borderLeftColor: 'transparent', borderRightColor: 'transparent',
@@ -376,12 +386,15 @@ const sm = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     // ★ RN transform 的 translateX/Y 只接受数字，不能用 '-50%' 字符串（会抛 cast 异常整页白屏）
     transform: [{ translateX: -theme.sp(5) }, { translateY: -theme.sp(5) }] },
+  nodeFocus: { borderColor: '#F0C46E', backgroundColor: 'rgba(240,196,110,0.16)',
+    shadowColor: '#F0C46E', shadowOpacity: 0.35, shadowRadius: 10, elevation: 4 },
   hint: { textAlign: 'center', fontSize: theme.fontSize.sm, color: theme.colors.textSub,
     marginTop: theme.sp(2), paddingHorizontal: theme.space.screen },
 
   playerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: theme.sp(12), marginTop: theme.sp(5) },
-  count: { width: theme.sp(13), fontSize: theme.fontSize.sm, color: theme.colors.textSub },
+    paddingHorizontal: theme.sp(12), marginTop: theme.sp(3) },
+  count: { textAlign: 'center', fontSize: theme.fontSize.body, color: '#F0C46E',
+    marginTop: theme.sp(2.5), fontWeight: theme.weight.medium },
   playBtn: { width: theme.sp(17), height: theme.sp(17), borderRadius: 9999, backgroundColor: 'rgba(244,248,255,0.96)',
     alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.3,
     shadowOffset: { width: 0, height: 6 }, shadowRadius: 14, elevation: 6 },
