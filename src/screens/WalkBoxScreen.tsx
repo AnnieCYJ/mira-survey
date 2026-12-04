@@ -27,7 +27,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, Image,
+  View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, Image, useWindowDimensions,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
@@ -43,7 +43,7 @@ import { fetchNearbyPoi, type WalkPoi } from '../lib/walkPoi';
 // ★ 2026-12-03 箭头修复：倾斜补偿罗盘 + ±180° 解卷绕（旧 atan2 平持近似手机一立就偏飞）
 import { headingFromTilt, smoothHeading, type Vec3 } from '../lib/compass';
 // ★ 2026-12-03 取名兜底：BFF 逆地理（腾讯 geocoder + D1 网格缓存），替换 Nominatim（境外源国内超时）
-import { bffWalkReverse } from '../lib/walkBff';
+import { bffWalkReverse, bffWalkStaticMap } from '../lib/walkBff';
 // ★ 2026-12-02 首页联动：walking 期间广播会话心跳，TodayScreen 显示「正在运动中」
 import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
 import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
@@ -100,6 +100,12 @@ export const walkboxQa = { openMapWithSeed: false };
 
 type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'map' | 'denied';
 
+// 终点地图的几何常量（与下面 styles.mapTop / styles.mapCard 对应）
+// mapTop：top 58 + 高 34 → 底部在 92
+// mapCard：bottom 20 + 内容高度约 210 → 顶部在 win.height - 232
+const MAP_TOP_PX = 92;
+const MAP_CARD_PX = 232;
+
 function fmtBig(m: number) {
   return m >= 1000 ? (m / 1000).toFixed(2) : String(Math.round(m));
 }
@@ -134,6 +140,12 @@ export default function WalkBoxScreen() {
   const [revealSub, setRevealSub] = useState<string | null>(null);
   const [locErr, setLocErr] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
+
+  // ★ 2026-12-04 终点地图改「真实底图」：后端静态图（真实路网 + 起终点标记 + 实际轨迹）。
+  //   静态图由 Worker 取图后存 D1，同一张图再打开直接命中缓存，不再耗地图厂商配额；
+  //   客户端不直接连地图厂商，key 也不出服务端。
+  const [staticMapUrl, setStaticMapUrl] = useState<string | null>(null);
+  const [staticMapLoading, setStaticMapLoading] = useState(false);
 
   // 指南针箭头：rotate 弹簧过渡（同行动页叠牌 rotDeg 插值法）
   const rot = useRef(new Animated.Value(0)).current;
@@ -326,6 +338,7 @@ export default function WalkBoxScreen() {
     setElapsed(0);
     setRevealName(null);
     setRevealSub(null);
+    setStaticMapUrl(null); // 新的一程 → 旧的底图作废，重新向 BFF 要
     setPhase('waiting');
 
     // 定位流（系统 LocationManager，不依赖 GMS）：第一个 fix 落盲盒 → walking；后续 fix 走 onFix
@@ -474,6 +487,34 @@ export default function WalkBoxScreen() {
 
   const arrowSize = useMemo(() => theme.sp(46), []);
 
+  // ── 终点地图可见区几何 ────────────────────────────────────────────────
+  // WebView 是全屏铺底的，但上方有返回条、下方有信息卡，真实可见的地图区是中间那一段。
+  // 静态图按这个区域的宽高比出图，<img> 用 object-fit:cover 铺满 → 零裁切、零拉伸。
+  const win = useWindowDimensions();
+  const mapRegionH = Math.max(240, win.height - MAP_TOP_PX - MAP_CARD_PX);
+  const mapAspect = win.width / mapRegionH;
+  const stageTopPct = (MAP_TOP_PX / win.height) * 100;
+  const stageHeightPct = (mapRegionH / win.height) * 100;
+
+  // 打开地图页时向 BFF 要一张真实底图（后端取图 + D1 缓存）
+  useEffect(() => {
+    if (phase !== 'map') return;
+    let cancelled = false;
+    const run = async () => {
+      const start = startRef.current ?? lastFixRef.current;
+      const dest = destRef.current ?? start;
+      if (!start || !dest) return;
+      const path = pathRef.current.length > 0 ? pathRef.current : [start, dest];
+      setStaticMapLoading(true);
+      const url = await bffWalkStaticMap(start, dest, path, mapAspect).catch(() => null);
+      if (cancelled) return;
+      setStaticMapLoading(false);
+      if (url) setStaticMapUrl(url);
+    };
+    void run();
+    return () => { cancelled = true; };
+  }, [phase, mapAspect]);
+
   const mapSource = useMemo(() => {
     const start = startRef.current ?? lastFixRef.current ?? { lat: 0, lon: 0 };
     const dest = destRef.current ?? start;
@@ -484,8 +525,13 @@ export default function WalkBoxScreen() {
       path,
       revealName: revealName ?? revealSub ?? '目的地',
       mapKey,
+      staticMapUrl,
+      stageTopPct,
+      stageHeightPct,
+      stageWidth: win.width,
+      stageHeight: mapRegionH,
     });
-  }, [phase, revealName, revealSub, mapKey]);
+  }, [phase, revealName, revealSub, mapKey, staticMapUrl, stageTopPct, stageHeightPct, win.width, mapRegionH]);
 
   const openMap = useCallback(() => setPhase('map'), []);
   const closeMap = useCallback(() => setPhase(resultPhaseRef.current), []);
@@ -601,8 +647,14 @@ export default function WalkBoxScreen() {
           <View style={styles.mapCard}>
             <Text style={styles.mapHead}>{resultPhaseRef.current === 'arrived' ? '走到了' : '今天就到这里'} · {revealName ?? revealSub ?? '目的地'}</Text>
             <Text style={styles.mapSub}>出发 → 目的地，下面是你实际走过的路。</Text>
-            {!hasMapKey ? (
-              <Text style={styles.mapSub}>示意路线 · 未取到底图配置，仍可看到起终点与走过的路</Text>
+            {!staticMapUrl ? (
+              <Text style={styles.mapSub}>
+                {staticMapLoading
+                  ? '正在加载真实底图…'
+                  : hasMapKey
+                    ? '主底图暂不可用 · 正在尝试备用底图'
+                    : '底图暂不可用 · 显示示意路线，仍可看到起终点与走过的路'}
+              </Text>
             ) : null}
             <View style={styles.statRow}>
               <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(walkedM)}</Text><Text style={styles.statLabel}>已走 {walkedM >= 1000 ? 'km' : 'm'}</Text></View>

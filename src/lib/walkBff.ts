@@ -1,19 +1,24 @@
 /**
- * walkBff —— 运动盲盒地图服务 BFF 客户端（2026-12-03）。
+ * walkBff —— 运动盲盒地图服务 BFF 客户端（2026-12-04 契约统一版）。
  *
- * key 只在 Worker secret，手机端拿不到、也不再直连腾讯 API。
+ * key 只在 Worker secret，手机端拿不到、也不再直连地图厂商 API。
  * 本模块只调自有后端 data.lunamiraring.com，后端负责：
- *   · 代理腾讯 place/search 与 walking direction（服务端注入 key）
- *   · D1 缓存（网格 + 7 天）与按设备每日限流
- *   · 坐标 GCJ-02 → WGS84 反解（POI）
+ *   · 代理腾讯 / 高德双厂商（任一配额打满自动切另一家）
+ *   · D1 缓存（网格 + 7 天 / 静态图二进制 + 7 天）与按设备每日限流
+ *   · 坐标统一：对外一律 WGS84 点数组（腾讯差分、高德明文 polyline 都在服务端解完）
+ *
+ * ★ 2026-12-04 契约变更（客户端不再自己解码坐标）：
+ *   旧：/walk-route 返回腾讯原始差分数组 → 客户端解码 + 反解 GCJ→WGS84
+ *   新：/walk-route 返回 { pts: [{lat,lon}], distM }，已是 WGS84，与 GPS 同系。
  *
  * 任何失败（网络/限流/后端异常）返回 null，由调用方回退直线落点，不影响开盒。
  */
 import { BACKEND_BASE_URL } from '../config';
 import { getLocalDeviceId } from '../data/ringIdentity';
 
+export type BffLatLon = { lat: number; lon: number };
 export type BffPoi = { keyword: string; data: Array<{ title: string; address: string; lat: number; lon: number }> };
-export type BffRoute = { polyline: number[]; distM: number; cached?: boolean };
+export type BffRoute = { pts: BffLatLon[]; distM: number; cached?: boolean };
 
 let deviceIdPromise: Promise<string> | null = null;
 function deviceId(): Promise<string> {
@@ -46,8 +51,8 @@ async function post<T>(path: string, body: unknown, timeoutMs: number): Promise<
 
 /** 搜真实 POI（一次请求可带多个关键词，后端逐个搜并缓存；失败的关键词不返回） */
 export async function bffWalkPoi(
-  origin: { lat: number; lon: number },
-  cand: { lat: number; lon: number },
+  origin: BffLatLon,
+  cand: BffLatLon,
   keywords: string[],
 ): Promise<BffPoi[] | null> {
   const did = await deviceId();
@@ -59,10 +64,10 @@ export async function bffWalkPoi(
   return Array.isArray(r?.results) ? r.results : null;
 }
 
-/** 步行路网路线（polyline 为腾讯原始差分数组，调用方自行解码；坐标仍是 GCJ-02） */
+/** 步行路网路线：pts 已是 WGS84 点数组（后端统一解差分、反解坐标），调用方直接用 */
 export async function bffWalkRoute(
-  from: { lat: number; lon: number },
-  to: { lat: number; lon: number },
+  from: BffLatLon,
+  to: BffLatLon,
 ): Promise<BffRoute | null> {
   const did = await deviceId();
   const r = await post<BffRoute>(
@@ -70,7 +75,7 @@ export async function bffWalkRoute(
     { from, to, deviceId: did },
     12000,
   );
-  if (!r || !Array.isArray(r.polyline) || !Number.isFinite(r.distM)) return null;
+  if (!r || !Array.isArray(r.pts) || r.pts.length < 2 || !Number.isFinite(r.distM)) return null;
   return r;
 }
 
@@ -78,7 +83,7 @@ export type BffReverse = { name: string; address: string; cached?: boolean };
 
 /**
  * 逆地理取名（2026-12-03）：旧链路用 Nominatim（境外源国内基本超时）→ 裸坐标展示。
- * 改走自有 BFF（腾讯 geocoder + D1 500m 网格缓存 7 天，同一格只花 1 次配额）。
+ * 改走自有 BFF（腾讯/高德 geocoder + D1 500m 网格缓存 7 天，同一格只花 1 次配额）。
  * 失败返回 null，调用方降级方位描述，绝不显示裸坐标。
  */
 export async function bffWalkReverse(
@@ -93,4 +98,29 @@ export async function bffWalkReverse(
   );
   if (!r || !r.name) return null;
   return r;
+}
+
+/**
+ * 静态图（2026-12-04）：真实底图 + 起点/终点标记 + 实际轨迹，一张 PNG。
+ * 后端取图后存 D1，返回可直接放进 <img src> 的绝对 URL；
+ * 同一张图再打开直接命中缓存，不再耗地图厂商配额。
+ *
+ * @param aspect 可见地图区的宽高比（width / height），后端按它出图，客户端铺满时零裁切。
+ */
+export async function bffWalkStaticMap(
+  start: BffLatLon,
+  dest: BffLatLon,
+  path: BffLatLon[],
+  aspect: number,
+): Promise<string | null> {
+  const did = await deviceId();
+  const W = 750;
+  const safeAspect = Number.isFinite(aspect) && aspect > 0.2 ? aspect : 0.75;
+  const H = Math.max(420, Math.min(1020, Math.round(W / safeAspect)));
+  const r = await post<{ url?: string }>(
+    '/v1/public/walk-staticmap',
+    { start, dest, path, width: W, height: H, deviceId: did },
+    20000,
+  );
+  return typeof r?.url === 'string' && r.url.startsWith('http') ? r.url : null;
 }
