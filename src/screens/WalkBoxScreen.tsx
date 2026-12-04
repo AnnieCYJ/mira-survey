@@ -496,9 +496,10 @@ export default function WalkBoxScreen() {
   const stageTopPct = (MAP_TOP_PX / win.height) * 100;
   const stageHeightPct = (mapRegionH / win.height) * 100;
 
-  // 打开地图页时向 BFF 要一张真实底图（后端取图 + D1 缓存）
+  // 向 BFF 要一张真实底图（后端取图 + D1 缓存）。
+  // ★ 走完那一刻就预取，用户点「查看这一程地图」时直接出图，不闪。
   useEffect(() => {
-    if (phase !== 'map') return;
+    if (phase !== 'map' && phase !== 'arrived' && phase !== 'quit') return;
     let cancelled = false;
     const run = async () => {
       const start = startRef.current ?? lastFixRef.current;
