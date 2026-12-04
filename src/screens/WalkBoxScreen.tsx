@@ -27,7 +27,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, Image, useWindowDimensions,
+  View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, Image, useWindowDimensions, ScrollView,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
@@ -48,6 +48,11 @@ import { bffWalkReverse, bffWalkStaticMap } from '../lib/walkBff';
 import { walkSessionStart, walkSessionStop, walkSessionHeartbeat } from '../data/walkSessionStore';
 import { buildWalkBoxMapSource } from '../lib/walkBoxMapHtml';
 import { getMapKey, isRemoteMapKey } from '../lib/mapKeyRemote';
+// ★ 2026-12-04 结果页中段指标：心率取戒指实时流，步数/热量取戒指当日归档差值
+import { useRingState } from '../hooks/useRingState';
+import {
+  deriveWalkMetrics, ringActivitySnapshot, diffActivity, avgHrOf, walkDayKey,
+} from '../lib/walkStats';
 import type { LatLon } from '../lib/geoCoordinate';
 
 /* ── 几何工具：haversine 距离 / direct 落点 / 方位角（WGS84 球近似，散步精度足够）── */
@@ -95,8 +100,9 @@ function fmtKm(m: number) {
 const ARRIVE_M = 30;
 const DIST_OPTS = [1, 2, 3, 5]; // km
 
-/** ★ 2026-12-03 QA：dev/walkmap 深链种子开关（AuthGate 置位 → 本屏挂载时种假会话开地图页） */
-export const walkboxQa = { openMapWithSeed: false };
+/** ★ 2026-12-03 QA：dev/walkmap 深链种子开关（AuthGate 置位 → 本屏挂载时种假会话开地图页）
+ *  ★ 2026-12-04 QA：dev/walkresult 深链种子开关（同上，直接开一页式结果页） */
+export const walkboxQa = { openMapWithSeed: false, openResultWithSeed: false, openResultQuitWithSeed: false };
 
 type Phase = 'setup' | 'waiting' | 'walking' | 'arrived' | 'quit' | 'map' | 'denied';
 
@@ -116,6 +122,20 @@ function fmtClock(sec: number) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * 结果页数据格：label（上）/ value（中）/ unit（下）。
+ * value 为 null → 显示「—」：拿不到就明说没有，绝不用 0 或估算值糊弄。
+ */
+function MetricCell({ label, value, unit }: { label: string; value: string | null; unit?: string }) {
+  return (
+    <View style={styles.mCell}>
+      <Text style={styles.mLabel}>{label}</Text>
+      <Text style={styles.mValue}>{value ?? '—'}</Text>
+      {unit ? <Text style={styles.mUnit}>{unit}</Text> : null}
+    </View>
+  );
 }
 
 export default function WalkBoxScreen() {
@@ -146,6 +166,20 @@ export default function WalkBoxScreen() {
   //   客户端不直接连地图厂商，key 也不出服务端。
   const [staticMapUrl, setStaticMapUrl] = useState<string | null>(null);
   const [staticMapLoading, setStaticMapLoading] = useState(false);
+
+  // ★ 2026-12-04 结果页中段指标（竞品只有 GPS+计步器，我们多一个戒指心率）：
+  //   心率 —— 步行期间采戒指实时 HR 的样本点，结束时求均值（<2 个点不给值）。
+  //   步数 / 热量 —— 步行开始与结束时各取一次戒指当日累计值，做差得到「本次」增量。
+  //   拿不到基线就显示「—」，不猜、不用 0 冒充。
+  const ring = useRingState();
+  const ringRef = useRef(ring);
+  useEffect(() => { ringRef.current = ring; }, [ring]);
+  const liveHr = ring.metrics?.hr ?? null;
+  const hrSamplesRef = useRef<number[]>([]);
+  const ringBaseRef = useRef<{ steps: number | null; kcal: number | null } | null>(null);
+  const [walkAvgHr, setWalkAvgHr] = useState<number | null>(null);
+  const [walkSteps, setWalkSteps] = useState<number | null>(null);
+  const [walkKcal, setWalkKcal] = useState<number | null>(null);
 
   // 指南针箭头：rotate 弹簧过渡（同行动页叠牌 rotDeg 插值法）
   const rot = useRef(new Animated.Value(0)).current;
@@ -184,11 +218,51 @@ export default function WalkBoxScreen() {
 
   useEffect(() => () => stopAll(), [stopAll]);
 
+  // ── 戒指指标采样（2026-12-04 结果页用）────────────────────────────────
+  // 步行期间采戒指实时 HR 的样本点；同值去抖，避免一串相同读数把均值拉偏。
+  useEffect(() => {
+    if (phase !== 'walking' && phase !== 'waiting') return;
+    if (typeof liveHr !== 'number' || !Number.isFinite(liveHr)) return;
+    const arr = hrSamplesRef.current;
+    const last = arr[arr.length - 1];
+    if (last != null && Math.abs(last - liveHr) < 2) return;
+    arr.push(liveHr);
+    if (arr.length > 900) arr.shift();
+  }, [liveHr, phase]);
+
+  /** 步行开始：拍一次戒指当日累计值作基线（步数/热量的差值起点） */
+  const snapshotRingBase = useCallback(() => {
+    const snap = ringActivitySnapshot(ringRef.current, walkDayKey(Date.now()));
+    ringBaseRef.current = { steps: snap.steps, kcal: snap.kcal };
+    hrSamplesRef.current = [];
+    setWalkAvgHr(null);
+    setWalkSteps(null);
+    setWalkKcal(null);
+  }, []);
+
+  /** 步行结束：结算心率均值 + 本次步数/热量增量 */
+  const settleRingMetrics = useCallback(() => {
+    const hr = avgHrOf(hrSamplesRef.current);
+    if (hr != null) setWalkAvgHr(hr);
+    const snap = ringActivitySnapshot(ringRef.current, walkDayKey(Date.now()));
+    const d = diffActivity(ringBaseRef.current, snap);
+    if (d.steps != null) setWalkSteps(d.steps);
+    if (d.kcal != null) setWalkKcal(d.kcal);
+  }, []);
+
   // ★ 2026-12-03 QA 深链 dev/walkmap：种一条假会话（当前定位周边合成起终点+轨迹）直接开地图页，
   //   真机自验终点地图渲染（WebGL 兜底/起终点标记/走过的路）不用真走 2 公里。
+  // ★ 2026-12-04 QA 深链 dev/walkresult：同一条种子会话，直接进「一页式结果页」，
+  //   并注入一组模拟戒指指标（心率/步数/热量）——验收数据卡排版与数值渲染。
+  //   ★ 模拟值只在 QA 深链下注入，生产路径永远来自真机实走 + 戒指实测。
   useEffect(() => {
-    if (!walkboxQa.openMapWithSeed) return;
+    const wantMap = walkboxQa.openMapWithSeed;
+    const wantResult = walkboxQa.openResultWithSeed;
+    const wantQuit = walkboxQa.openResultQuitWithSeed;
+    if (!wantMap && !wantResult && !wantQuit) return;
     walkboxQa.openMapWithSeed = false;
+    walkboxQa.openResultWithSeed = false;
+    walkboxQa.openResultQuitWithSeed = false;
     const seed = (origin: { lat: number; lon: number }) => {
       const dest = destinationPoint(origin.lat, origin.lon, 48, 1800);
       const path: LatLon[] = [];
@@ -203,11 +277,27 @@ export default function WalkBoxScreen() {
       resultPhaseRef.current = 'arrived';
       setTargetM(1800);
       setRemainM(0);
-      setWalkedM(1780);
-      setElapsed(1260);
-      setRevealName('QA演示目的地');
-      setRevealSub('深链种子会话 · 验证终点地图渲染');
-      setPhase('map');
+      setWalkedM(1280);
+      setElapsed(1104);
+      setRevealName('深圳中心公园');
+      setRevealSub('深链种子会话 · 验证结果页数据卡');
+      if (wantQuit) {
+        // QA 专用：放弃路径 + **不注入任何戒指指标** → 验收「拿不到就显示 —，不显示假 0」
+        resultPhaseRef.current = 'quit';
+        setWalkedM(760);
+        setElapsed(640);
+        setRevealName('深圳中心公园');
+        setRevealSub('QA 种子 · 放弃路径 + 无戒指数据');
+        setPhase('quit');
+      } else if (wantResult) {
+        // QA 专用：模拟戒指侧指标，用于验收 8 个数据格的排版与数值渲染
+        setWalkAvgHr(96);
+        setWalkSteps(2184);
+        setWalkKcal(112);
+        setPhase('arrived');
+      } else {
+        setPhase('map');
+      }
     };
     Geolocation.getCurrentPosition(
       (pos) => seed({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
@@ -297,10 +387,11 @@ export default function WalkBoxScreen() {
     if (remain <= ARRIVE_M) {
       stopAll();
       resultPhaseRef.current = 'arrived';
+      settleRingMetrics(); // 结算这一程的心率均值 + 本次步数/热量
       setPhase('arrived');
       void revealDestination(dest);
     }
-  }, [revealDestination, stopAll, maybeMarkWalkDone]);
+  }, [revealDestination, stopAll, maybeMarkWalkDone, settleRingMetrics]);
 
   // 地图 key 从 Worker secret 远程读取，源码不存明文；失败自动回退 SVG 路线图。
   const [mapKey, setMapKey] = useState('');
@@ -339,6 +430,7 @@ export default function WalkBoxScreen() {
     setRevealName(null);
     setRevealSub(null);
     setStaticMapUrl(null); // 新的一程 → 旧的底图作废，重新向 BFF 要
+    snapshotRingBase(); // 新的一程 → 重新拍戒指当日累计值基线（步数/热量差值起点）
     setPhase('waiting');
 
     // 定位流（系统 LocationManager，不依赖 GMS）：第一个 fix 落盲盒 → walking；后续 fix 走 onFix
@@ -466,10 +558,11 @@ export default function WalkBoxScreen() {
   const giveUp = useCallback(() => {
     stopAll();
     resultPhaseRef.current = 'quit';
+    settleRingMetrics(); // 放弃也要结算已走这一段的数据
     setPhase('quit');
     const dest = destRef.current;
     if (dest) void revealDestination(dest);
-  }, [revealDestination, stopAll]);
+  }, [revealDestination, stopAll, settleRingMetrics]);
 
   const backToSetup = useCallback(() => {
     stopAll();
@@ -493,6 +586,22 @@ export default function WalkBoxScreen() {
   const win = useWindowDimensions();
   const mapRegionH = Math.max(240, win.height - MAP_TOP_PX - MAP_CARD_PX);
   const mapAspect = win.width / mapRegionH;
+
+  // ★ 2026-12-04 结果页改「一页式：地图 + 数据卡」（对齐竞品的户外步行结果页）：
+  //   上半屏 = 真实地图（起终标记 + 实际轨迹），下半屏 = 目的地揭晓 + 8 项运动数据。
+  const resultMapH = Math.round(win.height * 0.40);
+  const isResultPhase = phase === 'arrived' || phase === 'quit';
+
+  // 结果页 8 项指标：距离/用时（GPS）+ 配速/速度（算）+ 心率/步数/热量（戒指）+ 状态
+  const walkMetrics = useMemo(() => deriveWalkMetrics({
+    distanceM: walkedM,
+    elapsedSec: elapsed,
+    avgHr: walkAvgHr,
+    steps: walkSteps,
+    kcal: walkKcal,
+    targetM,
+    phase: phase === 'quit' ? 'quit' : 'arrived',
+  }), [walkedM, elapsed, walkAvgHr, walkSteps, walkKcal, targetM, phase]);
   const stageTopPct = (MAP_TOP_PX / win.height) * 100;
   const stageHeightPct = (mapRegionH / win.height) * 100;
 
@@ -527,12 +636,13 @@ export default function WalkBoxScreen() {
       revealName: revealName ?? revealSub ?? '目的地',
       mapKey,
       staticMapUrl,
-      stageTopPct,
-      stageHeightPct,
+      // 结果页地图铺满整块区域；独立地图页要给底部信息卡留出空间
+      stageTopPct: isResultPhase ? 0 : stageTopPct,
+      stageHeightPct: isResultPhase ? 100 : stageHeightPct,
       stageWidth: win.width,
-      stageHeight: mapRegionH,
+      stageHeight: isResultPhase ? resultMapH : mapRegionH,
     });
-  }, [phase, revealName, revealSub, mapKey, staticMapUrl, stageTopPct, stageHeightPct, win.width, mapRegionH]);
+  }, [phase, revealName, revealSub, mapKey, staticMapUrl, stageTopPct, stageHeightPct, win.width, mapRegionH, isResultPhase, resultMapH]);
 
   const openMap = useCallback(() => setPhase('map'), []);
   const closeMap = useCallback(() => setPhase(resultPhaseRef.current), []);
@@ -604,29 +714,83 @@ export default function WalkBoxScreen() {
       )}
 
       {(phase === 'arrived' || phase === 'quit') && (
-        <View style={styles.center}>
-          <Text style={styles.h1}>{phase === 'arrived' ? '到了' : '今天就到这里'}</Text>
-          <View style={styles.revealCard}>
-            <Text style={styles.revealLabel}>{phase === 'quit' ? '没走到也揭晓 · 目的地是' : '目的地是'}</Text>
-            <Text style={styles.revealName}>{revealName ?? revealSub ?? '正在查…'}</Text>
+        /* ★ 2026-12-04 一页式结果页：上半屏真实地图 + 下半屏「目的地 + 8 项运动数据」卡。
+           竞品（COLMI 公版 App）的户外步行结果页只有运动数据、没有目的地；
+           我们反过来——目的地揭晓是主角，运动数据是佐证。 */
+        <ScrollView
+          style={styles.resultRoot}
+          contentContainerStyle={styles.resultScroll}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          <View style={[styles.resultMapWrap, { height: resultMapH }]}>
+            <WebView
+              source={mapSource}
+              style={StyleSheet.absoluteFill}
+              javaScriptEnabled
+              domStorageEnabled
+              originWhitelist={['*']}
+              scrollEnabled={false}
+              bounces={false}
+            />
           </View>
-          <View style={styles.statRow}>
-            <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(walkedM)}</Text><Text style={styles.statLabel}>已走 {walkedM >= 1000 ? 'km' : 'm'}</Text></View>
-            <View style={styles.stat}><Text style={styles.statNum}>{fmtClock(elapsed)}</Text><Text style={styles.statLabel}>用时</Text></View>
-            {phase === 'quit' ? (
-              <View style={styles.stat}><Text style={styles.statNum}>{fmtBig(remainM)}</Text><Text style={styles.statLabel}>还差 {remainM >= 1000 ? 'km' : 'm'}</Text></View>
-            ) : null}
+
+          <View style={styles.resultCard}>
+            <View style={styles.resultDestRow}>
+              <View style={styles.resultDestCol}>
+                <Text style={styles.revealLabel}>{phase === 'quit' ? '没走到也揭晓 · 目的地是' : '目的地是'}</Text>
+                <Text style={styles.resultDest} numberOfLines={2}>{revealName ?? revealSub ?? '正在查…'}</Text>
+              </View>
+              <View style={styles.resultTag}>
+                <Text style={styles.resultTagTxt}>户外步行</Text>
+              </View>
+            </View>
+
+            <View style={styles.heroRow}>
+              <View style={styles.heroCell}>
+                <Text style={styles.heroNum}>{walkMetrics.distanceTxt}</Text>
+                <Text style={styles.heroUnit}>{walkMetrics.distanceUnit}</Text>
+              </View>
+              <View style={styles.heroCell}>
+                <Text style={styles.heroNum}>{walkMetrics.elapsedTxt}</Text>
+                <Text style={styles.heroUnit}>用时</Text>
+              </View>
+            </View>
+
+            <View style={styles.grid}>
+              <MetricCell label="平均配速" value={walkMetrics.paceTxt} unit="/km" />
+              <MetricCell label="平均速度" value={walkMetrics.speedTxt} unit="km/h" />
+              <MetricCell label="平均心率" value={walkMetrics.hrTxt} unit="bpm" />
+              <MetricCell label="累计步数" value={walkMetrics.stepsTxt} unit="步" />
+              <MetricCell label="消耗热量" value={walkMetrics.kcalTxt} unit="kcal" />
+              <MetricCell label="状态" value={walkMetrics.statusTxt} />
+            </View>
+
+            <Text style={styles.note}>{phase === 'arrived' ? '走到才算数，这次是完整的一程。' : '没走到也值得记录——路上看到的比终点更多。'}</Text>
+            <TouchableOpacity style={styles.primary} onPress={start}>
+              <Text style={styles.primaryTxt}>再抽一个</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={backToSetup}>
+              <Text style={styles.link}>换个距离</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.note}>{phase === 'arrived' ? '走到才算数，这次是完整的一程。' : '没走到也值得记录——路上看到的比终点更多。'}</Text>
-          <TouchableOpacity style={styles.ghostMap} onPress={openMap}>
-            <Text style={styles.ghostMapTxt}>查看这一程地图</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.primary} onPress={start}>
-            <Text style={styles.primaryTxt}>再抽一个</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={backToSetup}>
-            <Text style={styles.link}>换个距离</Text>
-          </TouchableOpacity>
+        </ScrollView>
+      )}
+
+      {/* 结果页顶栏：固定浮层（不随内容滚动）——绝对定位放在 ScrollView 之外，
+          否则会跟着内容上滚被状态栏压住（「放大」按钮会点不到） */}
+      {(phase === 'arrived' || phase === 'quit') && (
+        <View style={styles.resultTop} pointerEvents="box-none">
+          <View style={styles.mapTop}>
+            <TouchableOpacity style={styles.mapBack} onPress={backToSetup}>
+              <Text style={styles.mapBackTxt}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.mapTitle}>{phase === 'arrived' ? '走到了' : '今天就到这里'}</Text>
+            <View style={{ flex: 1 }} />
+            <TouchableOpacity style={styles.mapZoom} onPress={openMap}>
+              <Text style={styles.mapZoomTxt}>放大</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -793,6 +957,60 @@ const styles = StyleSheet.create({
     color: theme.colors.textWhite,
     textAlign: 'center',
   },
+  /* ── 结果页（一页式：地图 + 数据卡，2026-12-04）── */
+  resultRoot: { flex: 1 },
+  resultScroll: { paddingBottom: theme.sp(10) },
+  /** 固定顶栏容器（绝对定位在页面层，不随 ScrollView 滚动） */
+  resultTop: { position: 'absolute', top: 0, left: 0, right: 0, height: MAP_TOP_PX + 28 },
+  resultMapWrap: {
+    width: '100%',
+    overflow: 'hidden',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+  resultCard: {
+    marginTop: theme.sp(3),
+    marginHorizontal: theme.sp(4),
+    borderRadius: theme.radius.card,
+    backgroundColor: theme.colors.cardBg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    paddingHorizontal: theme.sp(5),
+    paddingVertical: theme.sp(5),
+  },
+  resultDestRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.sp(3) },
+  resultDestCol: { flex: 1 },
+  resultDest: {
+    fontSize: theme.fontSize.card,
+    fontWeight: theme.weight.semibold as any,
+    color: theme.colors.textWhite,
+    marginTop: theme.sp(1),
+  },
+  resultTag: {
+    paddingHorizontal: theme.sp(3),
+    paddingVertical: theme.sp(1),
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.ui.white12,
+  },
+  resultTagTxt: { fontSize: theme.fontSize.xs, color: theme.colors.textSub },
+  heroRow: { flexDirection: 'row', gap: theme.sp(4), marginTop: theme.sp(5) },
+  heroCell: { flex: 1 },
+  heroNum: {
+    fontSize: theme.fontSize.stat,
+    fontWeight: theme.weight.semibold as any,
+    color: theme.colors.textWhite,
+  },
+  heroUnit: { fontSize: theme.fontSize.sm, color: theme.colors.textSub, marginTop: theme.sp(1) },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: theme.sp(4) },
+  mCell: { width: '33.33%', paddingVertical: theme.sp(3), paddingRight: theme.sp(2) },
+  mLabel: { fontSize: theme.fontSize.sm, color: theme.colors.textSub },
+  mValue: {
+    fontSize: theme.fontSize.card,
+    fontWeight: theme.weight.semibold as any,
+    color: theme.colors.textWhite,
+    marginTop: theme.sp(1),
+  },
+  mUnit: { fontSize: theme.fontSize.xs, color: theme.colors.textSub, marginTop: 1 },
   /* ── 行程地图终屏 ── */
   ghostMap: {
     marginTop: theme.sp(3),
@@ -814,6 +1032,15 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   mapBackTxt: { color: theme.colors.textWhite, fontSize: 24, lineHeight: 26, marginTop: -2 },
+  mapZoom: {
+    paddingHorizontal: theme.sp(3),
+    paddingVertical: theme.sp(1),
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.cardBg,
+    borderWidth: 1,
+    borderColor: theme.colors.ui.white22,
+  },
+  mapZoomTxt: { color: theme.colors.textWhite, fontSize: theme.fontSize.xs },
   mapTitle: {
     marginLeft: 14, color: theme.colors.textWhite,
     fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any,
