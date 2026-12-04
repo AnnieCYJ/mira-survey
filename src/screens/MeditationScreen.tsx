@@ -210,12 +210,13 @@ export default function MeditationScreen() {
           <Text style={styles.subtitle}>小的改变，积累起来也很了不起</Text>
         </Animated.View>
 
-        {/* 倾斜蓝卡：配图与入口随今日任务变化；走路任务点卡面=去真走一趟（不打卡），其余点卡面标记完成 */}
+        {/* 倾斜磨砂玻璃卡（2026-12-04 用户：实色蓝改磨砂透明质感）：照片全幅铺底 +
+            深色半透渐变压住文字侧，照片从玻璃后透出；走路任务点卡面=去真走一趟（不打卡），其余点卡面标记完成 */}
         <View style={[styles.hero, { width: heroW, height: heroH, marginLeft: -(theme.space.screen - 14) }]}>
           <Image source={heroSource} style={styles.heroPhoto} resizeMode="cover" />
           <LinearGradient
-            colors={['#5B9BF8', 'rgba(91,155,248,0.94)', 'rgba(91,155,248,0.34)', 'rgba(91,155,248,0)']}
-            locations={[0.12, 0.36, 0.62, 0.86]}
+            colors={['rgba(13,36,74,0.86)', 'rgba(13,36,74,0.60)', 'rgba(13,36,74,0.24)', 'rgba(13,36,74,0.08)']}
+            locations={[0.12, 0.42, 0.72, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={StyleSheet.absoluteFill}
@@ -237,38 +238,38 @@ export default function MeditationScreen() {
               <Path d="M4 18 10 6" /><Path d="M14 20 20 8" /><Path d="M24 18 30 10" />
             </Svg>
             <Text style={styles.heroTitle} numberOfLines={1}>{task.title}</Text>
-            <View style={styles.heroSubRow} pointerEvents="none">
-              {done ? (
-                <>
-                  <Svg width={17} height={17} viewBox="0 0 24 24">
-                    <Circle cx={12} cy={12} r={10} fill="#FFFFFF" />
-                    <Path d="M7.3 12.3l3.1 3.1 6.3-6.6" fill="none" stroke="#2F6AD8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                  <Text style={styles.heroSub}>已完成</Text>
-                </>
-              ) : (
-                <Text style={styles.heroSub}>今日一件小事</Text>
-              )}
-            </View>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={onHeroExplore}
-              style={styles.heroBtn}
-              accessibilityRole="button"
-              accessibilityLabel={`去看看：${task.title}`}
-            >
-              <Text style={styles.heroBtnTxt}>去看看</Text>
-              <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#2F6AD8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M5 12h13M13 7l5 5-5 5" />
-              </Svg>
-            </TouchableOpacity>
+            <Text style={styles.heroSub}>今日一件小事</Text>
+            {/* ★ 2026-12-04（用户）：没完成 = 「去看看」；完成 = 「已完成」大字、够明显，二者不再同屏 */}
+            {done ? (
+              <View style={styles.heroDonePill} pointerEvents="none">
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Circle cx={12} cy={12} r={10} fill="#1FA36B" />
+                  <Path d="M7.3 12.3l3.1 3.1 6.3-6.6" fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+                <Text style={styles.heroDoneTxt}>已完成</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={onHeroExplore}
+                style={styles.heroBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`去看看：${task.title}`}
+              >
+                <Text style={styles.heroBtnTxt}>去看看</Text>
+                <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#2F6AD8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M5 12h13M13 7l5 5-5 5" />
+                </Svg>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
-        {/* 分类胶囊（下方无横线，紧贴卡片） */}
+        {/* 分类胶囊（下方无横线，紧贴卡片；同轨道一样出血，避免右侧被裁出硬边） */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.railScroll}
           contentContainerStyle={styles.chips}
         >
           <TouchableOpacity
@@ -297,7 +298,16 @@ export default function MeditationScreen() {
           </TouchableOpacity>
         </View>
 
-        <ScrollView ref={railRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+        {/* ★ 2026-12-04 修复（用户：饮食/运动卡右边能看见一条竖线边）：
+            轨道曾被 ScreenContainer 的横向 padding 裁窄，卡片右侧被硬切出一条竖直边。
+            轨道出血到全屏宽，padding 由内容区自己负责，卡片再也不会被裁。 */}
+        <ScrollView
+          ref={railRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.railScroll}
+          contentContainerStyle={styles.rail}
+        >
           {shown.map((t) => (
             <TouchableOpacity
               key={t.key}
@@ -347,20 +357,22 @@ const styles = StyleSheet.create({
     marginTop: theme.sp(1),
   },
 
-  /* 倾斜蓝卡 */
+  /* 倾斜磨砂玻璃卡 */
   hero: {
     marginTop: 48,
     borderRadius: 28,
     overflow: 'hidden',
     transform: [{ rotate: '-5deg' }],
-    shadowColor: '#3A78E0',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    shadowColor: '#0A294F',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.3,
     shadowRadius: 20,
     elevation: 6,
   },
   heroPhoto: {
-    position: 'absolute', top: 0, bottom: 0, right: 0, width: '64%',
+    position: 'absolute', top: 0, bottom: 0, right: 0, width: '100%',
   },
   heroTxt: {
     position: 'absolute', left: 20, top: 18, right: 20, alignItems: 'flex-start',
@@ -376,9 +388,6 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 6,
   },
-  heroSubRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3,
-  },
   heroSub: {
     marginTop: 0,
     fontSize: 13,
@@ -388,6 +397,16 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 5,
   },
+  /* 已完成态：大一号白底绿勾胶囊，替代「去看看」，一眼看清今天做完了 */
+  heroDonePill: {
+    marginTop: 14,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 18, paddingVertical: 11,
+    borderRadius: 999, backgroundColor: '#FFFFFF',
+    shadowColor: '#0A294F', shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.24, shadowRadius: 10, elevation: 3,
+  },
+  heroDoneTxt: { color: '#1FA36B', fontSize: 16, fontWeight: '800' },
   heroBtn: {
     marginTop: 16,
     flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -401,7 +420,7 @@ const styles = StyleSheet.create({
   /* 分类胶囊 */
   chips: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginTop: 48, paddingRight: theme.space.screen,
+    marginTop: 48, paddingLeft: theme.space.screen, paddingRight: theme.space.screen,
   },
   chip: {
     paddingHorizontal: 15, paddingVertical: 8, borderRadius: 999,
@@ -417,9 +436,11 @@ const styles = StyleSheet.create({
   },
   sectionAction: { fontSize: 12.5, fontWeight: '600', color: theme.colors.accentText, paddingVertical: 4 },
 
-  /* 横滑工具卡 */
+  /* 横滑工具卡：负 margin 出血到全屏宽，避免被内容区 padding 裁出竖边 */
+  railScroll: { marginLeft: -theme.space.screen, marginRight: -theme.space.screen },
   rail: {
-    flexDirection: 'row', gap: 12, paddingRight: theme.space.screen, paddingBottom: 6,
+    flexDirection: 'row', gap: 12,
+    paddingLeft: theme.space.screen, paddingRight: theme.space.screen, paddingBottom: 6,
   },
   tool: { width: 158 },
   thumb: {

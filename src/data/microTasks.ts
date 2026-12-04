@@ -49,11 +49,24 @@ export function todayKey(d = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** 今日任务：按日期在池中轮换（同一天恒定，跨天自然换） */
+/** ★ 2026-12-04（用户：晚上看到「醒来先喝一杯水」，时间点不对）：
+ *  任务按时段分池——早上推晨间任务、晚上推睡前任务，不再全天挂一句「醒来」。
+ *  时段内按日期轮换（同一时段恒定，跨天自然换），不打卡、不制造压力。 */
+const TIME_BUCKETS: { from: number; to: number; ids: string[] }[] = [
+  { from: 5, to: 11, ids: ['water1', 'sun5', 'breath6', 'stretch', 'praise'] },        // 早（醒来后）
+  { from: 11, to: 17, ids: ['walk5', 'eyes5', 'eatmind', 'nosound', 'stretch', 'note1'] }, // 午后
+  { from: 17, to: 24, ids: ['phone', 'good1', 'note1', 'nosound', 'breath6', 'praise'] },  // 晚（睡前节奏）
+  { from: 0, to: 5, ids: ['phone', 'good1', 'note1'] },                                 // 深夜按晚算
+];
+
+/** 今日任务：按时段在对应池中按日期轮换 */
 export function todayTask(d = new Date()): MicroTask {
+  const h = d.getHours();
+  const bucket = TIME_BUCKETS.find((b) => h >= b.from && h < b.to) ?? TIME_BUCKETS[2];
   const start = new Date(d.getFullYear(), 0, 0);
   const dayOfYear = Math.floor((d.getTime() - start.getTime()) / 86400000);
-  return POOL[dayOfYear % POOL.length];
+  const pool = bucket.ids.map((id) => POOL.find((p) => p.id === id)!);
+  return pool[dayOfYear % pool.length];
 }
 
 export async function isTodayDone(): Promise<boolean> {

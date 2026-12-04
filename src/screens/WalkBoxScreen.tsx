@@ -1140,8 +1140,10 @@ export default function WalkBoxScreen() {
             <Text style={styles.mapHead}>{resultPhaseRef.current === 'arrived' ? '走到了' : '今天就到这里'} · {revealName ?? revealSub ?? '目的地'}</Text>
             <Text style={styles.mapSub}>出发 → 目的地，下面是你实际走过的路。</Text>
             {/* ★ 2026-12-04：底图改瓦片后，这行只在「瓦片也拿不到」时才出现。
-                原来按静态图 staticMapUrl 判断 → 瓦片已出图却仍显示「主底图暂不可用」（真机实锤）。 */}
-            {!hasMapKey && !staticMapUrl ? (
+                原来按静态图 staticMapUrl 判断 → 瓦片已出图却仍显示「主底图暂不可用」（真机实锤）。
+                ★ v226 修复（验收发现）：免 key 化后 hasMapKey 恒 false，旧条件 !hasMapKey && !staticMapUrl
+                  恒成立 → 瓦片正常出图也永远挂这行残留文案。改成只认 tileFailed（瓦片真挂才显示）。 */}
+            {tileFailed && !staticMapUrl ? (
               <Text style={styles.mapSub}>底图暂不可用 · 显示示意路线，仍可看到起终点与走过的路</Text>
             ) : null}
             <View style={styles.statRow}>
