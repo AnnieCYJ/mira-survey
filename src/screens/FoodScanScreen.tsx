@@ -15,7 +15,11 @@ import { mm } from '../theme/mindmate';
 import Card from '../components/Card';
 import Icon from '../components/Icon';
 import MiraTag from '../components/MiraTag';
-import { ArcGauge } from '../components/ArcGauge';
+import ProgressRing from '../components/ProgressRing';
+import { TickGauge } from '../components/FoodGauges';
+import BottomSheetOverlay from '../components/BottomSheetOverlay';
+import FoodLibraryView from '../components/FoodLibraryView';
+import MealDetailView from '../components/MealDetailView';
 import DateAnchorPicker from '../components/DateAnchorPicker';
 import {
   recognizeMeal, getLastRecognizeFailure, loadFoodLogs, saveFoodLog, deleteFoodLog,
@@ -170,7 +174,20 @@ export default function FoodScanScreen() {
   const [portionIdx, setPortionIdx] = useState(1);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [logs, setLogs] = useState<FoodLog[]>([]);
-  const [mode, setMode] = useState<'home' | 'detail'>('home');
+  /** ★ 2026-12-04（饮食改版）：home 记录 / detail 拍照落地 / library 食物库 / meal 餐次详情 */
+  const [mode, setMode] = useState<'home' | 'detail' | 'library' | 'meal'>('home');
+  /** 餐次详情当前选中的一餐（mode==='meal' 时渲染 MealDetailView） */
+  const [selLog, setSelLog] = useState<FoodLog | null>(null);
+  /* ★ 2026-12-04（饮食改版，D-03）：detail/library/meal 子页按系统返回 = 回记录页，不退出模块 */
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (modeRef.current !== 'home') { setMode('home'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, []);
   /** ★ 本轮：拍照识别成功后弹出「餐食分析卡」（Modal），而非切到整页 detail */
   const [mealModal, setMealModal] = useState(false);
   /** 今日记录页选中的日期（YYYY-MM-DD，可左右切最近 14 天） */
@@ -318,6 +335,23 @@ export default function FoodScanScreen() {
     });
     return total;
   }, [photoUri, todayKey]);
+
+  /* ★ 2026-12-04（饮食改版）：食物库点格 / 抽签抽中 → 一键记一餐（标准份量，走 saveMeal 入库 + 反馈）。
+   *  缺热量（待补充）的条目 kcal=0：照实记 0 会在汇总里被当没吃 → 改为不落库，提示先拍一餐或手填。 */
+  const recordQuickFood = useCallback((f: { name: string; emoji: string; kcal: number; portion: string; protein: number; carbs: number; fat: number }) => {
+    if (f.kcal <= 0) {
+      // 留在食物库（用户可能还想继续挑），只提示这条缺数据
+      fb.show({ title: '这条还缺热量', subtitle: '先拍一餐或到分析卡里手填克数，再记入今日', autoCloseMs: 3000 });
+      return;
+    }
+    const item: MealItem = { name: `${f.emoji} ${f.name}`, portion: f.portion, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat };
+    void (async () => {
+      const total = await saveMeal([item], 'manual');
+      setSelDate(todayKey);
+      setMode('home');
+      fb.show({ title: '记下这一餐', subtitle: `${total ?? f.kcal} 千卡 · 吃进肚子的，身体都记得`, autoCloseMs: 3000 });
+    })();
+  }, [saveMeal, todayKey]);
 
   /* ★ 2026-12-01：识别 + 分流（从 pickImage 拆出，供全屏预览 ✓ 之后调用）。
    *  ★ v3（用户）：识别成功 → 先弹「这一餐分析」卡展示结果（不入库）——卡内可手动修改
@@ -531,12 +565,18 @@ export default function FoodScanScreen() {
         <View style={styles.header}>
           {/* ★ 2026-11-14：去掉页面内重复的「返回」圆钮后，顶部返回在拍照态先回记录页，
               不再一点就直接退出整个饮食模块。 */}
-          <TouchableOpacity activeOpacity={0.7} style={styles.back} onPress={() => (mode === 'detail' ? setMode('home') : navigation.goBack())}>
+          {/* ★ 2026-12-04（饮食改版）：home→退出模块；detail/library/meal→回记录页（library 额外清抽签态） */}
+          <TouchableOpacity activeOpacity={0.7} style={styles.back} onPress={() => (mode === 'home' ? navigation.goBack() : setMode('home'))}>
             <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
           </TouchableOpacity>
           <View style={styles.headText}>
-            <Text style={styles.title}>{mode === 'home' ? '饮食记录' : '拍照识别'}</Text>
-            <Text style={styles.subtitle}>{mode === 'home' ? '拍照记一餐 · 看懂今天的热量' : '对准食物 · 自动识别'}</Text>
+            <Text style={styles.title}>{mode === 'home' ? '饮食记录' : mode === 'detail' ? '拍照识别' : mode === 'library' ? '食物库' : '餐次详情'}</Text>
+            <Text style={styles.subtitle}>
+              {mode === 'home' ? '拍照记一餐 · 看懂今天的热量'
+                : mode === 'detail' ? '对准食物 · 自动识别'
+                : mode === 'library' ? `${dayLogs.length > 0 ? '常吃排前 · ' : ''}想吃就抽一张`
+                : '这一餐的明细与营养'}
+            </Text>
           </View>
         </View>
 
@@ -572,19 +612,14 @@ export default function FoodScanScreen() {
                   {(['protein', 'carbs', 'fat'] as const).map((k) => {
                     const goal = k === 'protein' ? target.proteinG : k === 'carbs' ? target.carbsG : target.fatG;
                     const got = dayMacros[k];
-                    const pct = goal > 0 ? Math.min(100, Math.round((got / goal) * 100)) : 0;
                     const c = MACRO_COLOR[k];
                     /* ★ 本轮（用户）：浅 tint 实底 → cardBg 磨砂玻璃（对齐首页/运动页），白字 mmLabelText/mmVal 在磨砂底上可读，彩色仅留 c.fg 圆点/进度条 */
                     return (
                       <View key={k} style={[hs.mm, { backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder }]}>
-                        <View style={hs.mmLabel}>
-                          <View style={[hs.mmDot, { backgroundColor: c.fg }]} />
-                          <Text style={hs.mmLabelText}>{c.label}</Text>
-                        </View>
+                        {/* ★ 2026-12-04（饮食改版）：进度条 → 独立小圆环（ProgressRing，占比 = 已吃/目标） */}
+                        <ProgressRing progress={goal > 0 ? Math.min(1, got / goal) : 0} size={theme.sp(8.5)} stroke={theme.sp(1)} color={c.fg} track="rgba(255,255,255,0.14)" />
                         <Text style={hs.mmVal}>{Math.round(got)}<Text style={hs.mmUnit}> g</Text></Text>
-                        <View style={hs.mmBar}>
-                          <View style={[hs.mmBarFill, { width: `${pct}%`, backgroundColor: c.fg }]} />
-                        </View>
+                        <Text style={hs.mmGoal}>{c.label} / {goal}g</Text>
                       </View>
                     );
                   })}
@@ -651,7 +686,15 @@ export default function FoodScanScreen() {
               {dayLogs.length > 0 ? (
                 <Card style={[hs.card, { borderRadius: mm.radius.card }]}>
                   <Text style={hs.mealTitle}>{dayCardTitle(selDate)}</Text>
-                  {dayLogs.map((l, i) => <MealRow key={l.id} log={l} index={i} onDelete={(id) => setLogs(deleteFoodLog(id))} />)}
+                  {dayLogs.map((l, i) => (
+                    <MealRow
+                      key={l.id}
+                      log={l}
+                      index={i}
+                      onDelete={(id) => setLogs(deleteFoodLog(id))}
+                      onPress={() => { setSelLog(l); setMode('meal'); }}
+                    />
+                  ))}
                 </Card>
               ) : recap ? (
                 // ★ 2026-11-15（上线测试 FOOD-SRC）：回顾·日卡来自 selfReportLog，
@@ -694,6 +737,16 @@ export default function FoodScanScreen() {
                 >
                   <Text style={hs.sciPillText}>科普</Text>
                 </TouchableOpacity>
+                {/* ★ 2026-12-04（饮食改版）：食物库入口（搜索常吃 + 分类 + 抽签「吃什么」） */}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={hs.sciPill}
+                  onPress={() => setMode('library')}
+                  accessibilityRole="button"
+                  accessibilityLabel="打开食物库"
+                >
+                  <Text style={hs.sciPillText}>食物库</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   activeOpacity={0.7}
                   style={{ flex: 1 }}
@@ -712,6 +765,17 @@ export default function FoodScanScreen() {
               </View>
             </View>
           </View>
+        ) : mode === 'library' ? (
+          /* ★ 2026-12-04（饮食改版）：食物库（搜索 + 分类 + 网格 + 抽签） */
+          <FoodLibraryView logs={logs} onRecord={recordQuickFood} onClose={() => setMode('home')} />
+        ) : mode === 'meal' && selLog ? (
+          /* ★ 2026-12-04（饮食改版）：餐次详情（大图 + 成分拆解，只读 + 删除） */
+          <MealDetailView
+            log={selLog}
+            target={{ kcal: target.kcal, proteinG: target.proteinG, carbsG: target.carbsG, fatG: target.fatG }}
+            onBack={() => setMode('home')}
+            onDelete={(id) => { setLogs(deleteFoodLog(id)); setSelLog(null); setMode('home'); }}
+          />
         ) : (
           <>
             {/* 拍照落地页（★ 2026-11-14：移除与顶部重复的灰色「返回」圆钮） */}
@@ -983,40 +1047,6 @@ function ScanOverlay({ visible }: { visible: boolean }) {
   );
 }
 
-/** ★ 2026-11-29（v167）：底部弹层容器 —— 页内 absoluteFill（盖满整屏含导航条 inset），
- *  背景遮罩 200ms 淡入 + 面板 320ms 从屏幕底 translateY 上滑（真正的 bottom-sheet 层次，
- *  替换 Modal animationType="slide" 的「整块 mask 一起平移」体感）。返回键关闭。
- *  挂载点在根 fragment（styles.page 外），与 v163 呼吸页 FullOverlay 同款纪律。 */
-function BottomSheetOverlay({ children, onRequestClose }: { children: React.ReactNode; onRequestClose: () => void }) {
-  const fade = useRef(new Animated.Value(0)).current;
-  const rise = useRef(new Animated.Value(1)).current;
-  const winH = useRef(Dimensions.get('window').height).current;
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }),
-      Animated.timing(rise, { toValue: 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start();
-  }, [fade, rise]);
-  const closeRef = useRef(onRequestClose);
-  closeRef.current = onRequestClose;
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeRef.current(); return true; });
-    return () => sub.remove();
-  }, []);
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {/* ★ box-none：容器自身不做触摸目标，顶部暗区点击才落到底部背景关闭层。
-          实测（v167 真机）不加这属性时，上滑层的透明区域会拦住背景点击 → 点暗区没反应。 */}
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.ui.scrim, opacity: fade }]}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onRequestClose} accessibilityLabel="关闭餐食分析" />
-      </Animated.View>
-      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', transform: [{ translateY: Animated.multiply(rise, winH) }] }]}>
-        {children}
-      </Animated.View>
-    </View>
-  );
-}
-
 /** 卡路里弧（★ 2026-10-11 改：整圈圆环 → 宽扁大弧，样式对齐身体年龄）：弧 = 已摄入/目标，轨道 emptyFill。
  *  内容不变：中央仍是「kcal / target kcal」。
  *  ★ 2026-12-01（用户：目标要可改）：目标数字可点，弹编辑卡。 */
@@ -1033,7 +1063,7 @@ function CalorieRing({ kcal, pct, targetKcal, onEditTarget }: {
     setEditing(false);
   };
   return (
-    <ArcGauge pct={pct} color={mm.colors.honeyCore}>
+    <TickGauge pct={pct} color={mm.colors.honeyCore}>
       <View style={{ alignItems: 'center' }}>
         <View style={mc.kcalRow}>
           <Text style={mc.ringKcal}>{kcal.toLocaleString('en-US')}</Text>
@@ -1068,7 +1098,7 @@ function CalorieRing({ kcal, pct, targetKcal, onEditTarget }: {
           <Text style={mc.ringTarget}>/ {targetKcal} kcal</Text>
         )}
       </View>
-    </ArcGauge>
+    </TickGauge>
   );
 }
 
@@ -1111,14 +1141,15 @@ function MineralChips({ items }: { items: MealItem[] }) {
   );
 }
 
-/** 餐次行（SPEC §3.5）：tint 色 emoji 格 + 餐名 · 首菜 + 右侧 kcal + 删除 */
+/** 餐次行（SPEC §3.5）：tint 色 emoji 格 + 餐名 · 首菜 + 右侧 kcal + 删除
+ *  ★ 2026-12-04（饮食改版）：整行可点 → 餐次详情（大图 + 成分拆解），右侧加 chevron */
 const MEAL_TILE_BG = [mm.colors.honeyTint, mm.colors.limeTint, mm.colors.skyTint];
 /** 菜名开头的 emoji（识别/手动菜名都带前缀图标） */
 function leadingEmoji(name: string): string {
   const m = name.match(/^([^\u4e00-\u9fa5A-Za-z0-9·]+)/);
   return m ? m[1] : '🍽';
 }
-function MealRow({ log, onDelete, index }: { log: FoodLog; onDelete: (id: string) => void; index: number }) {
+function MealRow({ log, onDelete, index, onPress }: { log: FoodLog; onDelete: (id: string) => void; index: number; onPress?: () => void }) {
   const first = log.items[0] ? stripEmoji(log.items[0].name).slice(0, 8) : '记录';
   const emoji = log.items[0] ? leadingEmoji(log.items[0].name) : '🍽';
   // 当餐三大营养素（克）与热量占比
@@ -1132,7 +1163,14 @@ function MealRow({ log, onDelete, index }: { log: FoodLog; onDelete: (id: string
   const els = analyzeElements(log.items);
   const elOn = (k: ElementKey) => Boolean(els.find((e) => e.key === k)?.present);
   return (
-    <View style={mr.row}>
+    <TouchableOpacity
+      style={mr.row}
+      activeOpacity={onPress ? 0.75 : 1}
+      disabled={!onPress}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `查看${mealNameOf(log.ts)}详情，${log.totalKcal} 千卡` : undefined}
+    >
       <View style={mr.top}>
         {log.photoUri ? (
           <Image source={{ uri: log.photoUri }} style={mr.tilePhoto} resizeMode="cover" />
@@ -1145,6 +1183,7 @@ function MealRow({ log, onDelete, index }: { log: FoodLog; onDelete: (id: string
           <Text style={mr.name} numberOfLines={1}>{mealNameOf(log.ts)} · {first}</Text>
           <Text style={mr.kcal}>{log.totalKcal} kcal</Text>
         </View>
+        {onPress ? <Icon name="chevronRight" size={16} color={theme.colors.textSub} /> : null}
         <TouchableOpacity onPress={() => onDelete(log.id)} hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
           <Icon name="close" size={15} color={theme.colors.textSub} />
         </TouchableOpacity>
@@ -1177,7 +1216,7 @@ function MealRow({ log, onDelete, index }: { log: FoodLog; onDelete: (id: string
           );
         })}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -1881,8 +1920,9 @@ const hs = StyleSheet.create({
   mmacros: {
     flexDirection: 'row', gap: theme.sp(2), marginTop: theme.sp(6),
   },
-  /* macro 三格：surface-2 底（inline 设置），值 18/600 + 单位（SPEC §3.3） */
-  mm: { flex: 1, minWidth: 0, borderRadius: theme.sp(3), paddingHorizontal: theme.sp(2), paddingVertical: theme.sp(2.25) },
+  /* macro 三格：surface-2 底（inline 设置），★ 2026-12-04 改版：小圆环居上 + 值 + 目标行 */
+  mm: { flex: 1, minWidth: 0, borderRadius: theme.sp(3), paddingHorizontal: theme.sp(2), paddingVertical: theme.sp(2.25), alignItems: 'center' },
+  mmGoal: { fontSize: theme.fontSize.tiny, color: mm.colors.inkFaint, marginTop: theme.sp(0.75) },
   mmLabel: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.25) },
   mmDot: { width: theme.sp(2), height: theme.sp(2), borderRadius: theme.sp(0.75) },
   mmLabelText: { fontSize: theme.fontSize.micro, fontWeight: '700' as never, color: mm.colors.inkSoft },
