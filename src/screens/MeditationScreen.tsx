@@ -357,12 +357,11 @@ const styles = StyleSheet.create({
     marginTop: theme.sp(1),
   },
 
-  /* 倾斜磨砂玻璃卡 */
+  /* 磨砂玻璃卡（2026-12-05：按用户要求放正，不再倾斜） */
   hero: {
     marginTop: 48,
     borderRadius: 28,
     overflow: 'hidden',
-    transform: [{ rotate: '-5deg' }],
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.22)',
     shadowColor: '#0A294F',

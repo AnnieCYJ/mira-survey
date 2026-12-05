@@ -4,11 +4,16 @@
  * 结构照竞品 mellows 的 Spatial Mix：整页以大圆形声场为主，圆下方一行播放控制，
  * 底部一排工具条；没有音轨列表。点圆上任意一颗音 → 弹出「换一段声音」面板从已有音里挑。
  *
+ * ★ 2026-12-05 用户定稿语义：不是多轨同时响，而是「轮流放」——
+ *   选几段声音参与，扇形/光指到哪段，哪段在响；每段轮一段时间再换下一段：
+ *   设了定时 N 分钟 → 按段数均分（30 分 ÷ 3 段 = 每段 10 分）；没定时 → 每段 10 分钟。
+ *   所以「扇形指向 = 高亮节点 = 正在响的那段」三者恒同步，天然不会错位。
+ *
  * 纪律：
  *  - 只用 App 已有音频（tracks.ts 的循环音 + drone_pad 作氛围音），不新增素材。
- *  - 只放搭得来的声音：白/粉/棕三种噪声不同时开、引导语音不进混音（叠了听不清）。
+ *  - 轮流放后不再有「白/粉/棕不能同时开」的约束，音单 5 段都可参与。
  *  - 定时到点渐停（用户「助眠定时」需求），不写「睡得更好」这类因果/评分口径。
- *  - 多音轨各自音量，expo-av 每个 Audio.Sound 独立实例。
+ *  - 同一时刻只有一个 Audio.Sound 实例在响，切换 = 停旧起新。
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -84,21 +89,25 @@ export default function SoundMixScreen({ navigation }: any) {
     return { slot, deg };
   }, []);
 
-  /* ★ 焦点自动流转：播放中每 4.5 秒沿圆周顺时针前进一格。
-   *  只做一次 setState（纯 updater），不再有独立动画/ref 造成不同步。 */
+  /* ★ 轮放切换（2026-12-05 用户定稿）：每段轮「一段时间」再换下一段，不频繁换。
+   *  设了定时 N 分钟 → N*60 秒按段数均分（30 分 ÷ 3 段 = 每段 10 分）；
+   *  没设定时 → 每段固定 10 分钟。扇形/高亮/正在放跟着一起切。 */
   useEffect(() => {
     if (!playing || pickerSlot !== null || active.length < 2) return;
     const validSlots = SPIN_ORDER.filter(s => s < active.length);
     if (validSlots.length < 2) return;
+    const segSec = timerMin > 0
+      ? Math.max(30, Math.round((timerMin * 60) / active.length))
+      : 600; // 无定时：每段 10 分钟
     const t = setInterval(() => {
       setFocus(prev => {
         const idx = Math.max(0, validSlots.indexOf(prev.slot));
         const next = validSlots[(idx + 1) % validSlots.length];
         return toFocus(next)(prev);
       });
-    }, 4500);
+    }, segSec * 1000);
     return () => clearInterval(t);
-  }, [playing, pickerSlot, active.length, toFocus]);
+  }, [playing, pickerSlot, active.length, timerMin, toFocus]);
 
   // 点节点换音时扇形也转过去指它
   const onNodePress = useCallback((i: number) => {
@@ -106,78 +115,67 @@ export default function SoundMixScreen({ navigation }: any) {
     setPickerSlot(i);
   }, [toFocus]);
 
-  const soundsRef = useRef<Record<string, Audio.Sound>>({});
+  const curRef = useRef<Audio.Sound | null>(null); // 正在响的只有这一段
   const playingRef = useRef(false);
   const volumesRef = useRef<Record<string, number>>(
     Object.fromEntries(SOURCES.map(s => [s.id, s.volume])),
   );
+  // 定时渐弱系数（最后 30 秒从 1 降到 0）；新起的一段也按它起音，渐弱才不会被轮播打断跳回满音量
+  const fadeVolRef = useRef(1);
 
-  /* ── 音频：按 active 启停，各自音量 ── */
-  const stopAll = useCallback(async () => {
-    const all = soundsRef.current;
-    soundsRef.current = {};
-    await Promise.all(Object.values(all).map(s =>
-      s.stopAsync().catch(() => {}).then(() => s.unloadAsync().catch(() => {})),
-    ));
-  }, []);
-
-  const startAll = useCallback(async () => {
-    await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: true });
-    const created: Record<string, Audio.Sound> = {};
-    for (const id of active) {
-      const src = SOURCES.find(s => s.id === id);
-      if (!src) continue;
+  /* ── 音频真相：正在响的 = 焦点那段。playing / 焦点 / 音单任一变化都走这里，
+   *    停旧起新；暂停/离开时只停不放。卸载清理也在这里，离开页面不残留。 ── */
+  const activeKey = active.join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const stopCur = async () => {
+      const s = curRef.current;
+      curRef.current = null;
+      if (s) {
+        await s.stopAsync().catch(() => {});
+        await s.unloadAsync().catch(() => {});
+      }
+    };
+    void (async () => {
+      await stopCur();
+      if (cancelled || !playing) return;
+      const id = active[focus.slot];
+      const src = SOURCES.find(x => x.id === id);
+      if (!src) return;
       try {
+        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: true });
         const { sound } = await Audio.Sound.createAsync(src.uri, {
           isLooping: true,
-          volume: volumesRef.current[id],
+          volume: volumesRef.current[id] * fadeVolRef.current,
           shouldPlay: true,
         });
-        created[id] = sound;
+        if (cancelled) { void sound.unloadAsync().catch(() => {}); return; }
+        curRef.current = sound;
       } catch (e) {
-        console.log('[SOUNDMIX] load failed', id, String(e));
+        console.log('[SOUNDMIX] play failed', focus.slot, id, String(e));
       }
-    }
-    soundsRef.current = created;
-  }, [active]);
+    })();
+    return () => { cancelled = true; void stopCur(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, focus.slot, activeKey]);
 
-  const togglePlay = useCallback(async () => {
-    if (playingRef.current) {
-      playingRef.current = false;
-      setPlaying(false);
-      await stopAll();
-    } else {
-      if (active.length === 0) return;
-      playingRef.current = true;
-      setPlaying(true);
-      await startAll();
-    }
-  }, [active, startAll, stopAll]);
+  const togglePlay = useCallback(() => {
+    if (active.length === 0) return;
+    const next = !playingRef.current;
+    playingRef.current = next;
+    fadeVolRef.current = 1; // 新一轮播放从满音量起
+    setPlaying(next);
+  }, [active.length]);
 
-  /* 换音：替换某个圆位置的音；若正在播放，停旧启新 */
-  const pickSource = useCallback(async (slot: number, id: string) => {
-    const oldId = active[slot];
-    const next = [...active];
-    next[slot] = id;
-    setActive(next);
+  /* 换音：替换某个圆位置的音。若换的是正在响的那颗，音频 effect 会随音单变化自动停旧起新。 */
+  const pickSource = useCallback((slot: number, id: string) => {
+    setActive(prev => {
+      const next = [...prev];
+      next[slot] = id;
+      return next;
+    });
     setPickerSlot(null);
-    if (playingRef.current) {
-      if (oldId && soundsRef.current[oldId]) {
-        await soundsRef.current[oldId].stopAsync().catch(() => {});
-        await soundsRef.current[oldId].unloadAsync().catch(() => {});
-        delete soundsRef.current[oldId];
-      }
-      const src = SOURCES.find(s => s.id === id);
-      if (src && !soundsRef.current[id]) {
-        try {
-          const { sound } = await Audio.Sound.createAsync(src.uri, {
-            isLooping: true, volume: volumesRef.current[id], shouldPlay: true,
-          });
-          soundsRef.current[id] = sound;
-        } catch (e) { console.log('[SOUNDMIX] swap failed', String(e)); }
-      }
-    }
-  }, [active]);
+  }, []);
 
   /* 定时：到点渐停（每 5 秒降一档音量，最后停） */
   useEffect(() => {
@@ -192,33 +190,31 @@ export default function SoundMixScreen({ navigation }: any) {
         const nr = r - 1;
         if (nr <= 0) {
           void (async () => {
-            // 渐停：10 秒内把每段音量逐步降到 0
+            // 渐停：10 秒内把音量逐步降到 0（只有当前一段在响）
             for (let step = 1; step <= 5; step++) {
-              await Promise.all(Object.values(soundsRef.current).map(s =>
-                s.setVolumeAsync(Math.max(0, 1 - step / 5)).catch(() => {}),
-              ));
+              fadeVolRef.current = Math.max(0, 1 - step / 5);
+              const cur = curRef.current;
+              if (cur) await cur.setVolumeAsync(fadeVolRef.current).catch(() => {});
               await new Promise(res => setTimeout(res, 2000));
             }
             playingRef.current = false;
             setPlaying(false);
-            await stopAll();
             setTimerMin(0);
+            fadeVolRef.current = 1;
           })();
           return 0;
         }
         // 最后 30 秒开始渐弱
         if (nr <= 30 && nr % 5 === 0) {
           const fade = nr / 30;
-          Object.values(soundsRef.current).forEach(s => s.setVolumeAsync(fade).catch(() => {}));
+          fadeVolRef.current = fade;
+          curRef.current?.setVolumeAsync(fade).catch(() => {});
         }
         return nr;
       });
     }, 1000);
     return () => clearInterval(t);
-  }, [remaining, playing, stopAll]);
-
-  /* 离开页面停止播放，避免后台残留 */
-  useEffect(() => () => { playingRef.current = false; void stopAll(); }, [stopAll]);
+  }, [remaining, playing]);
 
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -240,8 +236,7 @@ export default function SoundMixScreen({ navigation }: any) {
             <Icon name="back" size={theme.fontSize.h2} color="#fff" strokeWidth={2.2} />
           </TouchableOpacity>
           <View style={sm.headText}>
-            <Text style={sm.title}>把几段声音叠在一起</Text>
-            <Text style={sm.sub}>几段一起放，光会自己慢慢转；点圆上的音换一段</Text>
+            <Text style={sm.title}>几段声音轮着放</Text>
           </View>
         </View>
 
@@ -271,8 +266,10 @@ export default function SoundMixScreen({ navigation }: any) {
             );
           })}
         </View>
-        <Text style={sm.hint}>光会自己在几段声音之间慢慢转 · 点圆上的音换一段</Text>
-        <Text style={sm.count}>正在一起放 · {active.length} 段</Text>
+        <Text style={sm.hint}>光指到哪个，哪个在响 · 点圆上的音换一段</Text>
+        <Text style={sm.count}>
+          {playing && slotSources[focusSlot] ? `正在放 · ${slotSources[focusSlot].title}` : `${active.length} 段轮着放`}
+        </Text>
 
         {/* 圆下方：一行极简控制 */}
         <View style={sm.playerBar}>
@@ -318,8 +315,8 @@ export default function SoundMixScreen({ navigation }: any) {
         {/* 音单：5 段可叠声音，开关 + 音量 */}
         {tool === 'list' ? (
           <View style={sm.panel}>
-            <Text style={sm.panelHd}>可叠的声音</Text>
-            <Text style={sm.panelSub}>白 / 粉 / 棕三种噪声不同时开；带引导的冥想不同时放别的</Text>
+            <Text style={sm.panelHd}>参与轮放的声音</Text>
+            <Text style={sm.panelSub}>选中的几段按圆周顺序轮着放，光指到哪个哪个响；不用管搭不搭</Text>
             {SOURCES.map(s => {
               const on = active.includes(s.id);
               return (
@@ -342,7 +339,7 @@ export default function SoundMixScreen({ navigation }: any) {
         {tool === 'timer' ? (
           <View style={sm.panel}>
             <Text style={sm.panelHd}>播多久后停</Text>
-            <Text style={sm.panelSub}>到点音量慢慢变小，然后停；不改变你的入睡时间</Text>
+            <Text style={sm.panelSub}>到点音量慢慢变小，然后停；期间几段声音按段数平均分开轮着放</Text>
             <View style={sm.timerRow}>
               {TIMER_OPTIONS.map(m => (
                 <TouchableOpacity key={m} activeOpacity={0.7}
@@ -366,7 +363,7 @@ export default function SoundMixScreen({ navigation }: any) {
           onPress={() => setPickerSlot(null)} accessibilityRole="button" accessibilityLabel="关闭换音">
           <View style={sm.sheet} onStartShouldSetResponder={() => true}>
             <Text style={sm.sheetHd}>换一段声音</Text>
-            <Text style={sm.sheetSub}>从 App 已有的声音里挑一个，替换这一颗；正在放的打勾</Text>
+            <Text style={sm.sheetSub}>从 App 已有的声音里挑一个，替换这一颗；这一颗现在用的会打勾</Text>
             <View style={sm.sheetGrid}>
               {SOURCES.map(s => {
                 const on = pickerSlot !== null && active[pickerSlot] === s.id;
@@ -400,7 +397,6 @@ const sm = StyleSheet.create({
     backgroundColor: 'rgba(12,38,72,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)' },
   headText: { marginLeft: theme.sp(3) },
   title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold, color: theme.colors.textWhite },
-  sub: { fontSize: theme.fontSize.sm, color: theme.colors.textSub, marginTop: theme.sp(1) },
 
   field: { alignSelf: 'center', borderRadius: 9999, marginTop: theme.sp(4), marginBottom: theme.sp(3),
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',

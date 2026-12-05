@@ -151,15 +151,15 @@ export default function BreathingScreen() {
         onPress: () => setMeditationTrack(t),
       }))} />
 
-      {/* ——— 圆形声场混音入口（2026-12-04）：几段声音叠在一起同时放 ——— */}
-      <SectionHead title="几种声音一起放" right="几段一起放" />
+      {/* ——— 圆形声场混音入口（2026-12-05 定稿语义）：选几段声音，轮流放，光指到哪个哪个响 ——— */}
+      <SectionHead title="几种声音轮着放" right="轮着放" />
       <View style={{ paddingHorizontal: theme.space.screen }}>
         <TouchableOpacity activeOpacity={0.72}
           onPress={() => navigation.navigate('SoundMix')}
           style={styles.mixEntry} accessibilityRole="button" accessibilityLabel="进入圆形声场混音">
           <Image source={require('../assets/meditation/bg_rain_v2.jpg')} style={styles.mixEntryImg} />
           <View style={styles.mixEntryBody}>
-            <Text style={styles.mixEntryTitle}>选几段声音，一起放</Text>
+            <Text style={styles.mixEntryTitle}>选几段声音，轮着放</Text>
             <Text style={styles.mixEntrySub}>点圆上的音随时换 · 可设播多久后停</Text>
           </View>
           <Icon name="arrowRight" size={theme.fontSize.body} color="#fff" strokeWidth={2} />
