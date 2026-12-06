@@ -15,30 +15,25 @@ interface Props {
   size?: number;
   /** 是否在头像外圈加"状态环" + 右上角状态表情（仅给结论，不曝光数据）。默认开。 */
   showStatus?: boolean;
-  /** mono 白玻璃模式：头像全白半透明 + 白描边 + 暗字 + 隐藏彩色状态环/表情（首页用）。 */
+  /** mono 白玻璃模式：头像全白半透明 + 白描边 + 暗字，且不渲染任何状态环/表情/状态点（首页用）。 */
   mono?: boolean;
-  /**
-   * ★ 2026-12-06（方案四）：mono 模式下仍显示右上角「状态点」（有结论才有色：
-   * fair/low 琥珀、good 绿、无结论半透明白），不显 emoji——首页左上角叠圈要
-   * 一眼看出谁需要关心，又不要彩色头像+表情那么热闹。
-   */
-  monoStatusDot?: boolean;
 }
 
-export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showStatus = true, mono = false, monoStatusDot = false }: Props) {
+export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showStatus = true, mono = false }: Props) {
   const members = useFamilyMembers();
   const shown = members.filter((m) => m.bound);
   const overlap = size * 0.36;
   const badgeSize = Math.max(12, size * 0.4);
   // ★ 2026-11-03（用户：首页家人区全部白色）：mono → 隐藏彩色状态环/表情
-  //   ★ 2026-12-06：monoStatusDot 开时保留状态点（仅色点，无 emoji）
-  const showSt = mono ? monoStatusDot : showStatus;
+  //   ★ 2026-12-06（用户：「圆环就白色的磨砂底就行了，不要搞各种颜色」）：
+  //   mono 态一律不渲染状态点——原来的琥珀点已撤。家人是否需要关心由头像
+  //   正下方的白玻璃小句提醒表达，头像环保持安静的白磨砂。
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {shown.map((m, i) => {
         // ★ 2026-11-06：无状态结论时不再取到 undefined 颜色（原来会渲染成无色文字）
-        const toneColor = showSt ? (familyToneColor(m.statusTone) ?? theme.colors.cardBorder) : theme.colors.cardBorder;
+        const toneColor = showStatus ? (familyToneColor(m.statusTone) ?? theme.colors.cardBorder) : theme.colors.cardBorder;
         const avatarBg = mono ? 'rgba(255,255,255,0.18)' : m.avatarColor;
         const avatarBorder = mono ? 'rgba(255,255,255,0.62)' : toneColor;
         const letterColor = mono ? 'rgba(10,30,55,0.92)' : '#fff';
@@ -58,7 +53,7 @@ export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showS
               }}
             >
               <Text style={{ color: letterColor, fontWeight: '600', fontSize: size * 0.42 }}>{m.avatarLetter}</Text>
-              {showSt && !mono && m.statusEmoji ? (
+              {showStatus && !mono && m.statusEmoji ? (
                 <View
                   style={{
                     position: 'absolute', top: -size * 0.12, right: -size * 0.12,
@@ -69,18 +64,6 @@ export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showS
                 >
                   <Text style={{ fontSize: badgeSize * 0.62, lineHeight: badgeSize * 0.66 }}>{m.statusEmoji}</Text>
                 </View>
-              ) : null}
-              {showSt && mono ? (
-                /* ★ 2026-12-06 方案四：mono 态右上角小状态点——fair/low 琥珀、good 绿、
-                    有绑定但无结论半透明白（不给「无数据」错误暗示，只是安静）。 */
-                <View
-                  style={{
-                    position: 'absolute', top: -2, right: -2,
-                    width: size * 0.3, height: size * 0.3, borderRadius: size * 0.15,
-                    backgroundColor: familyToneColor(m.statusTone) ?? 'rgba(255,255,255,0.38)',
-                    borderWidth: 1.5, borderColor: 'rgba(16,49,79,0.9)',
-                  }}
-                />
               ) : null}
             </View>
           </TouchableOpacity>

@@ -941,7 +941,8 @@ export default function CalmWaveHome() {
         locations={[0, 0.42, 0.72, 1]}
       />
 
-      {/* 顶部：★ 2026-12-06 方案四 —— 左 = 家人叠圈（本人+已绑定家人，mono 白玻璃 + 状态点）；
+      {/* 顶部：★ 2026-12-06 方案四 —— 左 = 家人叠圈（本人+已绑定家人，mono 白磨砂，
+          ★ 用户：「圆环就白色的磨砂底就行了，不要搞各种颜色」→ 不再渲染彩色状态点）；
           右 = 设置 icon 原样不动（用户：「账户…只能在左上角…不能影响右边的设置页」）。
           中间「今日状态」标题保持不变。
           点任一头像 → 账户页（家人管理入口）。 */}
@@ -949,7 +950,6 @@ export default function CalmWaveHome() {
         <View style={s.headLeft}>
           <AvatarStack
             mono
-            monoStatusDot
             size={theme.sp(7.5)}
             onSelect={() => navigation.navigate('AccountHub')}
           />
@@ -968,7 +968,8 @@ export default function CalmWaveHome() {
         </TouchableOpacity>
       </View>
 
-      {/* ★ 2026-12-06 方案四：头像叠圈正下方的一小句提醒（琥珀、一行装下）。
+      {/* ★ 2026-12-06 方案四：头像叠圈正下方的一小句提醒（白玻璃、一行装下）。
+          ★ 用户口径：家人需要关心的信号只走这一行白玻璃小句，头像环本身不带颜色。
           只在家人有「状态结论」且为 fair/low 时出现——没信号这行完全不出现，
           首页保持安静（品牌口径：不是每句话都相关、不硬塞）。点整行进账户页。 */}
       {familyReminder ? (

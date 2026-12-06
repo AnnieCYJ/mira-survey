@@ -23,7 +23,13 @@ import type { EmotionFaceMood } from '../components/EmotionFaceIcon';
 import { theme } from '../theme/theme';
 
 /**
- * 家人状态色（good=绿 / fair=黄 / low=红）
+ * 家人状态色（good=App绿 / fair、low=App粉）
+ *
+ * ★ 2026-12-06（用户口径）：App 整体只有固定的几个语义色——「好」是绿色、
+ *   「异常」是粉色，不要黄、也不要额外引入紫色。家人状态色全部收口到
+ *   theme.colors.ui.status 现有 token：good=绿 #9BD37E，fair/low=粉 #F2A3C6
+ *   （fair 与 low 共用粉，程度差异由状态文字本身表达，不再用第三种颜色）。
+ *   首页左上角头像环固定白磨砂，不渲染任何彩色状态点。
  *
  * ★ 2026-11-06：原先 AccountHubScreen / TaTodayRow / AvatarStack / MemberDetailScreen
  *   **各自定义了一份同名 TONE_COLOR**，色值散落 4 处、其中 AvatarStack 一份的
@@ -32,7 +38,7 @@ import { theme } from '../theme/theme';
  */
 export const FAMILY_TONE_COLOR = {
   good: theme.colors.ui.status.good,
-  fair: '#F0C46E',
+  fair: theme.colors.ui.status.danger,
   low: theme.colors.ui.status.danger,
 } as const;
 
