@@ -811,7 +811,16 @@ export default function CalmWaveHome() {
   //   348k 后与档位词底留出 ~15px 呼吸间隙。
   // ★ 2026-11-09（用户：「状态良好下面那段文案可以是三行；放不下的话三张卡片再往下一点挪」）：
   //   348→340（上移约 7dp，与档位词仍留 ~13dp 间隙），把腾出的高度让给第三行文案。
-  const analysisTop = gaugeTop + 340 * k;              // 分析文字（★ 2026-11-03 310→318；★ 2026-11-08 318→348 修复与圆环档位词重叠）
+  const analysisTopBase = gaugeTop + 340 * k;          // 分析文字（★ 2026-11-03 310→318；★ 2026-11-08 318→348 修复与圆环档位词重叠）
+  // ★ 2026-12-06（用户：「首页下面几个卡片被 Tab 挡上了，往上一点」）：
+  //   chip 行改成贴**真实 Tab 顶**定位（见下方 TAB_RESERVE）。这里同步给分析顶一个几何上限——
+  //   有数据时（3 行分析 + 胶囊）整体仍在 Tab 之上，不会被下方卡片行挤回去重新遮住。
+  // ★ 2026-12-06 二次调整（用户：「再往上一点，跟 Tab 太近了」）：呼吸间距 6→24pt，
+  //   卡片整体上移 18pt，与悬浮 Tab 拉开距离。= Tab marginBottom(10) + tabBarHeight(48) + 24pt 呼吸。
+  const TAB_RESERVE = insets.bottom + 10 + 48 + 24;    // = Tab marginBottom + tabBarHeight(48) + 24pt 呼吸间距
+  const CHIP_ROW_SAFE_TOP = height - TAB_RESERVE - CHIP_H;
+  const analysisTop = Math.min(analysisTopBase,
+    CHIP_ROW_SAFE_TOP - 3 * 25 /* 3 行分析 */ - 6 /* ANALYSIS_GAP */ - 54 /* 胶囊 */ - 6 /* CARD_GAP */);
   // ★ 2026-11-09 修复「两行自锁」：旧逻辑把最大高度按贴底卡片行反算，P30(745dp) 只余 ~50dp
   //   → numberOfLines 被钳成 2 行；而 analysisH 来自「已截断文本」的 onTextLayout，只报 2 行，
   //   于是高度永远回不到三行，长文案一直显示「…但…」。现在行数上限只由屏幕几何决定，
@@ -825,8 +834,11 @@ export default function CalmWaveHome() {
   // 因此卡片行取「最靠下的安全位置」= 卡片整体下移，且 tag 文字仍在 tab 之上、不被遮挡。
   const ANALYSIS_GAP = 6;       // 分析文字底 ↔ 胶囊
   const CARD_GAP = 6;           // 胶囊底 ↔ 卡片顶
-  const CARD_BOTTOM_GAP = -4;   // 卡片底相对 tab 名义顶（height-56）：负值 = 允许探入悬浮 tab 区
-  const chipRowBase = height - 56 - CARD_BOTTOM_GAP - CHIP_H;
+  // ★ 2026-12-06（用户：「睡眠恢复那几个卡片被下面 Tab 挡上了，往上一点」）：
+  //   旧模型 `height - 56 - (-4)` 把卡片底压到距屏底 52pt，而 2026-12-02 edge-to-edge 后
+  //   真 Tab 顶 = insets.bottom(≈48) + marginBottom(10) + tabBarHeight(48) ≈ 106pt
+  //   → 卡片下半截插进 Tab 区 ~54pt（真机截图实锤）。改为按真实 tab 顶往上留 6pt 呼吸。
+  const chipRowBase = CHIP_ROW_SAFE_TOP;
   // 固定几何上限（不含 analysisH）→ 不会自锁；短屏自动降到 2 行，P30 稳定 3 行。
   const maxAllowedAnalysisH = Math.max(2 * LINE_H,
     chipRowBase - analysisTop - ANALYSIS_GAP - capsuleH - CARD_GAP - 2);

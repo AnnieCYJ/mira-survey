@@ -42,9 +42,20 @@ function haversine(a: { lat: number; lon: number }, b: { lat: number; lon: numbe
 
 /** 友好目的地品类：散步到这些地方「有地方可待」，而不是荒地/工厂/派出所 */
 const POI_KEYWORDS = ['公园', '便利店', '咖啡', '超市', '书店', '花店', '奶茶', '水果店', '景点', '面包店'];
+/** ★ FB-06：开阔好走的品类（学校/大学/广场）每盒固定搜一个，保证「大路」候选稳定出现 */
+const OPEN_KEYWORDS = ['学校', '大学', '广场', '公园'];
 
 /** 标题里出现这些词的 POI 不适合当散步目的地 */
 const BAD_TITLE_HINTS = ['停车场', '厕所', '垃圾', '充电', '加油站', '入口', '出口', '售票', '施工'];
+
+/**
+ * ★ 2026-12-06 FB-06（用户：「尽量入选最好是那种学校，那种大路，不要搞那种小路」）：
+ *   目的地打分加权 —— 学校/大学/公园/广场这类**开阔、好走**的地方优先，
+ *   巷/弄/村/小径/步行街支线这类**窄路**降权。
+ *   只影响「同等距离下挑哪个」，不改变距离带过滤（档位仍是硬约束）。
+ */
+const GOOD_TITLE_HINTS = ['学校', '大学', '中学', '小学', '学院', '公园', '广场', '操场', '体育场', '图书馆', '博物馆', '中心'];
+const NARROW_TITLE_HINTS = ['巷', '弄', '村', '小径', '后街', '支路', '步行街'];
 
 /** 每次开盒最多在线搜索次数（缓存命中不计入）。1 次失败再换 1 个关键词。 */
 const MAX_ONLINE_TRIES = 2;
@@ -95,12 +106,16 @@ function pickBest(
     if (BAD_TITLE_HINTS.some((b) => title.includes(b))) continue;
     const d = haversine(origin, { lat, lon });
     if (d < minM || d > maxM) continue;
-    // 越接近目标档位越好；同级时先到先得
-    const score = Math.abs(d - targetM);
+    // 越接近目标档位越好；★ FB-06：同距离下「学校/公园/大路」优先、窄路降权
+    //   权重换算成米：好地方 +150m 容忍（等价于距离更贴近目标），窄路 -250m（等价于更偏离）
+    const goodBonus = GOOD_TITLE_HINTS.some((h) => title.includes(h)) ? 150 : 0;
+    const narrowPenalty = NARROW_TITLE_HINTS.some((h) => title.includes(h)) ? 250 : 0;
+    const addrText: string = p?.address ? String(p.address) : '';
+    const goodInAddr = GOOD_TITLE_HINTS.some((h) => addrText.includes(h)) ? 60 : 0;
+    const score = Math.abs(d - targetM) - goodBonus - goodInAddr + narrowPenalty;
     if (score < bestScore) {
       bestScore = score;
-      const addr: string = p?.address ? String(p.address) : '';
-      best = { lat, lon, name: title, address: addr || undefined };
+      best = { lat, lon, name: title, address: addrText || undefined };
     }
   }
   return best;
@@ -123,7 +138,10 @@ export async function fetchNearbyPoi(
   const minM = Math.max(200, targetM * 0.45);
   const maxM = targetM * 2.2;
   const offset = Math.floor(Math.random() * POI_KEYWORDS.length);
-  const keywords = [0, 1, 2].map((i) => POI_KEYWORDS[(offset + i) % POI_KEYWORDS.length]);
+  // ★ FB-06：第 1 个关键词固定取开阔品类（学校/大学/广场/公园），其余 2 个随机轮转
+  const openKw = OPEN_KEYWORDS[Math.floor(Math.random() * OPEN_KEYWORDS.length)];
+  const keywords = [openKw, POI_KEYWORDS[offset % POI_KEYWORDS.length], POI_KEYWORDS[(offset + 1) % POI_KEYWORDS.length]]
+    .filter((k, i, arr) => arr.indexOf(k) === i); // 去重（openKw 可能撞上「公园」）
 
   // ① 本地二级缓存：命中就直接挑，零网络
   const pools: any[][] = [];

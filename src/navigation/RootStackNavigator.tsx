@@ -32,6 +32,7 @@ import EmotionLogScreen from '../screens/EmotionLogScreen';
 import ToolTopicScreen from '../screens/ToolTopicScreen';
 import LearnReadScreen from '../screens/LearnReadScreen';
 import WalkBoxScreen from '../screens/WalkBoxScreen'; // 运动盲盒（2026-12-01，Dokoka 玩法）
+import WalkCheckInCalendarScreen from '../screens/WalkCheckInCalendarScreen'; // 打卡日历（2026-12-06）
 import {
   EmotionInterveneHome,
 } from '../screens/EmotionInterveneScreen';
@@ -83,6 +84,7 @@ export type RootStackParamList = {
   ToolTopic: { topic: 'glow' | 'sport' | 'learn' | 'nutrition' | 'sportArticles' };
   LearnRead: { articleId: string; collection?: 'learn' | 'glow' | 'emotion' | 'sport' | 'nutrition' };
   WalkBox: undefined;
+  WalkCheckInCalendar: undefined;
   VoiceChat: { question: string };
   QuickCheckHistory: undefined;
   QuickCheckDetail: { recordId: string };
@@ -216,6 +218,12 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="WalkBox"
         component={WalkBoxScreen}
+        options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
+      />
+      {/* 打卡日历：月历 + 每天到访的地点/照片/笔记（2026-12-06） */}
+      <Stack.Screen
+        name="WalkCheckInCalendar"
+        component={WalkCheckInCalendarScreen}
         options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
       />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }} />

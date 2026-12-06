@@ -52,6 +52,13 @@ import { sportVisualOf } from '../lib/sportVisual';
 import { useHealthStoreVersion } from '../hooks/useHealthStore';
 // ★ 2026-12-02（用户：出去运动了首页没感知）：步行会话活跃时圆环下叙事换「正在运动中」
 import { isWalkSessionLive, subscribeWalkSession } from '../data/walkSessionStore';
+// ★ 2026-12-06 FB-09：自报后首页确认（只说「已记下」，不评分、不做认知反馈）
+import { ensureSelfReportsLoaded, getSelfReportsForDaySync, onSelfReport } from '../data/selfReportLog';
+// ★ 2026-12-06 FB-09：首页「刚走完的一程」小卡（WalkBoxScreen 结算时写入）
+import {
+  ensureWalkLastResultLoaded, getWalkLastResultSync, subscribeWalkLastResult,
+  type WalkLastResult,
+} from '../data/walkLastResultStore';
 
 /** 「今日日历」取的 AI 聊天记录（MemoryStore 单例，避免每次渲染重建） */
 const memoryStore = new MemoryStore();
@@ -636,6 +643,44 @@ export default function TodayScreen() {
     const t = setInterval(() => setWalkingLive(isWalkSessionLive()), 10_000);
     return () => { unsub(); clearInterval(t); };
   }, []);
+
+  // ★ 2026-12-06 FB-09：最近一次步行结果（刚走完的一程）——只展示**今天**的，隔天不占位
+  const [walkLast, setWalkLast] = useState<WalkLastResult | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const sync = () => {
+      if (!alive) return;
+      const r = getWalkLastResultSync();
+      const localKey = (ts: number) => {
+        const d = new Date(ts);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+      // 只展示今天走完的一程；隔天不占位（历史在「回顾」看）
+      const fresh = r && localKey(r.atMs) === localKey(Date.now());
+      setWalkLast(fresh ? r : null);
+    };
+    void ensureWalkLastResultLoaded().then(sync);
+    const unsub = subscribeWalkLastResult(sync);
+    const t = setInterval(sync, 60_000);
+    return () => { alive = false; unsub(); clearInterval(t); };
+  }, []);
+  // ★ 2026-12-06 FB-09b：最近 20 分钟内的自报 → narrative 给一句「已记下」确认
+  const [recentReportTitle, setRecentReportTitle] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const sync = () => {
+      if (!alive) return;
+      const list = getSelfReportsForDaySync(dayKey(Date.now()));
+      const latest = list[list.length - 1];
+      const fresh = latest && Date.now() - (latest.createdAt ?? 0) < 20 * 60 * 1000;
+      setRecentReportTitle(fresh ? (latest.title || '你记下的内容') : null);
+    };
+    void ensureSelfReportsLoaded().then(sync);
+    const unsub = onSelfReport(sync);
+    const t = setInterval(sync, 30_000);
+    return () => { alive = false; unsub(); clearInterval(t); };
+  }, []);
+
   const [aiNarr, setAiNarr] = useState<string | null>(null);
   const narrSeqRef = useRef(0);
   useEffect(() => {
@@ -678,7 +723,9 @@ export default function TodayScreen() {
     ? '暂无数据，请佩戴戒指。约半小时会更新最新数据。'
     : walkingLive
       ? '正在运动中。走路带来的状态变化，结束后会更新到今天的分析里。'
-      : aiNarr ?? (scene
+      : recentReportTitle
+        ? `${recentReportTitle}已记下，今天的分析里能看到。`
+        : aiNarr ?? (scene
       ? scene.explain
       : causeNarrative || (showPill ? advice : '佩戴并连续记录后，为你生成今日状态分析'));
 
@@ -1155,6 +1202,30 @@ export default function TodayScreen() {
               <Text style={[styles.title, { marginTop: theme.space.sm }]}>今日状态</Text>
             </View>
 
+            {/* ★ 2026-12-06 FB-09：刚走完的一程（点名回应「运动完首页什么都没有」）
+                只报事实，不评分、不做认知反馈；当天有才出现，隔天自动消失 */}
+            {walkLast ? (
+              <TouchableOpacity
+                style={styles.walkLastCard}
+                activeOpacity={0.8}
+                onPress={() => navigation.navigate('WalkBox')}
+              >
+                <View style={styles.walkLastTop}>
+                  <Text style={styles.walkLastIcon}>↗</Text>
+                  <Text style={styles.walkLastTitle}>
+                    {walkLast.phase === 'arrived' ? '今天走完的一程' : '今天走过的一段'}
+                  </Text>
+                  <Text style={styles.walkLastArrow}>›</Text>
+                </View>
+                <Text style={styles.walkLastBody} numberOfLines={2}>
+                  {`走了 ${(walkLast.distanceM / 1000).toFixed(2)} 公里${walkLast.place ? ` · ${walkLast.place}` : ''}${walkLast.loop ? ' · 往返' : ''}`}
+                </Text>
+                <Text style={styles.walkLastMeta}>
+                  {`用时 ${Math.max(1, Math.round(walkLast.elapsedSec / 60))} 分钟 · 心率 ${walkLast.hr ?? '—'} bpm · 消耗 ${walkLast.kcal ?? '—'} kcal`}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
             {/* ★ 2026-10-16（用户：「下面的小卡片展示到圆环的上面」）：指标 chips 从圆环下方
                 （PhaseLegend 之后）移回标题下方、圆环上方 —— 与 2026-10-15 V1 之前的排布一致，
                 head 的 marginBottom lg 正是当年为「标题与 chips 的呼吸间距」留的量（2026-10-11 用户原话）。
@@ -1355,6 +1426,20 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, width: '100%' },
+  // ★ 2026-12-06 FB-09：刚走完的一程小卡（深色底上的白卡，与 MindChips 同体系）
+  walkLastCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: theme.radius.card,
+    paddingHorizontal: theme.sp(4),
+    paddingVertical: theme.sp(3),
+    marginBottom: theme.space.sm,
+  },
+  walkLastTop: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2) },
+  walkLastIcon: { fontSize: theme.sp(5), color: '#1B2240', fontWeight: '700' as any },
+  walkLastTitle: { fontSize: theme.fontSize.card, color: '#1B2240', fontWeight: '600' as any, flex: 1 },
+  walkLastArrow: { fontSize: theme.sp(5), color: '#5A6180' },
+  walkLastBody: { fontSize: theme.fontSize.card, color: '#1B2240', marginTop: theme.sp(2) },
+  walkLastMeta: { fontSize: theme.fontSize.sm, color: '#5A6180', marginTop: theme.sp(1) },
   // ★ v18.50 整屏吸附分页
   pagerScroll: { flex: 1, width: '100%' },
   // ★ 2026-10-08（用户：「输入框被底下 Tab 压着」）：
