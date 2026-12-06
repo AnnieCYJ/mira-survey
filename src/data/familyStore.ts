@@ -122,8 +122,10 @@ export const familyStore = {
   getBoundMembers: () => members.filter((m) => m.bound && m.relationship !== 'self'),
   getMember: (id: string) => members.find((m) => m.id === id),
   subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
-  /** 模拟绑定：写入一位新家人并标记为已绑定（真实场景换成云端确认） */
-  bindMember(rel: Relationship, name: string): string {
+  /** 模拟绑定：写入一位新家人并标记为已绑定（真实场景换成云端确认）。
+   *  ★ 2026-12-06：加可选 patch —— QA 深链 dev/familyhome 注入带状态结论的家人用。
+   *  members 仅存内存（不落盘），重启即清，演示/验证不会残留假家人。 */
+  bindMember(rel: Relationship, name: string, patch?: Partial<FamilyMember>): string {
     const id = 'm' + Date.now();
     const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
     // ★ 2026-11-06 审查（docs/audit/02 🔴#2）：绑定即写死 recoveryScore:70 /
@@ -136,6 +138,7 @@ export const familyStore = {
         id, name, relationship: rel, avatarColor: color, avatarLetter: name.slice(0, 1),
         bound: true, boundAt: Date.now(),
         lastSyncLabel: '刚刚',
+        ...patch,
       },
     ];
     emit();

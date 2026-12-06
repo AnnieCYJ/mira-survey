@@ -33,6 +33,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 // ★ 2026-11-28：全屏 BlurView 已移除（真机实测背景锐度损失约 57%）。
 //   历史：2026-10-30 引入，用于对标题下方海浪视频做真·高斯模糊；卡片自身磨砂玻璃保留不变。
 import Icon from './Icon'; // ★ 2026-11-03：档位词右箭头（chevronRight）
+import AvatarStack from './AvatarStack'; // ★ 2026-12-06 方案四：左上角家人叠圈
+import { useFamilyMembers } from '../data/familyStore'; // ★ 2026-12-06 方案四：头像下一小句提醒
 import { pickSuggestion, type SuggestionCandidate } from '../lib/suggestionEngine'; // ★ 2026-11-04：动态建议
 import { useDeviceModel } from '../config/deviceModel'; // ★ 2026-11-05：首页排布按机型分支，Pro 不受影响
 import {
@@ -317,8 +319,26 @@ export default function CalmWaveHome() {
     sync();
     return onSessionChange(sync);
   }, []);
-  const showCycle = gender !== 'male';
-  // ★ 2026-12-06：今日经期自报（经量/疼痛/症状/心情）——从周期日历写入的同一份数据读取。
+  const showCycle = gender !== 'male';  // ★ 2026-12-06：今日经期自报（经量/疼痛/症状/心情）——从周期日历写入的同一份数据读取。
+  // ★ 2026-12-06 方案四：家人叠圈（左上角）+ 头像下一小句提醒。
+  //    提醒只在家人有「状态结论」且为 fair/low 时出现——没信号完全不出现。
+  //    文案只回放结论（「妈妈恢复略慢」）+ 平实关心（「关心一下TA」），不曝光原始数据、不诊断。
+  const familyMembers = useFamilyMembers();
+  const familyReminder = useMemo(() => {
+    const m = familyMembers.find(
+      (x) => x.bound && x.relationship !== 'self'
+        && (x.statusTone === 'fair' || x.statusTone === 'low')
+        && !!x.statusLabel,
+    );
+    if (!m) return null;
+    return {
+      id: m.id,
+      letter: m.avatarLetter,
+      tone: m.statusTone === 'low' ? '#F08A8A' : '#F0C46E',
+      lead: `${m.name}${m.statusLabel}`,
+      tail: '，关心一下TA',
+    };
+  }, [familyMembers]);
   //    mount + 每次回到首页都重读，保证「记完回首页立刻看到」。
   const [todayPeriodLog, setTodayPeriodLog] = useState<PeriodDayLog | null>(null);
   // ★ 本地相位兜底：没连戒指 / curveStatus 未就绪时，仍用本地经期记录算出「经期第几天」，
@@ -922,20 +942,19 @@ export default function CalmWaveHome() {
         locations={[0, 0.42, 0.72, 1]}
       />
 
-      {/* 顶部：左 = 账户 icon；右 = 设置 icon（均浮在海浪上）。
-          ★ 2026-10-18 用户：「今日状态」白色标题从头栏移到指标卡行上方（见下方 cardTitle）。 */}
+      {/* 顶部：★ 2026-12-06 方案四 —— 左 = 家人叠圈（本人+已绑定家人，mono 白玻璃 + 状态点）；
+          右 = 设置 icon 原样不动（用户：「账户…只能在左上角…不能影响右边的设置页」）。
+          中间「今日状态」标题保持不变。
+          点任一头像 → 账户页（家人管理入口）。 */}
       <View style={[s.head, { paddingTop: insets.top + 30 }]}>
-        <TouchableOpacity
-          style={s.hIcon}
-          activeOpacity={0.7}
-          accessibilityLabel="账户"
-          onPress={() => navigation.navigate('AccountHub')}
-        >
-          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={HEAD_INK} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-            <Circle cx={12} cy={8} r={4} />
-            <Path d="M4 20c0-4.2 3.6-6.8 8-6.8s8 2.6 8 6.8" />
-          </Svg>
-        </TouchableOpacity>
+        <View style={s.headLeft}>
+          <AvatarStack
+            mono
+            monoStatusDot
+            size={theme.sp(7.5)}
+            onSelect={() => navigation.navigate('AccountHub')}
+          />
+        </View>
         <Text style={s.navTitle}>今日状态</Text>
         <TouchableOpacity
           style={s.hIcon}
@@ -949,6 +968,27 @@ export default function CalmWaveHome() {
           </Svg>
         </TouchableOpacity>
       </View>
+
+      {/* ★ 2026-12-06 方案四：头像叠圈正下方的一小句提醒（琥珀、一行装下）。
+          只在家人有「状态结论」且为 fair/low 时出现——没信号这行完全不出现，
+          首页保持安静（品牌口径：不是每句话都相关、不硬塞）。点整行进账户页。 */}
+      {familyReminder ? (
+        <TouchableOpacity
+          style={s.famMini}
+          activeOpacity={0.8}
+          accessibilityLabel={`家人提醒：${familyReminder.lead}${familyReminder.tail}`}
+          onPress={() => navigation.navigate('AccountHub')}
+        >
+          <View style={[s.famMiniAv, { borderColor: familyReminder.tone }]}>
+            <Text style={s.famMiniAvTxt}>{familyReminder.letter}</Text>
+          </View>
+          <Text style={s.famMiniTxt}>
+            <Text style={{ color: theme.colors.textWhite, fontWeight: '600' }}>{familyReminder.lead}</Text>
+            {familyReminder.tail}
+          </Text>
+          <Icon name="chevronRight" size={12} color="rgba(255,255,255,0.8)" strokeWidth={2.2} />
+        </TouchableOpacity>
+      ) : null}
 
       {/* ★ 2026-10-20 家人状态改为"头像状态环 + 右上角表情标识"（见头栏 AvatarStack），
           不再用独立横滑卡——更小巧、只给结论。头栏 AvatarStack 已承载状态。
@@ -1162,6 +1202,49 @@ const s = StyleSheet.create({
     borderColor: theme.colors.ui.white75,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  /* ★ 2026-12-06 方案四：左上角家人叠圈容器（给叠圈留出最小点击区，宽度自适应） */
+  headLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 38,
+  },
+  /* ★ 2026-12-06 方案四：头像叠圈正下方的一小句提醒（琥珀、一行、点整行进账户页）。
+      没有家人状态信号时整行不渲染——首页其余部分保持安静。 */
+  famMini: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    marginLeft: 16,
+    paddingVertical: 5,
+    paddingLeft: 5,
+    paddingRight: 10,
+    borderRadius: 100,
+    backgroundColor: 'rgba(10,41,79,0.34)',
+    borderWidth: 1,
+    borderColor: 'rgba(240,196,110,0.4)',
+  },
+  famMiniAv: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
+  },
+  famMiniAvTxt: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.92)',
+  },
+  famMiniTxt: {
+    fontSize: 11.5,
+    lineHeight: 15,
+    color: '#F0C46E',
+    marginRight: 2,
   },
   // 「今日状态」白色标题：★ 2026-10-18 用户要求改白色、放到指标卡行上方（过渡区深色带上）。
   // ★ 第二十五轮：字号 21→25；★ 第二十六轮：25→28 再加大 + 投影加深（用户："字大一些"）。

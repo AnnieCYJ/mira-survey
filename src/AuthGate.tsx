@@ -243,6 +243,24 @@ export default function AuthGate() {
           })();
           return;
         }
+        // ★ 2026-12-06 QA 深链：miraringfashion://dev/familyhome —— 方案四验证：
+        //   注入一位带状态结论的家人（妈妈 fair 恢复略慢 🌙），回首页看「左上角叠圈 +
+        //   头像下一小句提醒」。familyStore 仅存内存、不落盘，重启即清、无残留假数据。
+        if (u.host.toLowerCase() === 'dev' && path === 'familyhome') {
+          void (async () => {
+            try {
+              const { familyStore } = await import('./data/familyStore');
+              if (!familyStore.getBoundMembers().some((m) => m.name === '妈妈')) {
+                familyStore.bindMember('mother', '妈妈', {
+                  statusTone: 'fair', statusLabel: '恢复略慢', statusEmoji: '🌙', lastSyncLabel: '刚刚',
+                });
+              }
+              const s0 = await userStore.loadSession();
+              setSession({ loggedIn: s0.loggedIn, onboardingDone: s0.onboardingDone, ringSetupDone: !!s0.ringSetupDone });
+            } catch (e) { console.log('[FAMILYHOME-QA] failed', String(e)); }
+          })();
+          return;
+        }
         // ★ 2026-12-06 QA 深链：miraringfashion://dev/walkcheckin 直达打卡日历
         if (u.host.toLowerCase() === 'dev' && path === 'walkcheckin') {
           void (async () => {
