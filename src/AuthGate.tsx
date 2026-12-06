@@ -218,6 +218,31 @@ export default function AuthGate() {
         //   种子假会话直接开「这一程地图」页，真机自验终点地图渲染（WebGL 兜底）不用真走。
         // ★ 2026-12-04 QA 深链：miraringfashion://dev/walkresult
         //   同一条种子会话，直接开「一页式结果页」（地图 + 目的地 + 8 项运动数据卡）。
+        // ★ 2026-12-06 QA 深链：miraringfashion://dev/periodhome
+        //   注入「经期第 2 天 + 今日自报（量少/轻微/腰酸）」→ 回首页验证经期显示。
+        if (u.host.toLowerCase() === 'dev' && path === 'periodhome') {
+          void (async () => {
+            try {
+              const { dayKey } = await import('./data/healthStore');
+              const { saveCycleLog, savePeriodDay } = await import('./data/cycleLog');
+              const today = new Date();
+              const todayKey = dayKey(today.getTime());
+              const start = new Date(today.getTime() - 1 * 86400000);
+              const startKey = dayKey(start.getTime());
+              await saveCycleLog({
+                lastPeriodStart: startKey, cycleLength: 28, lutealLength: 14,
+                periodLength: 5, cycleLengthCustom: true,
+              });
+              await savePeriodDay({
+                date: todayKey, flow: 'light', pain: 'mild',
+                tags: ['backache'], note: 'QA 种子：经期第二天', updatedAt: Date.now(),
+              });
+              const s0 = await userStore.loadSession();
+              setSession({ loggedIn: s0.loggedIn, onboardingDone: s0.onboardingDone, ringSetupDone: !!s0.ringSetupDone });
+            } catch (e) { console.log('[PERIODHOME-QA] failed', String(e)); }
+          })();
+          return;
+        }
         // ★ 2026-12-06 QA 深链：miraringfashion://dev/walkcheckin 直达打卡日历
         if (u.host.toLowerCase() === 'dev' && path === 'walkcheckin') {
           void (async () => {

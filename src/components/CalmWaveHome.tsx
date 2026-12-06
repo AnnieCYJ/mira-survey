@@ -82,6 +82,10 @@ import { HOME_BG_DATA_URI } from '../assets/homeBgData';
 //   此处不再单独维护词表。
 import { useHomePolish } from '../ai/homePolish';
 import { allInterventionEntries, ensureInterventionLogLoaded } from '../data/interventionLog';
+// ★ 2026-12-06（用户：「记录了经期第二天和今天的状态，首页没显示」）：今日经期自报接入首页
+import { loadCycleLog, loadPeriodDays, loadPeriodDay, type PeriodDayLog } from '../data/cycleLog';
+import { computeCycle } from '../lib/cycleMath';
+import { buildPeriodHomeLine } from '../lib/periodHomeNarrative';
 
 type NavProp = CompositeNavigationProp<BottomTabNavigationProp<TabParamList>, StackNavigationProp<RootStackParamList>>;
 
@@ -314,6 +318,26 @@ export default function CalmWaveHome() {
     return onSessionChange(sync);
   }, []);
   const showCycle = gender !== 'male';
+  // ★ 2026-12-06：今日经期自报（经量/疼痛/症状/心情）——从周期日历写入的同一份数据读取。
+  //    mount + 每次回到首页都重读，保证「记完回首页立刻看到」。
+  const [todayPeriodLog, setTodayPeriodLog] = useState<PeriodDayLog | null>(null);
+  // ★ 本地相位兜底：没连戒指 / curveStatus 未就绪时，仍用本地经期记录算出「经期第几天」，
+  //   保证记了经期首页就有反映（curveStatus 有值时优先用它的，口径与周期卡同源）。
+  const [localCycleInfo, setLocalCycleInfo] = useState<{ phaseLabel: string; dayInCycle: number | null } | null>(null);
+  const loadPeriodHome = useCallback(async () => {
+    const today = dayKey(Date.now());
+    const [dayLog, log, days] = await Promise.all([
+      loadPeriodDay(today), loadCycleLog(), loadPeriodDays(),
+    ]);
+    setTodayPeriodLog(dayLog);
+    const c = computeCycle(log, new Date(), { periodDays: days });
+    setLocalCycleInfo(c.hasLog ? { phaseLabel: c.phaseLabel, dayInCycle: c.dayInCycle } : null);
+  }, []);
+  useEffect(() => { void loadPeriodHome(); }, [loadPeriodHome]);
+  useFocusEffect(useCallback(() => {
+    void loadPeriodHome();
+    return () => {};
+  }, [loadPeriodHome]));
   // ★ 2026-11-05（用户）：首次进入「今日状态」是空的 → 做完一键体检后首页要有当下结果。
   //   订阅体检结果缓存（体检完成即广播），并在每次回到首页时重新读一次，避免跨页丢刷新。
   const [qcResult, setQcResult] = useState<QuickCheckResult | null>(() => getQuickCheckResultSync());
@@ -592,8 +616,13 @@ export default function CalmWaveHome() {
 
   // 生理周期
   // ★ 本轮（用户）：男性不展示生理周期相位，首页分析里也不出现「处于卵泡期/黄体期」等措辞
-  const dayInCycle = showCycle ? (status?.dayInCycle ?? null) : null;
-  const phaseLabel = showCycle ? (status?.phaseLabel ?? null) : null;
+  const dayInCycle = showCycle
+    ? (status?.dayInCycle ?? localCycleInfo?.dayInCycle ?? null)
+    : null;
+  const phaseLabel = showCycle
+    ? (status?.phaseLabel && status.phaseLabel !== '未记录' ? status.phaseLabel
+        : localCycleInfo?.phaseLabel ?? null)
+    : null;
   // ★ 2026-10-27 修复：双弧周期药丸此前写死 CYCLE_DAY=14，与上方真实「生理周期」卡不一致；
   //   改用真实周期日（无记录时回退 14），让弧与卡口径统一。
   const cycleDay = dayInCycle ?? CYCLE_DAY;
@@ -696,6 +725,23 @@ export default function CalmWaveHome() {
   // AI 只负责换个说法：首帧显示规则句，润色到货才无声替换；判废则一直是规则句。
   const polished = useHomePolish(narrative.analysis, narrative.signature, narrative.polishCtx);
   const homeAnalysis = fitHomeAnalysis(polished ?? narrative.analysis);
+  // ★ 2026-12-06（用户：经期第二天记了状态首页没显示、分析建议要关联经期）：
+  //   经期/经前时，用「你记了什么」的自报事实覆盖分析句，建议也换成经期同源的一条。
+  //   这是用户主动记录的事实回放，不是推断——没有记录时不出现周期措辞（保持平时首页不变）。
+  const periodLine = useMemo(
+    () => buildPeriodHomeLine({
+      phaseLabel: showCycle ? phaseLabel ?? null : null,
+      dayInCycle: showCycle ? dayInCycle ?? null : null,
+      todayLog: showCycle ? todayPeriodLog : null,
+      male: !showCycle,
+      dayPhase: narrative.phase,
+      topic: narrative.topic,
+      direction: narrative.direction,
+      hasSportEvent: narrative.reasonKey === 'sport' || narrative.reasonKey === 'exercise',
+    }),
+    [showCycle, phaseLabel, dayInCycle, todayPeriodLog,
+      narrative.phase, narrative.topic, narrative.direction, narrative.reasonKey],
+  );
   // ★ 2026-11-14（用户）：圆环中心词 = 「场景词短暂出现后回落到底层档位词」。
   //   底层四词（元气满满/状态良好/平平静静/休息一下）按档位常态展示；
   //   刚醒/临近中午/午后久坐/傍晚下班/睡前 才短暂露出场景词（摸个鱼/收个工…），出现一两次即回落，不长时间霸屏。
@@ -817,7 +863,9 @@ export default function CalmWaveHome() {
   //   有数据时（3 行分析 + 胶囊）整体仍在 Tab 之上，不会被下方卡片行挤回去重新遮住。
   // ★ 2026-12-06 二次调整（用户：「再往上一点，跟 Tab 太近了」）：呼吸间距 6→24pt，
   //   卡片整体上移 18pt，与悬浮 Tab 拉开距离。= Tab marginBottom(10) + tabBarHeight(48) + 24pt 呼吸。
-  const TAB_RESERVE = insets.bottom + 10 + 48 + 24;    // = Tab marginBottom + tabBarHeight(48) + 24pt 呼吸间距
+  // ★ 2026-12-06 三次调整（用户：「再稍微往上一点」）：呼吸间距 24→38pt，
+  //   卡片再上移 14pt，与悬浮 Tab 的留白更从容。
+  const TAB_RESERVE = insets.bottom + 10 + 48 + 38;    // = Tab marginBottom + tabBarHeight(48) + 38pt 呼吸间距
   const CHIP_ROW_SAFE_TOP = height - TAB_RESERVE - CHIP_H;
   const analysisTop = Math.min(analysisTopBase,
     CHIP_ROW_SAFE_TOP - 3 * 25 /* 3 行分析 */ - 6 /* ANALYSIS_GAP */ - 54 /* 胶囊 */ - 6 /* CARD_GAP */);
@@ -1009,9 +1057,11 @@ export default function CalmWaveHome() {
           {/* ★ 2026-11-11（用户）：不再罗列「今天的 77 分，睡眠恢复 89，日间身心压力 47」。
               分数由圆环大数字承担，这里只讲「这段时间状态怎么变的、大概和什么有关」，
               且时段由当前墙钟决定 —— 晚上不会再冒出昨晚的睡眠恢复。 */}
-          {!hasStatusData
-            ? '今天还没有状态数据，做一次一键体检就能看到。'
-            : (homeAnalysis ?? narrative.analysis)}
+          {periodLine
+            ? fitHomeAnalysis(periodLine.analysis)   // ★ 2026-12-06：经期/经前 → 显示你今天记的自报事实
+            : !hasStatusData
+              ? '今天还没有状态数据，做一次一键体检就能看到。'
+              : (homeAnalysis ?? narrative.analysis)}
         </Text>
       </View>
       {/* 建议胶囊：★ 2026-11-10（用户）：一行建议、不啰嗦；
@@ -1021,7 +1071,11 @@ export default function CalmWaveHome() {
         {(() => {
           let text: string;
           let onPress: (() => void) | null = null;
-          if (!hasStatusData) {
+          if (periodLine) {
+            // ★ 2026-12-06：经期/经前 → 与分析同源的观察型建议（无落地页，不画箭头、不可点）
+            //   放在体检空态之前：即使用户没做体检，记了经期也该有反馈（用户自报是主要数据源）。
+            text = periodLine.suggestion;
+          } else if (!hasStatusData) {
             text = '去一键体检，获取最新的健康数据 ›';
             onPress = onGoQuickCheck;
           } else if (
