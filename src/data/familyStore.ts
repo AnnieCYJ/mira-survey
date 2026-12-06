@@ -76,6 +76,15 @@ export const REL_COLOR: Record<Relationship, string> = {
 
 const AVATAR_COLORS = ['#9D8AF0', '#7EA6F8', '#F0C46E', '#9BD37E', '#F2A3C6', '#F39A62'];
 
+export type FamilyCellTone = 'good' | 'fair' | 'low' | 'none';
+/** 近 7 天结论色块（热力矩阵一格）。缺省/none = 当天没有结论，渲染成安静格。 */
+export interface FamilyWeekDay {
+  recovery?: FamilyCellTone;
+  sleep?: FamilyCellTone;
+  stress?: FamilyCellTone;
+  mood?: FamilyCellTone;
+}
+
 export interface FamilyMember {
   id: string;
   name: string;
@@ -91,6 +100,9 @@ export interface FamilyMember {
    *   没有真实数据接入时不得填写写死的结论（此前 self 写死「精力充沛 / 恢复分 82 /
    *   睡眠 7.4h / 心情开心 / 排卵期」，bindMember 写死「恢复分 70 / 睡眠 7h」）。
    *   现在这三项缺省即表示「暂无数据」，UI 走空态文案。
+   *
+   * ★ 2026-12-07（A+C 合并详情稿）：补充详情页所需的可选结论字段——
+   *   **全部可缺省，UI 逐字段判断：没有的整块不渲染，绝不编数**。
    */
   statusTone?: 'good' | 'fair' | 'low';
   statusLabel?: string;
@@ -100,6 +112,16 @@ export interface FamilyMember {
   sleepHours?: number;
   menstrualPhase?: string;
   lastSyncLabel?: string;
+  /* —— 详情页扩展（均可缺省） —— */
+  todayNote?: string;       // 今日结论带副文（一句解释）
+  recoveryDelta?: number;   // 恢复指数较昨日变化（负=降，如 -6）
+  sleepNote?: string;       // 睡眠瓦片副文（如「入睡偏晚 · 23:40」）
+  stressLabel?: string;     // 身心压力结论词（如「偏高」）
+  stressNote?: string;
+  steps?: number;           // 今日步数
+  stepsNote?: string;
+  week?: FamilyWeekDay[];   // 近 7 天结论（index 0 = 6 天前 … index 6 = 今天）
+  weekInsight?: string;     // 一周解读（「这周读出来的一件事」）
 }
 
 function seedMembers(): FamilyMember[] {

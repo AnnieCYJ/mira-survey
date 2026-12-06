@@ -5,13 +5,12 @@
  *   · 本人资料卡；
  *   · "我的家庭"：已绑定成员列表（关系 chip + TA今日状态），点击看 MemberDetail；
  *   · 待绑定成员 → "完成绑定"直接唤起绑定仪式；
- *   · ★ 2026-11-13（用户：「添加家人这个是先不做」）→ "添加家人"按钮改为弹「敬请期待」占位提示。
- *     下方 Sheet 表单实现保留但不暴露（当前没有任何路径能打开它），恢复功能时把按钮 onPress
- *     改回 setAddOpen(true) 即可；届时必须先把 bindMember 换成真实云端绑定，再开放入口。
+ *   · ★ 2026-12-07（用户）：「添加家人」入口重新开放 → Sheet 表单 → BindingRitual（方案 A 仪式动画）。
+ *     绑定仍为本地模拟（familyStore 内存态），真实云端绑定是独立前置。
  *   · 隐私说明：家人只看状态结论，原始数据留在本人设备。
  */
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, StatusBar, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, StatusBar } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -44,10 +43,10 @@ export default function AccountHubScreen() {
 
   const startAdd = () => {
     if (!name.trim()) return;
-    /* ★ 2026-11-06（用户：「我点击了添加家人，然后之后直接添加就 OK 了，不要展示那个动画了，
-       那动画太丑了。」）
-       → 不再跳 BindingRitual 仪式页，直接写入家人并关闭 Sheet。 */
-    familyStore.bindMember(rel, name.trim());
+    /* ★ 2026-12-07（用户拍板仪式动画方案 A）→ 恢复「添加家人」入口，
+       走 Sheet 表单 → BindingRitual 仪式页；写入家人由仪式页 finish() 完成。
+       （2026-11-06 曾按用户「直接添加不要动画」改直写；本次用户要求动画换 A 后恢复。） */
+    navigation.navigate('BindingRitual', { relationship: rel, name: name.trim() });
     setName('');
     setAddOpen(false);
   };
@@ -136,12 +135,10 @@ export default function AccountHubScreen() {
           </View>
         ) : null}
 
-        {/* 添加家人 ★ 2026-11-13：功能先不做，点击只给占位提示，不进入下面的表单 */}
-        <TouchableOpacity
-          style={s.addBtn}
-          activeOpacity={0.85}
-          onPress={() => Alert.alert('敬请期待', '添加家人功能暂未开放。', [{ text: '知道了' }])}
-        >
+        {/* 添加家人 ★ 2026-12-07（用户要求恢复）:入口重新开放 → Sheet 表单 →
+            BindingRitual 仪式动画（方案 A）。注意：bindMember 仍是本地模拟绑定，
+            真实云端绑定是独立前置（见 BindingRitualScreen 文件头注）。 */}
+        <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setAddOpen(true)}>
           <Text style={s.addBtnTxt}>＋ 添加家人</Text>
         </TouchableOpacity>
 

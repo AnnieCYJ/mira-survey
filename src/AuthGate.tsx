@@ -246,13 +246,32 @@ export default function AuthGate() {
         // ★ 2026-12-06 QA 深链：miraringfashion://dev/familyhome —— 方案四验证：
         //   注入一位带状态结论的家人（妈妈 fair 恢复略慢 🌙），回首页看「左上角叠圈 +
         //   头像下一小句提醒」。familyStore 仅存内存、不落盘，重启即清、无残留假数据。
+        //   ★ 2026-12-07：扩展详情页 A+C 合并稿演示字段（7 天热力/一周解读/瓦片副文，
+        //     同样仅内存，重启即清）。
         if (u.host.toLowerCase() === 'dev' && path === 'familyhome') {
           void (async () => {
             try {
               const { familyStore } = await import('./data/familyStore');
               if (!familyStore.getBoundMembers().some((m) => m.name === '妈妈')) {
                 familyStore.bindMember('mother', '妈妈', {
-                  statusTone: 'fair', statusLabel: '恢复略慢', statusEmoji: '🌙', lastSyncLabel: '刚刚',
+                  statusTone: 'fair', statusLabel: '恢复略慢', statusEmoji: '🌙', lastSyncLabel: '今天 23:00',
+                  boundAt: Date.now() - 90 * 86400000,
+                  recoveryScore: 68, recoveryDelta: -6,
+                  sleepHours: 6.8, sleepNote: '入睡偏晚 · 23:40',
+                  stressLabel: '偏高', stressNote: '日间压力比昨天高',
+                  steps: 3200, stepsNote: '静多动少，饭后走走不错',
+                  todayNote: '恢复指数 68 分，比昨天低 6 分——睡眠少了一些，日间压力也偏高。结论来自她分享的数据。',
+                  mood: 'calm', menstrualPhase: '黄体期',
+                  week: [
+                    { recovery: 'good', sleep: 'good', stress: 'good', mood: 'good' },
+                    { recovery: 'good', sleep: 'good', stress: 'fair', mood: 'good' },
+                    { recovery: 'good', sleep: 'fair', stress: 'good', mood: 'none' },
+                    { recovery: 'fair', sleep: 'good', stress: 'good', mood: 'good' },
+                    { recovery: 'fair', sleep: 'good', stress: 'fair', mood: 'fair' },
+                    { recovery: 'good', sleep: 'fair', stress: 'fair', mood: 'good' },
+                    { recovery: 'fair', sleep: 'fair', stress: 'fair', mood: 'good' },
+                  ],
+                  weekInsight: '睡眠和压力最近两天一起收得紧——恢复慢大概率是没睡好叠上日间紧绷，不是运动量大。过两天再看看。',
                 });
               }
               const s0 = await userStore.loadSession();
