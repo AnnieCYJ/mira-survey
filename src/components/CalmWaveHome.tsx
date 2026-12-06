@@ -333,10 +333,9 @@ export default function CalmWaveHome() {
     if (!m) return null;
     return {
       id: m.id,
-      letter: m.avatarLetter,
-      tone: m.statusTone === 'low' ? '#F08A8A' : '#F0C46E',
+      // ★ 2026-12-06（用户）：小句提醒不带小头像；文案 =「妈妈恢复略慢，关心一下她」
       lead: `${m.name}${m.statusLabel}`,
-      tail: '，关心一下TA',
+      tail: '，关心一下她',
     };
   }, [familyMembers]);
   //    mount + 每次回到首页都重读，保证「记完回首页立刻看到」。
@@ -979,11 +978,9 @@ export default function CalmWaveHome() {
           accessibilityLabel={`家人提醒：${familyReminder.lead}${familyReminder.tail}`}
           onPress={() => navigation.navigate('AccountHub')}
         >
-          <View style={[s.famMiniAv, { borderColor: familyReminder.tone }]}>
-            <Text style={s.famMiniAvTxt}>{familyReminder.letter}</Text>
-          </View>
+          {/* ★ 2026-12-06（用户）：去掉前面的小头像；白玻璃底（同建议胶囊），不再黄边黄字 */}
           <Text style={s.famMiniTxt}>
-            <Text style={{ color: theme.colors.textWhite, fontWeight: '600' }}>{familyReminder.lead}</Text>
+            <Text style={s.famMiniLead}>{familyReminder.lead}</Text>
             {familyReminder.tail}
           </Text>
           <Icon name="chevronRight" size={12} color="rgba(255,255,255,0.8)" strokeWidth={2.2} />
@@ -1209,41 +1206,32 @@ const s = StyleSheet.create({
     alignItems: 'center',
     minHeight: 38,
   },
-  /* ★ 2026-12-06 方案四：头像叠圈正下方的一小句提醒（琥珀、一行、点整行进账户页）。
-      没有家人状态信号时整行不渲染——首页其余部分保持安静。 */
+  /* ★ 2026-12-06 方案四：头像叠圈正下方的一小句提醒。
+      ★（用户反馈）白玻璃底、白字（同建议胶囊口径），不搞黄边黄字；无信号整行不渲染。 */
   famMini: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     marginTop: 8,
     marginLeft: 16,
-    paddingVertical: 5,
-    paddingLeft: 5,
+    paddingVertical: 6,
+    paddingLeft: 12,
     paddingRight: 10,
     borderRadius: 100,
-    backgroundColor: 'rgba(10,41,79,0.34)',
+    backgroundColor: theme.colors.ui.white12,
     borderWidth: 1,
-    borderColor: 'rgba(240,196,110,0.4)',
+    borderColor: theme.colors.ui.white22,
   },
-  famMiniAv: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 6,
-  },
-  famMiniAvTxt: {
-    fontSize: 9,
+  famMiniLead: {
+    fontSize: 11.5,
+    lineHeight: 15,
+    color: theme.colors.textWhite,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.92)',
   },
   famMiniTxt: {
     fontSize: 11.5,
     lineHeight: 15,
-    color: '#F0C46E',
+    color: 'rgba(255,255,255,0.72)',
     marginRight: 2,
   },
   // 「今日状态」白色标题：★ 2026-10-18 用户要求改白色、放到指标卡行上方（过渡区深色带上）。
