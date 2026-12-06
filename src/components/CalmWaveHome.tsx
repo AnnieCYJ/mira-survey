@@ -616,12 +616,16 @@ export default function CalmWaveHome() {
 
   // 生理周期
   // ★ 本轮（用户）：男性不展示生理周期相位，首页分析里也不出现「处于卵泡期/黄体期」等措辞
+  // ★ 2026-12-06 修正：本地实时算（用户自报）优先，戒指缓存 curveStatus 兜底。
+  //   旧口径 status 优先 → 深链/刚记完经期时 curveStatus 还是上一轮的旧相位
+  //   （实测注入经期第2天，首页却显示卵泡期第3天），与用户刚记的自报打架。
+  //   品牌铁律：用户自报是主要数据源，故 local 优先；两者同源（都读 cycleLog+periodDays），口径一致。
   const dayInCycle = showCycle
-    ? (status?.dayInCycle ?? localCycleInfo?.dayInCycle ?? null)
+    ? (localCycleInfo?.dayInCycle ?? status?.dayInCycle ?? null)
     : null;
   const phaseLabel = showCycle
-    ? (status?.phaseLabel && status.phaseLabel !== '未记录' ? status.phaseLabel
-        : localCycleInfo?.phaseLabel ?? null)
+    ? (localCycleInfo?.phaseLabel && localCycleInfo.phaseLabel !== '未记录' ? localCycleInfo.phaseLabel
+        : status?.phaseLabel && status.phaseLabel !== '未记录' ? status.phaseLabel : null)
     : null;
   // ★ 2026-10-27 修复：双弧周期药丸此前写死 CYCLE_DAY=14，与上方真实「生理周期」卡不一致；
   //   改用真实周期日（无记录时回退 14），让弧与卡口径统一。
