@@ -1,9 +1,9 @@
 {
-  "versionCode": 226,
-  "versionName": "1.6.74",
-  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.74-pro-20261204.apk",
-  "sizeBytes": 99726830,
-  "sha256": "1a6c06ce550782b3d3ea33141177ac4bed29fd0274b570ae5ba85b76ab5222b4",
-  "notes": "新增 · 几种声音一起放：圆形声场混音页，光会自己在几段声音之间慢慢转\n新增 · 点圆上的音随时换一段，可设定时渐停\n优化 · 混音图标对齐竞品样式：小圆底细线图标\n优化 · 行动页主卡改磨砂玻璃质感，完成后显示大字「已完成」\n修复 · 行动页任务按时段出现，晚间不再出现「醒来先喝一杯水」\n修复 · 行动页横滑卡片右缘的竖线\n修复 · 运动盲盒地图页「底图暂不可用」误提示",
-  "releasedAt": "2026-12-04T13:49:41.050Z"
+  "versionCode": 227,
+  "versionName": "1.6.75",
+  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.75-pro-20261205.apk",
+  "sizeBytes": 99725698,
+  "sha256": "4c018b1c78c8618c3c6eea90618cc1705584cb2ec8770dbb965b47fd2cdaf650",
+  "notes": "调整 · 声音混音改成轮流放：光指到哪段哪段响，每段轮一段时间再换\n调整 · 设了定时的话几段声音平均分开轮（30 分钟 ÷ 3 段 = 每段 10 分钟）\n优化 · 混音页删掉多余小字，界面更干净\n优化 · 行动页顶部卡片放正，不再倾斜",
+  "releasedAt": "2026-12-05T04:37:01.155Z"
 }
