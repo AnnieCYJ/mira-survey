@@ -45,10 +45,14 @@ export default function AccountHubScreen() {
     if (!name.trim()) return;
     /* ★ 2026-12-07（用户拍板仪式动画方案 A）→ 恢复「添加家人」入口，
        走 Sheet 表单 → BindingRitual 仪式页；写入家人由仪式页 finish() 完成。
-       （2026-11-06 曾按用户「直接添加不要动画」改直写；本次用户要求动画换 A 后恢复。） */
+       （2026-11-06 曾按用户「直接添加不要动画」改直写；本次用户要求动画换 A 后恢复。）
+       ★ 2026-12-07 顺序修正：**先关 Sheet 再跳页** —— Sheet 是全屏 RN Modal（visible
+       硬编码 true，靠退场动画回调卸载）；若先 navigate 后关，新页面压栈瞬间 Modal
+       还挂在最顶层，退场动画一旦不回调就会留下隐形全屏遮罩吞掉后续所有点击
+       （用户实测「点妈妈卡片没反应」的头号嫌疑）。 */
+    setAddOpen(false);
     navigation.navigate('BindingRitual', { relationship: rel, name: name.trim() });
     setName('');
-    setAddOpen(false);
   };
   const startPending = (m: typeof pending[number]) => {
     // 第二枚戒指激活：带上 memberId，让仪式只标记该成员为已绑定（不重复建人）

@@ -38,6 +38,14 @@ export default function Sheet({ visible, onClose, children, style }: Props) {
     }).start(() => {
       if (!visible) setMounted(false);
     });
+    // ★ 2026-12-07 兜底：Modal 的 visible 硬编码为 true（动画手动控制），若退场动画
+    //   回调因任何原因不触发（被打断/useNativeDriver 异常），全屏 Modal 骨架会永远
+    //   悬浮在最顶层、把下面所有页面的点击全部吞掉（表现=「点了没反应」）。
+    //   退场开始后最长 1s 强制卸载，宁可少一段离场动画也不吞手势。
+    if (!visible) {
+      const t = setTimeout(() => setMounted(false), 1000);
+      return () => clearTimeout(t);
+    }
   }, [visible, tx]);
 
   if (!mounted) return null;

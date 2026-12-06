@@ -19,6 +19,7 @@
  *   · 缺省（undefined）= 「暂无数据」，UI 必须走空态，禁止填默认值兜底。
  */
 import { useSyncExternalStore } from 'react';
+import * as FileSystem from 'expo-file-system';
 import type { EmotionFaceMood } from '../components/EmotionFaceIcon';
 import { theme } from '../theme/theme';
 
@@ -122,6 +123,8 @@ export interface FamilyMember {
   stepsNote?: string;
   week?: FamilyWeekDay[];   // 近 7 天结论（index 0 = 6 天前 … index 6 = 今天）
   weekInsight?: string;     // 一周解读（「这周读出来的一件事」）
+  /** QA 深链注入的演示成员：只存内存不落盘（重启即清，不污染真实使用） */
+  qaOnly?: boolean;
 }
 
 function seedMembers(): FamilyMember[] {
@@ -143,7 +146,41 @@ function seedMembers(): FamilyMember[] {
 
 let members: FamilyMember[] = seedMembers();
 const listeners = new Set<() => void>();
-function emit() { members = [...members]; listeners.forEach((l) => l()); }
+function emit() { members = [...members]; void persist(); listeners.forEach((l) => l()); }
+
+/* ★ 2026-12-07 落盘（用户实测痛点）：此前 members 仅存内存，系统 Jetsam/重启一次，
+   用户自己添加的家人就消失（今晚实测：点妈妈后 App 被系统杀 → 「0 位已连接」）。
+   现在持久化到 documentDirectory/familyMembers.json——只存**用户自己添加**的身份
+   与绑定关系；带 qaOnly 标记的 QA 演示成员不落盘（重启即清，不污染真实使用）。 */
+const FAMILY_FILE = `${FileSystem.documentDirectory ?? ''}familyMembers.json`;
+let loaded = false;
+let writeChain: Promise<void> = Promise.resolve();
+
+async function persist(): Promise<void> {
+  writeChain = writeChain.then(async () => {
+    try {
+      const json = JSON.stringify(members.filter((m) => !m.qaOnly));
+      await FileSystem.writeAsStringAsync(FAMILY_FILE, json, { encoding: FileSystem.EncodingType.UTF8 });
+    } catch (e) { console.log('[familyStore] persist failed', String(e)); }
+  });
+  return writeChain;
+}
+
+async function hydrate(): Promise<void> {
+  if (loaded) return;
+  loaded = true;
+  try {
+    const json = await FileSystem.readAsStringAsync(FAMILY_FILE);
+    const arr = JSON.parse(json) as FamilyMember[];
+    if (Array.isArray(arr) && arr.some((m) => m && m.relationship === 'self')) {
+      // 以落盘为准，但「self」的身份字段保持种子最新（名字/头像随本人资料走）
+      const seedSelf = seedMembers()[0];
+      members = arr.map((m) => (m.relationship === 'self' ? { ...seedSelf, ...m } : m));
+      listeners.forEach((l) => l());
+    }
+  } catch { /* 首次运行无文件，走种子 */ }
+}
+void hydrate();
 
 export const familyStore = {
   getMembers: () => members,

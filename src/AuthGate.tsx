@@ -54,6 +54,53 @@ export default function AuthGate() {
     };
   }, []);
 
+  /* ★ 2026-12-07 临时 QA 自测开关（验证完必须翻回 false 重建）：
+     深链通道失灵期间无法从外部触发 dev/memberdetail，把「种妈妈 → 直跳详情页」
+     用例直接内嵌到启动流程：冷启 5s 后自动执行一次。用于真机验证 MemberDetail
+     渲染是否崩溃（用户报「点妈妈卡片没反应」的隔离用例）。 */
+  const QA_AUTO_MEMBERDETAIL = true;
+  useEffect(() => {
+    if (!QA_AUTO_MEMBERDETAIL) return;
+    const t = setTimeout(() => {
+      void (async () => {
+        try {
+          const { familyStore } = await import('./data/familyStore');
+          let memberId = familyStore.getBoundMembers().find((m) => m.name === '妈妈')?.id;
+          if (!memberId) {
+            memberId = familyStore.bindMember('mother', '妈妈', {
+              statusTone: 'fair', statusLabel: '恢复略慢', statusEmoji: '🌙', lastSyncLabel: '今天 23:00',
+              qaOnly: true,
+              boundAt: Date.now() - 90 * 86400000,
+              recoveryScore: 68, recoveryDelta: -6,
+              sleepHours: 6.8, sleepNote: '入睡偏晚 · 23:40',
+              stressLabel: '偏高', stressNote: '日间压力比昨天高',
+              steps: 3200, stepsNote: '静多动少，饭后走走不错',
+              todayNote: '恢复指数 68 分，比昨天低 6 分——睡眠少了一些，日间压力也偏高。结论来自她分享的数据。',
+              mood: 'calm', menstrualPhase: '黄体期',
+              week: [
+                { recovery: 'good', sleep: 'good', stress: 'good', mood: 'good' },
+                { recovery: 'good', sleep: 'good', stress: 'fair', mood: 'good' },
+                { recovery: 'good', sleep: 'fair', stress: 'good', mood: 'none' },
+                { recovery: 'fair', sleep: 'good', stress: 'good', mood: 'good' },
+                { recovery: 'fair', sleep: 'good', stress: 'fair', mood: 'fair' },
+                { recovery: 'good', sleep: 'fair', stress: 'fair', mood: 'good' },
+                { recovery: 'fair', sleep: 'fair', stress: 'fair', mood: 'good' },
+              ],
+              weekInsight: '睡眠和压力最近两天一起收得紧——恢复慢大概率是没睡好叠上日间紧绷，不是运动量大。过两天再看看。',
+            });
+          }
+          const doNav = (tries: number) => {
+            if (navRef.isReady()) (navRef.navigate as (n: any, p?: any) => void)('MemberDetail', { memberId });
+            else if (tries < 30) setTimeout(() => doNav(tries + 1), 200);
+          };
+          doNav(0);
+          console.log('[QA-AUTO] memberdetail test case fired, memberId=', memberId);
+        } catch (e) { console.log('[QA-AUTO] failed', String(e)); }
+      })();
+    }, 5000);
+    return () => clearTimeout(t);
+  }, []);
+
   // 响应 signOut / resetAll 等会话变更，即时回落到对应页面
   useEffect(() => {
     return onSessionChange(() => {
@@ -255,6 +302,7 @@ export default function AuthGate() {
               if (!familyStore.getBoundMembers().some((m) => m.name === '妈妈')) {
                 familyStore.bindMember('mother', '妈妈', {
                   statusTone: 'fair', statusLabel: '恢复略慢', statusEmoji: '🌙', lastSyncLabel: '今天 23:00',
+                  qaOnly: true,
                   boundAt: Date.now() - 90 * 86400000,
                   recoveryScore: 68, recoveryDelta: -6,
                   sleepHours: 6.8, sleepNote: '入睡偏晚 · 23:40',
@@ -277,6 +325,52 @@ export default function AuthGate() {
               const s0 = await userStore.loadSession();
               setSession({ loggedIn: s0.loggedIn, onboardingDone: s0.onboardingDone, ringSetupDone: !!s0.ringSetupDone });
             } catch (e) { console.log('[FAMILYHOME-QA] failed', String(e)); }
+          })();
+          return;
+        }
+        // ★ 2026-12-07 QA 深链：miraringfashion://dev/memberdetail —— 详情页直跳用例：
+        //   种入带完整周数据的妈妈 → 直接 navigate('MemberDetail')。用来隔离
+        //   「点妈妈卡片没反应」：若本深链能渲染详情页，则屏幕本身无崩溃，
+        //   问题在导航触发链路；若崩（闪退），堆栈会指向渲染层。
+        if (u.host.toLowerCase() === 'dev' && path === 'memberdetail') {
+          void (async () => {
+            try {
+              const { familyStore } = await import('./data/familyStore');
+              let memberId = familyStore.getBoundMembers().find((m) => m.name === '妈妈')?.id;
+              if (!memberId) {
+                memberId = familyStore.bindMember('mother', '妈妈', {
+                  statusTone: 'fair', statusLabel: '恢复略慢', statusEmoji: '🌙', lastSyncLabel: '今天 23:00',
+                  qaOnly: true,
+                  boundAt: Date.now() - 90 * 86400000,
+                  recoveryScore: 68, recoveryDelta: -6,
+                  sleepHours: 6.8, sleepNote: '入睡偏晚 · 23:40',
+                  stressLabel: '偏高', stressNote: '日间压力比昨天高',
+                  steps: 3200, stepsNote: '静多动少，饭后走走不错',
+                  todayNote: '恢复指数 68 分，比昨天低 6 分——睡眠少了一些，日间压力也偏高。结论来自她分享的数据。',
+                  mood: 'calm', menstrualPhase: '黄体期',
+                  week: [
+                    { recovery: 'good', sleep: 'good', stress: 'good', mood: 'good' },
+                    { recovery: 'good', sleep: 'good', stress: 'fair', mood: 'good' },
+                    { recovery: 'good', sleep: 'fair', stress: 'good', mood: 'none' },
+                    { recovery: 'fair', sleep: 'good', stress: 'good', mood: 'good' },
+                    { recovery: 'fair', sleep: 'good', stress: 'fair', mood: 'fair' },
+                    { recovery: 'good', sleep: 'fair', stress: 'fair', mood: 'good' },
+                    { recovery: 'fair', sleep: 'fair', stress: 'fair', mood: 'good' },
+                  ],
+                  weekInsight: '睡眠和压力最近两天一起收得紧——恢复慢大概率是没睡好叠上日间紧绷，不是运动量大。过两天再看看。',
+                });
+              }
+              const s0 = await userStore.loadSession();
+              setSession({ loggedIn: s0.loggedIn, onboardingDone: s0.onboardingDone, ringSetupDone: !!s0.ringSetupDone });
+              let tries0 = 0;
+              const navTimer0 = setInterval(() => {
+                tries0 += 1;
+                if (navRef.isReady()) {
+                  clearInterval(navTimer0);
+                  (navRef.navigate as (name: any, params?: any) => void)('MemberDetail', { memberId });
+                } else if (tries0 >= 30) clearInterval(navTimer0);
+              }, 200);
+            } catch (e) { console.log('[MEMBERDETAIL-QA] failed', String(e)); }
           })();
           return;
         }
