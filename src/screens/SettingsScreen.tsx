@@ -3,7 +3,7 @@ import { AIMeditate, GUIDED_VOICES } from '../meditation/AIMeditateEngine'; // �
 import { getLocalDeviceId } from '../data/ringIdentity';
 import { getAutoUploadEnabled, setAutoUploadEnabled } from '../data/autoUpload';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, ScrollView, Pressable, Platform, Linking } from 'react-native';
 import * as AsyncStorage from '../utils/prefs'; // ★ 2026-10-18：Expo Go 无 AsyncStorage 原生模块，改用 file-system 版同接口 KV
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -20,6 +20,8 @@ import { shortRingLastSeen } from '../ble/ringDeviceCard';
 import { useDeviceModel } from '../config/deviceModel';
 import { APP_VERSION_LABEL, APP_VERSION_TAG, APP_VERSION_CODE, APP_VERSION_NAME } from '../version';
 import { healthStore } from '../data/healthStore';
+// ★ 2026-12-07：iOS 更新入口（跳 App Store，iOS 无法在 App 内装 IPA）
+import { IOS_APP_STORE_URL } from '../config';
 // ★ 2026-11-09：App 内检查更新（版本清单 → 系统浏览器下载 APK → 系统安装器）
 import { checkAppUpdate, openApkDownload, downloadAndInstallApk, formatApkSize, parseReleaseNotes, type AppUpdateInfo } from '../data/appUpdate';
 // ★ Phase 1/2：上传成功后重拉规律摘要
@@ -84,7 +86,18 @@ export default function SettingsScreen() {
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState(0);
+  // ★ 2026-12-07：iOS 不能装 APK —— iOS 端「检查更新」直接打开 App Store，
+  //   由 App Store 判断是否已有新版本；不读 Android 版本清单，避免推错包。
+  const isIOS = Platform.OS === 'ios';
+  const openIosStore = React.useCallback(async () => {
+    try {
+      await Linking.openURL(IOS_APP_STORE_URL);
+    } catch {
+      Alert.alert('打不开应用商店', '请手动打开 App Store 搜索「Luna Mira」查看更新。');
+    }
+  }, []);
   const doCheckUpdate = React.useCallback(async () => {
+    if (isIOS) { await openIosStore(); return; }
     setUpdateState('checking');
     setUpdateMsg(null);
     const r = await checkAppUpdate();
@@ -98,16 +111,18 @@ export default function SettingsScreen() {
       setUpdateState('error');
       setUpdateMsg(r.message);
     }
-  }, []);
+  }, [isIOS, openIosStore]);
   // 进设置页自动静默检查一次：有新版本直接显示下载入口，不用手动点
+  // ★ iOS 不读 APK 清单（无意义且会误报），静默检查只在 Android 跑。
   React.useEffect(() => {
+    if (isIOS) return;
     void checkAppUpdate().then((r) => {
       if (r.state === 'available') {
         setUpdateInfo(r.info);
         setUpdateState('available');
       }
     });
-  }, []);
+  }, [isIOS]);
   const doDownloadUpdate = React.useCallback(async () => {
     if (!updateInfo?.apkUrl || downloading) return;
     setDownloading(true);
@@ -757,6 +772,7 @@ export default function SettingsScreen() {
           <TouchableOpacity style={styles.navRow} onPress={doCheckUpdate} activeOpacity={0.7}>
             <Icon name="sync" size={theme.fs(16)} color={mm.colors.ink} strokeWidth={2} />
             <Text style={styles.navRowTitle}>检查更新</Text>
+            {isIOS ? <Text style={styles.verRowVal}>前往 App Store</Text> : null}
             {updateState === 'checking' ? <Text style={styles.verRowVal}>检查中…</Text> : null}
             {updateState === 'available' ? <Text style={styles.verRowVal}>有新版本</Text> : null}
             {updateState === 'available' ? <View style={styles.updateDot} /> : null}

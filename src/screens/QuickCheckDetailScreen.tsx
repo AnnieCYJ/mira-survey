@@ -16,7 +16,9 @@ import { theme } from '../theme/theme';
 import {
   getQuickCheckById,
   deleteQuickCheck,
+  isPhysioReadable,
   type QuickCheckRecord,
+  type QCGroup,
 } from '../data/quickCheckStore';
 import { qc, GroupBlock, AbnormalOverview } from '../components/quickCheckShared';
 import BackButton from '../components/BackButton';
@@ -37,7 +39,19 @@ export default function QuickCheckDetailScreen() {
     }
     setLoading(true);
     const r = await getQuickCheckById(recordId);
-    setRecord(r);
+    // ★ 2026-12-07：历史报告可能在脏值年代写入（如「心率 1 次/分」）。
+    //   读取态过滤非生理读数，不删库里的原始数据；展示与概览都不再拿不可能的读数做判断。
+    if (r) {
+      const cleanGroups: QCGroup[] = r.groups.map((g) => ({
+        ...g,
+        metrics: g.metrics?.filter(isPhysioReadable),
+        standalone: g.standalone?.filter(isPhysioReadable),
+        risk: g.risk ? { ...g.risk, sub: g.risk.sub?.filter(isPhysioReadable) } : undefined,
+      }));
+      setRecord({ ...r, groups: cleanGroups });
+    } else {
+      setRecord(r);
+    }
     setLoading(false);
   }, [recordId]);
 

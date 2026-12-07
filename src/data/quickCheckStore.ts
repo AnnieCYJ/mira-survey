@@ -135,12 +135,25 @@ function parseRecord(row: { id: string; created_at: number; groups: string }): Q
   };
 }
 
+/**
+ * ★ 2026-12-07：历史体检记录里可能存着接触性脏值（真机实锤「心率 1 次/分」），
+ *   当时的报告把它标成「偏低」写进了库。读取层统一过滤：**非生理值不算一次有效测量，
+ *   也不当异常呈现**（数据不删除，只是不拿不可能的读数做判断）。只拦有明确硬边界的心率；
+ *   其余指标保持原样，避免误伤历史。
+ */
+export function isPhysioReadable(it: QCMetric): boolean {
+  if (it.key !== 'hr') return true;
+  const v = Number(String(it.value).replace(/[^\d.-]/g, ''));
+  return physioValid('hr', v);
+}
+
 /** 统计一条记录的总指标数与异常数（含 risk.sub 与 standalone）。 */
 export function tallyRecord(rec: QuickCheckRecord): { done: number; abnormal: number } {
   let done = 0;
   let abnormal = 0;
   const walk = (m?: QCMetric[]) => {
     for (const it of m ?? []) {
+      if (!isPhysioReadable(it)) continue;
       done++;
       if (it.status !== 'ok') abnormal++;
     }
@@ -156,7 +169,7 @@ export function tallyRecord(rec: QuickCheckRecord): { done: number; abnormal: nu
 export function abnormalMetrics(rec: QuickCheckRecord): QCMetric[] {
   const out: QCMetric[] = [];
   const walk = (m?: QCMetric[]) => {
-    for (const it of m ?? []) if (it.status !== 'ok') out.push(it);
+    for (const it of m ?? []) if (it.status !== 'ok' && isPhysioReadable(it)) out.push(it);
   };
   for (const g of rec.groups) {
     walk(g.metrics);
@@ -356,7 +369,11 @@ export async function assembleQuickCheckFromRealtime(
     }
     return v;
   };
-  const liveHr = liveReading('hr');
+  // ★ 2026-12-07（体检卡真机显示「心率 1次/分（偏低）」）：心率实时帧同样会回
+  //   接触性脏值（1 bpm 等），此前只有血氧/血压/HRV 过 physioValid，唯独心率裸奔 →
+  //   脏值被当真实异常写进报告、还在洞察页顶部卡给出「偏低」解读。这里补同一道闸门。
+  const liveHrRaw = liveReading('hr');
+  const liveHr = liveHrRaw != null && physioValid('hr', liveHrRaw) ? liveHrRaw : null;
   const liveSpo2Raw = liveReading('spo2');
   const liveSpo2 = liveSpo2Raw != null && physioValid('spo2', liveSpo2Raw) ? liveSpo2Raw : null;
   const liveTemp = liveReading('temp');
@@ -390,7 +407,9 @@ export async function assembleQuickCheckFromRealtime(
   //   一旦兜底就会把旧数据标成「戒指真实回读」（用户实锤批评的数据混显）。
   //   后端 auto_data 本来就有这三项；没同步到就如实不展示，不编数字。
   // ★ 2026-11-13：本次现场测到的读数优先，其次才是已同步日值；两者都取不到就 null → 该项不展示。
-  const hr = liveHr ?? d('hr');
+  // ★ 2026-12-07：日值同样过心率闸门（与实时帧同一道），避免 1 bpm 脏值从 daily 漏进报告
+  const rawHr = liveHr ?? d('hr');
+  const hr = rawHr != null && physioValid('hr', rawHr) ? rawHr : null;
   // ★ 2026-11-13：读取兜底——若当日血氧日均值被脏值（如 1%）污染，回退为 null（不编数字，连上戒指重新同步后自动恢复）
   let spo2 = liveSpo2 ?? d('spo2');
   if (spo2 != null && !physioValid('spo2', spo2)) spo2 = null;

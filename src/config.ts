@@ -39,3 +39,12 @@ export const RING_DATA_SOURCE: 'backend' | 'native' = 'native';
 //   R2 也尚未在 Dashboard 开通，手机每次检查都要白等 10s 超时才回退，故改为已部署的 Worker 路径。
 // 工程期本地验证仍可走 src/data/appUpdate.ts 的 DEV_FALLBACK_URL（127.0.0.1:8765 + adb reverse）。
 export const UPDATE_MANIFEST_URL = 'https://data.lunamiraring.com/mira-app/update.json';
+
+/**
+ * ★ 2026-12-07：iOS 更新入口。
+ * iOS 不允许 App 内下载安装 IPA（沙盒 + 签名），唯一合规路径是跳 App Store 由系统更新。
+ * 注意：App Store 上「Luna Mira」的正式链接尚未确认 —— 当前用**应用商店搜索页**（中性，
+ * 不会误跳同名竞品）。拿到正式 id 后把这里改成 https://apps.apple.com/cn/app/<slug>/id<APP_ID> 即可，
+ * 设置页「检查更新」与说明书页下载区共用同一地址（说明书页同步写死在 public/manual/index.html）。
+ */
+export const IOS_APP_STORE_URL = 'https://apps.apple.com/cn/search?term=Luna%20Mira';
