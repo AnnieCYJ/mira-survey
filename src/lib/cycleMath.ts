@@ -370,7 +370,26 @@ export function computeCycle(
     phase = 'period';
   } else if (runs.length && recorded) {
     // 真实数据已覆盖该日：跳过日历经期分支，只用非经期相位（经期已收口）
-    if (Math.abs(offWrap - offOv) <= 2) phase = 'ovulation';
+    // ★ 2026-12-07（用户：「经期期间就用经期，不要跟卵泡期混一起」）：
+    //   经期段由「逐日经量记录」拼成，断记一天（如第 3 天没记经量）就被判成卵泡期——
+    //   用户正在经期里看到「卵泡期第 3 天」会觉得错乱。补充窗口规则：最近一段经期
+    //   若**未显式标记「经期结束」**，且查询日仍在经期窗口（run.start 起 periodLen 天
+    //   内、≤ 今天）→ 仍判经期。显式结束（periodEnd 标记）的段不外推，尊重用户收口。
+    const lastRun = runs[runs.length - 1];
+    const offFromRunStart = lastRun ? daysBetween(lastRun.start, tKey) : -1;
+    const inPeriodWindow =
+      lastRun != null &&
+      lastRun.source === 'flow' && // 未显式收口
+      offFromRunStart >= 0 &&
+      offFromRunStart < periodLen &&
+      daysBetween(tKey, realNowKey) >= 0;
+    if (inPeriodWindow) {
+      phase = 'period';
+      periodActive = true;
+      periodStart = lastRun.start;
+      periodEnd = null;
+      periodSource = 'flow';
+    } else if (Math.abs(offWrap - offOv) <= 2) phase = 'ovulation';
     else if (offWrap > offOv) phase = 'luteal';
     else phase = 'follicular';
   } else {
