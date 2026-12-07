@@ -42,6 +42,7 @@ import { useDeviceModel, hasMetric } from '../config/deviceModel';
 // ★ 2026-11-06 审查（docs/audit/03 🔴#4）：ECG 数值兜底格式化
 import { fmtEcgUnit } from '../lib/ecgFormat';
 import { physioValid } from '../lib/physioRange';
+import { resolveMetricCurrentValue } from '../lib/metricCurrentValue';
 import { saneBodyTemp } from '../data/ringDataIsolation';
 import { computeStressReport } from '../lib/stressAlgorithm';
 // ★ 2026-11-18(8)：修「身心压力详情页一直无数据」——用 dayAnchor 把锚定日换成报告查询时刻，
@@ -51,7 +52,7 @@ import { getQuickCheckResultSync, validQuickCheckResult } from '../data/quickChe
 import { healthStore, dayKey, type MetricKey as HSMetricKey, type ManualMeasurement } from '../data/healthStore';
 import { dateKeyOf, startOfWeek, addDays } from '../lib/dateUtils';
 import { isMonthTickDay, isYearTickMonth } from '../lib/chartAxis';
-import { RANGE_DEF, type RangeKey } from '../data/metrics';
+import { RANGE_DEF, BASIC_METRICS, type RangeKey } from '../data/metrics';
 import { compareLabel } from '../lib/periodLabels';
 import { useHealthStoreVersion } from '../hooks/useHealthStore';
 import { useMetricHeroAi } from '../hooks/useMetricHeroAi';
@@ -1794,16 +1795,6 @@ export default function MetricDetailScreen() {
     return { lineD: line, areaD: area, last: lastPt, dots: allDots };
   }, [w, useContinuous, series, plotW, plotH, yBounds]);
 
-  // 首点（用于变化率）：连续序列取 tPoints 首点
-  const firstReal = (() => {
-    if (useContinuous && series.tPoints && series.tPoints.length) return series.tPoints[0].v;
-    for (const v of series.points) if (v != null) return v;
-    return null;
-  })();
-  const deltaPct =
-    firstReal != null && series.latest != null && firstReal !== 0
-      ? Math.round(((series.latest - firstReal) / Math.abs(firstReal)) * 100)
-      : 0;
   const hasData = series.latest != null || series.avg != null;
   // ★ 2026-10-27（用户）：压力（身心压力）页的 hero 必须与首页「身心压力」卡同源 ——
   //   用 computeStressReport().score（SDK 压力 /12×100，0–100），而非原始 0–12 序列值（series.latest）。
@@ -1867,6 +1858,46 @@ export default function MetricDetailScreen() {
   if (params.key === 'spo2' && typeof heroVal === 'number' && !physioValid('spo2', heroVal)) {
     heroVal = (typeof series.avg === 'number' && physioValid('spo2', series.avg)) ? series.avg : null;
   }
+  // ★ 2026-12-07（用户实锤「HRV 外卡 59ms、详情 Hero 169ms 为什么不一样」）：
+  //   基础版 + 日视图 + 实时类指标，Hero 改走与洞察卡**同一取值器**（ring.metrics → daily →
+  //   本地缓存 + 同一套生理闸门），彻底消除同指标两条链三个数字打架。
+  //   ⚠ 仅 BASE_UI + day 生效；PRO_UI / 周月年 / 体温（已有独立同源处理）保持原样。
+  const currentFromRing = useMemo(() => {
+    if (!isBaseLayout || range !== 'day' || isStress || isEcg || params.key === 'temp') return null;
+    const key = params.key;
+    try {
+      return resolveMetricCurrentValue({
+        key,
+        metrics: ring.metrics,
+        daily: ring.daily,
+        lastUpdated: ring.lastUpdated as Record<string, number | null>,
+        isRealtime: BASIC_METRICS.some((b) => b.key === key),
+        dataStale: (ring?.curveStatus as any)?.dataStale === true,
+        deviceModelId: deviceModel.id,
+      });
+    } catch {
+      return null;
+    }
+  }, [isBaseLayout, range, isStress, isEcg, params.key, ring, deviceModel.id]);
+  if (currentFromRing) {
+    // 有权威当前值就对齐洞察卡；没有可信读数时保留原逻辑（null 显示「—」，不编数字）
+    if (currentFromRing.value != null) heroVal = currentFromRing.value;
+  }
+  // ★ 2026-12-07（用户 D-04：「↑182% 较区间首点」用夜间首点当基准、放大观感）：
+  //   基础版日视图的涨幅基准改为「当日区间均值」，且以最终展示的 heroVal 为分子，
+  //   与 Hero / 洞察卡三者同源。PRO_UI 与周月年保持原「区间首点」口径不变。
+  const dayDeltaBase = currentFromRing
+    ? (typeof series.avg === 'number' ? series.avg : null)
+    : (() => {
+        if (useContinuous && series.tPoints && series.tPoints.length) return series.tPoints[0].v;
+        for (const v of series.points) if (v != null) return v;
+        return null;
+      })();
+  const deltaLabel = currentFromRing ? '较当日均值' : '较区间首点';
+  const deltaPct =
+    dayDeltaBase != null && typeof heroVal === 'number' && dayDeltaBase !== 0
+      ? Math.round(((heroVal - dayDeltaBase) / Math.abs(dayDeltaBase)) * 100)
+      : 0;
   const heroUnit = isStress ? '/100' : (series.unit || undefined);
   // ★ 本轮（用户）：数字下方短 AI 分析（按指标语义判读，不太长）
   let heroAnalysis = buildHeroAnalysis(params.key, params.name, typeof heroVal === 'number' ? heroVal : null, range);
@@ -2053,7 +2084,7 @@ export default function MetricDetailScreen() {
                   ) : null}
                   {range === 'day' && hasData && !isStress && deltaPct !== 0 && series.kind !== 'cycle' && (
                     <Text style={[styles.delta, deltaPct > 0 ? styles.up : styles.down]}>
-                      {deltaPct > 0 ? '↑' : '↓'} {Math.abs(deltaPct)}% · 较区间首点
+                      {deltaPct > 0 ? '↑' : '↓'} {Math.abs(deltaPct)}% · {deltaLabel}
                     </Text>
                   )}
                   {range !== 'day' && hasData && prevDeltaPct !== 0 && (

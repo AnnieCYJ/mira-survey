@@ -76,8 +76,12 @@ export function resolveBaseBin(metric: MetricKey, dayKeys: string[]): BaseBinRes
 
 /** 图表下方的口径说明（BASE_UI 专用；PRO_UI 仍用原来的静态文案）。 */
 export function baseBinNote(r: BaseBinResult, metricLabel: string): string {
-  if (r.measured == null || r.samples < 3) {
-    return `柱宽 ${r.minutes} 分钟（默认口径）；当前范围内样本不足，实测间隔待戒指同步后重算。`;
+  // ★ 2026-12-07（真机实锤血氧详情写「实测约 0 分钟一点」）：
+  //   血氧约 1 分钟一点，computeMeasuredCadence 的中位数取整后可能是 0，
+  //   原判断只拦 null / samples<3，0 被当成有效值直接输出 → 文案荒谬。
+  //   measured < 1 分钟无物理意义（不可能比每分钟还密），统一走默认口径。
+  if (r.measured == null || r.measured < 1 || r.samples < 3) {
+    return `柱宽 ${r.minutes} 分钟（默认口径）；当前范围内样本不足或间隔过密，实测间隔待戒指同步后重算。`;
   }
   const mergeText = r.merged
     ? `实测约 ${r.measured} 分钟一点，为控制图表密度按 ${r.minutes} 分钟合并；`

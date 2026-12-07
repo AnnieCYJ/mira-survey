@@ -47,7 +47,9 @@ import { getTodaySeries } from '../lib/realSeries';
 import { RingBle, type RingState, type MetricKey as RingMetricKey, type EcgReading } from '../ble/RingBleManager';
 import { useDeviceModel, hasCap, type DeviceCapabilities } from '../config/deviceModel'; // ★ 2026-11-04（用户：双机型）
 // ★ 2026-11-05：基础版禁止把 HK18 历史归档当成当前戒指温度/皮电数据源
-import { LEGACY_HISTORY_BLOCKED_KEYS, saneBodyTemp } from '../data/ringDataIsolation';
+import { LEGACY_HISTORY_BLOCKED_KEYS } from '../data/ringDataIsolation';
+// ★ 2026-12-07：当前值取值链 / 生理闸门唯一真相源（与详情页 Hero 共用）
+import { resolveMetricCurrentValue } from '../lib/metricCurrentValue';
 import { healthStore, dayKey } from '../data/healthStore';
 import { useAppState } from '../state/AppState';
 import { useHealthStoreVersion, useEnsureDerivedMetrics } from '../hooks/useHealthStore';
@@ -686,52 +688,31 @@ export default function InsightScreen() {
     //   曾导致详情页显示 39℃）；只用「原生实时 → 当前戒指云端按天真实回读」两级。
     //   并挡住「心率 1 bpm」「日均体温 >38.5℃」这类明显不是生理读数的异常值。
     //   日值按云端真实日期标「M/D 日均」，不冒充今天。
-    const sane = (k: string, v: number | null | undefined): boolean => {
-      if (typeof v !== 'number' || !Number.isFinite(v)) return false;
-      if (k === 'hr') return v >= 30 && v <= 220;
-      if (k === 'spo2') return v >= 50 && v <= 100;
-      if (k === 'temp') {
-        const t = saneBodyTemp(v);
-        // 当前戒指只回读「日均体温」，日均 >38.5℃ 不可能是真实值 → 视为旧戒指/单位脏值
-        return t != null && (deviceModel.id !== 'BASE_UI' || t <= 38.5);
-      }
-      if (k === 'hrv') return v > 0 && v <= 300;
-      if (k === 'eda') return v >= 0 && v <= 99;
-      // ★ 2026-11-14：血压日值/实时值同样过闸（真机实锤 BP 检测回过 30/20 非生理值）
-      if (k === 'bpSys') return v >= 50 && v <= 280;
-      if (k === 'bpDia') return v >= 30 && v <= 180;
-      return true;
-    };
+    // ★ 2026-12-07：生理闸门已抽到 lib/metricCurrentValue.saneMetricValue（唯一真相源），
+    //   与详情页 Hero 共用同一套 hr/spo2/temp/hrv/eda/血压 边界，避免两处口径漂移。
     const localLast = (key: string): { v: number; t: number } | null => {
       const arr = getCachedHist(key);
       const last = arr.length ? arr[arr.length - 1] : null;
       return last && Number.isFinite(last.v) ? { v: last.v as number, t: last.t as number } : null;
     };
-    let real: number | null = null;
-    let measureTime: number | null = null;
+    // ★ 2026-12-07：取值链与生理闸门抽到 lib/metricCurrentValue 作唯一真相源，
+    //   详情页 Hero 也调用同一函数 —— 杜绝「外卡 59 / 详情 169」这类同指标两条链打架。
+    //   下方 UI 行为（value / 更新时间 / 来源标注）与原内联实现逐条等价。
+    const resolved = resolveMetricCurrentValue({
+      key: m.key,
+      metrics: ring.metrics,
+      daily: ring.daily,
+      lastUpdated: ring.lastUpdated as Record<string, number | null>,
+      isRealtime,
+      dataStale,
+      deviceModelId: deviceModel.id,
+      cacheLast: localLast(m.key),
+      cacheLastT: getCachedLastT(m.key),
+    });
+    const real: number | null = resolved.value;
+    let measureTime: number | null = resolved.updatedAt;
     let sourceLabel: string | undefined;
-    if (isRealtime) {
-      const rt = ring.metrics[rk] ?? null;
-      if (!dataStale && sane(m.key, rt)) {
-        real = rt ?? null;
-        measureTime = ring.lastUpdated[rk] ?? null;
-      } else {
-        const dv = ring.daily[rk] ?? null;
-        const loc = localLast(m.key);
-        if (sane(m.key, dv)) { real = dv ?? null; measureTime = loc?.t ?? null; sourceLabel = dailySourceLabel; }
-        else if (loc && sane(m.key, loc.v)) { real = loc.v; measureTime = loc.t; }
-        else { measureTime = ring.lastUpdated[rk] ?? null; }
-      }
-    } else {
-      const dv = ring.daily[m.key] ?? null;
-      const loc = localLast(m.key);
-      if (sane(m.key, dv)) {
-        real = dv ?? null;
-        measureTime = getCachedLastT(m.key);
-        sourceLabel = measureTime == null ? dailySourceLabel : undefined;
-      } else if (loc && sane(m.key, loc.v)) { real = loc.v; measureTime = loc.t; }
-      else measureTime = getCachedLastT(m.key);
-    }
+    if (!isRealtime && resolved.fromDaily) sourceLabel = dailySourceLabel;
     // ★ 2026-11-06（用户）：右上角改为显示「最新更新时间」，不再显示「M/D 日均」/相对时间
     const rawUpdatedAt: number | null =
       measureTime ??
