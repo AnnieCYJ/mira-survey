@@ -1,9 +1,9 @@
 {
-  "versionCode": 227,
-  "versionName": "1.6.75",
-  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.75-pro-20261205.apk",
-  "sizeBytes": 99725698,
-  "sha256": "4c018b1c78c8618c3c6eea90618cc1705584cb2ec8770dbb965b47fd2cdaf650",
-  "notes": "调整 · 声音混音改成轮流放：光指到哪段哪段响，每段轮一段时间再换\n调整 · 设了定时的话几段声音平均分开轮（30 分钟 ÷ 3 段 = 每段 10 分钟）\n优化 · 混音页删掉多余小字，界面更干净\n优化 · 行动页顶部卡片放正，不再倾斜",
-  "releasedAt": "2026-12-05T04:37:01.155Z"
+  "versionCode": 228,
+  "versionName": "1.6.76",
+  "apkUrl": "https://app.lunamiraring.com/downloads/LunaMira-1.6.76-pro-20261207.apk",
+  "sizeBytes": 99356292,
+  "sha256": "0d653641519898eb766ddae67706b2cbb28344b34a201aa03b6de13950db372f",
+  "notes": "修复 · 睡眠恢复详情页点了就闪退，现在能正常打开\n修复 · 隐私政策页白屏，正文与开源致谢完整显示\n修复 · 经期第3天误显示卵泡期，经期期间统一显示为经期\n修复 · HRV 洞察页与详情页数字不一致，两处已统一来源\n修复 · 体检卡偶发「心率1次/分」脏值，已过滤不显示\n修复 · 运动建议「开始记录」按钮无响应\n优化 · 首页经期叙事覆盖整个周期，不只经期几天\n优化 · 家人详情页排版字体与其他模块统一",
+  "releasedAt": "2026-12-07T10:00:10.260Z"
 }
