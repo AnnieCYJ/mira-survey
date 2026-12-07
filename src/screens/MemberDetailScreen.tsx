@@ -1,25 +1,34 @@
 /**
- * MemberDetailScreen —— 家人健康详情页（A+C 合并稿 · 隐私优先）
+ * MemberDetailScreen —— 家人健康详情页（A+C 内容 · App 标准详情页骨架）
  *
- * ★ 2026-12-07（用户拍板「详情页用 A+C 合并稿」）：按 member-detail-combined.html 落 RN。
- *   结构 = 顶栏 → 身份行（头像/关系/已绑定时长/最近同步）→ 今日结论带 →
- *   2×2 结论瓦片（带变化方向副文）→ 4 维×7 天结论热力 → 心情/经期行 →
- *   一周解读 → 关心动作 → 隐私脚注。
+ * ★ 2026-12-07 第二轮（用户：「排列太紧、设计不清晰、字体大小整个设计跟 App 不一样」）
+ *   → 弃用自造样式，完全对齐 App 标准详情页设计语言（与 SleepRegularity /
+ *     StressRecovery 详情页同一套骨架）：
+ *     bgGradStops 根渐变 → ScreenContainer → BackButton + h2 标题 → 标准卡片流。
+ *   · 卡片 = theme.shadow.card + cardBg + theme.radius.card + cardPad(20)，
+ *     卡间距 space.md —— 告别上一版 11~13px 的拥挤小卡；
+ *   · 字号全部走 theme.fontSize（card 18 / body 15 / sm 13.5 / micro 11 / tiny 10），
+ *     不再出现自造的 10/11/11.5/13.5 裸值；
+ *   · 「2×2 结论瓦片」改为全站通行的 **StatRow 行式排版**（标签左 / 数值右 +
+ *     hairline 分隔），与其他详情页「数据概览」完全同款；
+ *   · 顶部统一 BackButton（圆形白底 + 左箭头），不再自造小圆钮。
  *
- * 数据边界（品牌铁律）：
- *   · FamilyMember 的详情字段全部可选——**哪个字段没有，对应那块整块不渲染**，
- *     不占位也不造数；今日结论缺失显示安静的「等待数据」。
- *   · 热力矩阵/一周解读只在 week / weekInsight 有数据时渲染（QA 深链可注入演示）。
- *   · 只显示结论（平稳/偏慢），绝不渲染原始逐点数据；不下诊断。
+ * 内容结构（A+C 合并稿保留）：身份 → 今天结论 → 今日结论行 → 近 7 天结论色块 →
+ *   状态补充（心情/经期）→ 一周解读 → 关心动作 → 隐私脚注。
+ *
+ * 数据边界（品牌铁律，不变）：字段可选，没有的整块不渲染，不占位不造数。
  */
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, StatusBar, Vibration } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, TouchableOpacity, StyleSheet, Vibration } from 'react-native';
+import { LinearGradient as BgGradient } from 'expo-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/RootStackNavigator';
 import { theme } from '../theme/theme';
+import { mm } from '../theme/mindmate';
+import ScreenContainer from '../components/ScreenContainer';
+import BackButton from '../components/BackButton';
 import {
   familyStore, REL_LABEL, REL_EMOJI, FAMILY_NO_DATA_LABEL,
   type FamilyMember, type FamilyWeekDay, type FamilyCellTone,
@@ -28,9 +37,9 @@ import {
 /** 结论色（与 FAMILY_TONE_COLOR 同源口径：good=绿，fair/low=粉） */
 const CELL_GOOD = 'rgba(155,211,126,0.55)';
 const CELL_ATT = 'rgba(242,163,198,0.70)';
-const CELL_NONE = 'rgba(255,255,255,0.06)';
+const CELL_NONE = 'rgba(255,255,255,0.08)';
 const ATT_TXT = '#F2A3C6';
-const GOOD_TXT = '#8FD3A0';
+const GOOD_TXT = '#9BD37E';
 
 function cellColor(t?: FamilyCellTone): string {
   if (t === 'good') return CELL_GOOD;
@@ -59,186 +68,202 @@ function weekDayLabels(): { label: string; today: boolean }[] {
   return out;
 }
 
+/** 一行指标（标签左 / 数值右 + 可选小注），与详情页其他卡片同款排版。 */
+function StatRow({ label, value, note, last, valueColor }: {
+  label: string; value: string; note?: string; last?: boolean; valueColor?: string;
+}) {
+  return (
+    <View style={[styles.statRow, last && styles.statRowLast]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.statLabel}>{label}</Text>
+        {note ? <Text style={styles.statNote}>{note}</Text> : null}
+      </View>
+      <Text style={[styles.statValue, valueColor ? { color: valueColor } : null]}>{value}</Text>
+    </View>
+  );
+}
+
 export default function MemberDetailScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'MemberDetail'>>();
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList, 'MemberDetail'>>();
   const route = useRoute<RouteProp<RootStackParamList, 'MemberDetail'>>();
   const id = route.params?.memberId;
   const m: FamilyMember | undefined = id ? familyStore.getMember(id) : undefined;
 
   if (!m) {
     return (
-      <View style={s.root}>
-        <StatusBar barStyle="light-content" />
-        <View style={s.head}>
-          <TouchableOpacity style={s.back} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-            <Text style={s.backIco}>‹</Text>
-          </TouchableOpacity>
-          <Text style={s.headTitle}>家人健康</Text>
-          <View style={{ width: theme.sp(8) }} />
-        </View>
-        <View style={s.empty}><Text style={s.emptyTxt}>未找到该成员</Text></View>
+      <View style={{ flex: 1 }}>
+        <BgGradient
+          colors={[...theme.colors.bgGradStops] as unknown as string[]}
+          locations={[...theme.colors.bgGradLocs] as unknown as number[]}
+          style={StyleSheet.absoluteFill}
+        />
+        <ScreenContainer topFadeColor={theme.colors.bgTop}>
+          <View style={styles.header}>
+            <BackButton onPress={() => navigation.goBack()} />
+            <Text style={styles.title}>家人健康</Text>
+          </View>
+          <View style={styles.card}>
+            <Text style={styles.emptyText}>未找到该成员</Text>
+          </View>
+        </ScreenContainer>
       </View>
     );
   }
 
-  const toneColor = m.statusTone === 'good' ? GOOD_TXT : m.statusTone ? ATT_TXT : theme.colors.ui.white70;
+  const toneColor = m.statusTone === 'good' ? GOOD_TXT : m.statusTone ? ATT_TXT : mm.colors.ink;
   const dur = boundDuration(m.boundAt);
   const days = weekDayLabels();
   const week = m.week;
   const hasHeat = Array.isArray(week) && week.length === 7;
-
-  // 2×2 结论瓦片：只放有数据的（没有的整块不渲染，不造假）
-  const tiles: { k: string; ico: string; v: string; sub?: string; d?: string; dTone?: 'ok' | 'att' }[] = [];
-  if (m.recoveryScore != null) tiles.push({
-    k: '恢复指数', ico: '💤', v: `${m.recoveryScore}`, sub: '/100',
-    d: m.recoveryDelta != null ? (m.recoveryDelta < 0 ? `比昨天低 ${-m.recoveryDelta} 分` : `比昨天高 ${m.recoveryDelta} 分`) : undefined,
-    dTone: m.recoveryDelta != null && m.recoveryDelta < 0 ? 'att' : 'ok',
-  });
-  if (m.sleepHours != null) tiles.push({ k: '睡眠', ico: '🛏', v: `${m.sleepHours}`, sub: '小时', d: m.sleepNote });
-  if (m.stressLabel) tiles.push({ k: '身心压力', ico: '⚡', v: m.stressLabel, d: m.stressNote, dTone: 'att' });
-  if (m.steps != null) tiles.push({ k: '活动', ico: '🚶', v: `${Math.round(m.steps / 100) / 10}`, sub: 'k 步', d: m.stepsNote, dTone: 'ok' });
-
-  const heatRows: { label: string; key: keyof FamilyWeekDay }[] = [
-    { label: '恢复', key: 'recovery' },
-    { label: '睡眠', key: 'sleep' },
-    { label: '压力', key: 'stress' },
-    { label: '心情', key: 'mood' },
-  ];
-
   const careOn = m.statusTone === 'fair' || m.statusTone === 'low';
 
+  // 今日结论行（只放有数据的，没有的整行不渲染，不造假）
+  const hasRecovery = m.recoveryScore != null;
+  const hasSleep = m.sleepHours != null;
+  const hasStress = !!m.stressLabel;
+  const hasSteps = m.steps != null;
+  const hasAnyStat = hasRecovery || hasSleep || hasStress || hasSteps;
+  const hasMoodRow = !!m.mood || !!m.menstrualPhase;
+  const lastStatIs = !hasSteps ? (!hasStress ? (!hasSleep ? (hasRecovery ? 'recovery' : null) : 'sleep') : 'stress') : 'steps';
+
   return (
-    <View style={s.root}>
-      <StatusBar barStyle="light-content" />
-      <LinearGradient style={StyleSheet.absoluteFill} colors={['#0C2A45', '#0E3356', '#0A2740']} locations={[0, 0.52, 1]} />
-
-      {/* 顶栏 */}
-      <View style={s.head}>
-        <TouchableOpacity style={s.back} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <Text style={s.backIco}>‹</Text>
-        </TouchableOpacity>
-        <Text style={s.headTitle}>家人健康</Text>
-        <View style={{ width: theme.sp(8) }} />
-      </View>
-
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {/* 身份行 */}
-        <View style={s.who}>
-          <View style={[s.avatar, { backgroundColor: m.avatarColor, shadowColor: m.avatarColor }]}>
-            <Text style={s.avatarL}>{m.avatarLetter}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.name}>{m.name}</Text>
-            <View style={s.relChip}>
-              <Text style={s.relChipTxt}>{REL_EMOJI[m.relationship]} {REL_LABEL[m.relationship]}{dur ? ` · ${dur}` : ''}</Text>
-            </View>
-          </View>
-          {m.lastSyncLabel ? (
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={s.syncK}>最近同步</Text>
-              <Text style={s.syncV}>{m.lastSyncLabel}</Text>
-            </View>
-          ) : null}
+    <View style={{ flex: 1 }}>
+      <BgGradient
+        colors={[...theme.colors.bgGradStops] as unknown as string[]}
+        locations={[...theme.colors.bgGradLocs] as unknown as number[]}
+        style={StyleSheet.absoluteFill}
+      />
+      <ScreenContainer topFadeColor={theme.colors.bgTop}>
+        {/* 顶部返回 + 标题：与其他详情页同款 h2 */}
+        <View style={styles.header}>
+          <BackButton onPress={() => navigation.goBack()} />
+          <Text style={styles.title}>家人健康</Text>
         </View>
 
-        {/* 今日结论带 */}
-        {m.statusLabel ? (
-          <View style={[s.today, { borderColor: 'rgba(242,163,198,0.30)' }]}>
-            <Text style={s.todayEmoji}>{m.statusEmoji ?? '🌙'}</Text>
+        {/* ① 身份卡 */}
+        <View style={styles.card}>
+          <View style={styles.whoRow}>
+            <View style={[styles.avatar, { backgroundColor: m.avatarColor }]}>
+              <Text style={styles.avatarL}>{m.avatarLetter}</Text>
+            </View>
             <View style={{ flex: 1 }}>
-              <Text style={[s.todayTitle, { color: toneColor }]}>今天{m.statusLabel}</Text>
-              <Text style={s.todayNote}>{m.todayNote ?? '结论来自 TA 分享的数据。'}</Text>
+              <Text style={styles.name}>{m.name}</Text>
+              <Text style={styles.whoSub}>
+                {REL_EMOJI[m.relationship]} {REL_LABEL[m.relationship]}{dur ? ` · ${dur}` : ''}
+                {m.lastSyncLabel ? ` · 最近同步 ${m.lastSyncLabel}` : ''}
+              </Text>
             </View>
           </View>
-        ) : (
-          <View style={s.todayEmpty}>
-            <Text style={s.todayEmptyTxt}>{FAMILY_NO_DATA_LABEL} · 结论会随 TA 的分享出现在这里</Text>
-          </View>
-        )}
+        </View>
 
-        {/* 2×2 结论瓦片 */}
-        {tiles.length > 0 ? (
-          <View style={s.tiles}>
-            {tiles.map((t) => (
-              <View key={t.k} style={s.tile}>
-                <Text style={s.tileK}>{t.k} <Text style={{ fontSize: 11 }}>{t.ico}</Text></Text>
-                <View style={s.tileValRow}>
-                  <Text style={s.tileV}>{t.v}</Text>
-                  {t.sub ? <Text style={s.tileSub}>{t.sub}</Text> : null}
-                </View>
-                {t.d ? <Text style={[s.tileD, { color: t.dTone === 'att' ? ATT_TXT : GOOD_TXT }]}>{t.d}</Text> : <View style={{ height: 12 }} />}
-              </View>
-            ))}
+        {/* ② 今天（hero：结论 + 一句解释） */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>今天</Text>
+          {m.statusLabel ? (
+            <>
+              <Text style={[styles.heroVal, { color: toneColor }]}>{m.statusLabel} {m.statusEmoji ?? ''}</Text>
+              <Text style={styles.heroAnalysis}>{m.todayNote ?? '结论来自 TA 分享的数据。'}</Text>
+            </>
+          ) : (
+            <Text style={styles.emptyText}>{FAMILY_NO_DATA_LABEL} · 结论会随 TA 的分享出现在这里</Text>
+          )}
+        </View>
+
+        {/* ③ 今日结论（StatRow 行式，与全站「数据概览」同款） */}
+        {hasAnyStat ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>今日结论</Text>
+            <View style={{ marginTop: theme.sp(1) }}>
+              {hasRecovery ? (
+                <StatRow
+                  label="恢复指数"
+                  value={`${m.recoveryScore}`}
+                  note={m.recoveryDelta != null ? (m.recoveryDelta < 0 ? `比昨天低 ${-m.recoveryDelta} 分` : `比昨天高 ${m.recoveryDelta} 分`) : undefined}
+                  valueColor={m.recoveryDelta != null && m.recoveryDelta < 0 ? ATT_TXT : undefined}
+                  last={lastStatIs === 'recovery'}
+                />
+              ) : null}
+              {hasSleep ? (
+                <StatRow label="睡眠" value={`${m.sleepHours} 小时`} note={m.sleepNote} last={lastStatIs === 'sleep'} />
+              ) : null}
+              {hasStress ? (
+                <StatRow label="身心压力" value={m.stressLabel!} note={m.stressNote} valueColor={ATT_TXT} last={lastStatIs === 'stress'} />
+              ) : null}
+              {hasSteps ? (
+                <StatRow label="活动" value={`${Math.round(m.steps! / 100) / 10}k 步`} note={m.stepsNote} last={lastStatIs === 'steps'} />
+              ) : null}
+            </View>
           </View>
         ) : null}
 
-        {/* 4 维×7 天结论热力（只有 week 数据才渲染） */}
+        {/* ④ 近 7 天 · 结论色块（只有 week 数据才渲染） */}
         {hasHeat ? (
-          <View style={s.heat}>
-            <View style={s.heatHead}>
-              <Text style={s.heatHeadB}>近 7 天 · 结论色块</Text>
-              <Text style={s.heatHeadL}>绿=平稳 粉=偏慢</Text>
-            </View>
-            {heatRows.map((r) => (
-              <View key={r.key} style={s.heatRow}>
-                <Text style={s.heatRowLabel}>{r.label}</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>近 7 天</Text>
+            <Text style={styles.chartHint}>绿=平稳 粉=偏慢 · 今天高亮</Text>
+            <View style={{ marginTop: theme.sp(2) }}>
+              {(['recovery', 'sleep', 'stress', 'mood'] as const).map((key) => (
+                <View key={key} style={styles.heatRow}>
+                  <Text style={styles.heatRowLabel}>
+                    {key === 'recovery' ? '恢复' : key === 'sleep' ? '睡眠' : key === 'stress' ? '压力' : '心情'}
+                  </Text>
+                  {days.map((d, i) => (
+                    <View
+                      key={i}
+                      style={[styles.cell, { backgroundColor: cellColor(week![i]?.[key] ?? 'none') }, d.today && styles.cellNow]}
+                    />
+                  ))}
+                </View>
+              ))}
+              <View style={styles.heatRow}>
+                <View style={{ width: 34 }} />
                 {days.map((d, i) => (
-                  <View
-                    key={i}
-                    style={[s.cell, { backgroundColor: cellColor(week![i]?.[r.key] ?? 'none') }, d.today && s.cellNow]}
-                  />
+                  <Text key={i} style={[styles.wd, d.today && styles.wdToday]}>{d.label}</Text>
                 ))}
               </View>
-            ))}
-            <View style={s.heatRow}>
-              <View style={{ width: 30 }} />
-              {days.map((d, i) => (
-                <Text key={i} style={[s.wd, d.today && s.wdToday]}>{d.label}</Text>
-              ))}
             </View>
           </View>
         ) : null}
 
-        {/* 心情 / 经期行 */}
-        {m.mood || m.menstrualPhase ? (
-          <View style={s.moodRow}>
-            {m.mood ? (
-              <View style={s.moodCell}><Text style={s.moodIco}>😌</Text><Text style={s.moodTxt}>自报 · {moodLabel(m.mood)}</Text></View>
-            ) : null}
-            {m.menstrualPhase ? (
-              <View style={s.moodCell}><Text style={s.moodIco}>🌸</Text><Text style={s.moodTxt}>经期阶段 · {m.menstrualPhase}</Text></View>
-            ) : null}
+        {/* ⑤ 状态补充（心情 / 经期，行式） */}
+        {hasMoodRow ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>状态补充</Text>
+            <View style={{ marginTop: theme.sp(1) }}>
+              {m.mood ? <StatRow label="心情（TA 自报）" value={moodLabel(m.mood)} /> : null}
+              {m.menstrualPhase ? <StatRow label="经期阶段" value={m.menstrualPhase} last={!m.mood} /> : null}
+            </View>
           </View>
         ) : null}
 
-        {/* 一周解读 */}
+        {/* ⑥ 一周解读 */}
         {m.weekInsight ? (
-          <View style={s.insight}>
-            <Text style={s.insightTxt}><Text style={[s.insightB, { color: toneColor }]}>这周读出来的一件事</Text>：{m.weekInsight}</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>这周读出来的一件事</Text>
+            <Text style={styles.heroAnalysis}>{m.weekInsight}</Text>
           </View>
         ) : null}
 
-        {/* 关心动作（只在状态偏低时出现） */}
+        {/* ⑦ 关心动作（只在状态偏低时出现） */}
         {careOn ? (
-          <View style={s.care}>
-            <Text style={s.careTxt}>{m.name}的状态这两天偏低，有空关心一下{m.relationship === 'mother' ? '她' : 'TA'}吧</Text>
+          <View style={styles.card}>
+            <Text style={styles.careTxt}>{m.name}的状态这两天偏低，有空关心一下{m.relationship === 'mother' ? '她' : 'TA'}吧</Text>
             <TouchableOpacity
-              style={s.careBtn}
+              style={styles.careBtnWrap}
               activeOpacity={0.8}
               onPress={() => Vibration.vibrate(15)}
               accessibilityLabel={`问候一下${m.name}`}
             >
-              <Text style={s.careBtnTxt}>问候一下{m.relationship === 'mother' ? '她' : 'TA'}</Text>
+              <Text style={styles.careBtnTxt}>问候一下{m.relationship === 'mother' ? '她' : 'TA'}</Text>
             </TouchableOpacity>
           </View>
         ) : null}
 
-        {/* 隐私脚注 */}
-        <Text style={s.privacy}>
-          仅显示{m.name}愿意分享的状态结论，原始健康数据留在 TA 自己的设备上。色块只表达「结论」（平稳/偏慢），
-          Mira 不做跨设备逐点同步，也不下诊断。
+        <Text style={styles.foot}>
+          仅显示{m.name}愿意分享的状态结论，原始健康数据留在 TA 自己的设备上。
+          色块只表达「结论」（平稳/偏慢），不做跨设备逐点同步，也不下诊断。
         </Text>
-      </ScrollView>
+      </ScreenContainer>
     </View>
   );
 }
@@ -248,71 +273,92 @@ function moodLabel(m: string): string {
   return map[m] ?? m;
 }
 
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.bgBottom },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.space.screen, paddingTop: theme.space.xl, paddingBottom: theme.sp(1.5) },
-  back: { width: theme.sp(8), height: theme.sp(8), borderRadius: theme.sp(4), backgroundColor: theme.colors.ui.white10, borderWidth: 1, borderColor: theme.colors.ui.white14, alignItems: 'center', justifyContent: 'center' },
-  backIco: { color: theme.colors.ui.white78, fontSize: 20, lineHeight: 24, marginTop: -2 },
-  headTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textWhite },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyTxt: { color: theme.colors.textSub, fontSize: theme.fontSize.body },
+const styles = StyleSheet.create({
+  /* 头部：与 SleepRegularity 等详情页同款 */
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: theme.space.md },
+  title: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.medium, color: mm.colors.ink },
 
-  body: { padding: theme.space.screen, paddingTop: theme.sp(1), paddingBottom: theme.space.xl },
-  /* 身份行 */
-  who: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), marginBottom: theme.sp(3) },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.35, shadowRadius: 8 },
-  avatarL: { color: theme.colors.textWhite, fontSize: 17, fontWeight: '700' },
-  name: { fontSize: 17, fontWeight: '650' as any, color: theme.colors.textWhite, letterSpacing: -0.2 },
-  relChip: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 9, paddingVertical: 2.5, borderRadius: 100, backgroundColor: theme.colors.ui.white12, borderWidth: 1, borderColor: theme.colors.ui.white22 },
-  relChipTxt: { fontSize: 10.5, color: theme.colors.ui.white78 },
-  syncK: { fontSize: 10, color: theme.colors.ui.white50 },
-  syncV: { fontSize: 11, color: theme.colors.ui.white78, marginTop: 1 },
+  /* 标准卡片（与全站详情页同款） */
+  card: {
+    ...theme.shadow.card,
+    backgroundColor: theme.colors.cardBg,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    padding: theme.space.cardPad,
+    marginBottom: theme.space.md,
+    alignSelf: 'stretch',
+    width: '100%',
+  },
+  cardTitle: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold, color: mm.colors.ink },
 
-  /* 今日结论带 */
-  today: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5), padding: 12, paddingLeft: 14, borderRadius: 16, backgroundColor: 'rgba(242,163,198,0.12)', borderWidth: 1 },
-  todayEmoji: { fontSize: 20 },
-  todayTitle: { fontSize: 13.5, fontWeight: '650' as any },
-  todayNote: { fontSize: 11, color: theme.colors.ui.white72, marginTop: 3, lineHeight: 16 },
-  todayEmpty: { padding: 12, borderRadius: 16, backgroundColor: theme.colors.ui.white10, borderWidth: 1, borderColor: theme.colors.ui.white14, alignItems: 'center' },
-  todayEmptyTxt: { fontSize: 11.5, color: theme.colors.ui.white50 },
+  /* ① 身份行 */
+  whoRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(3) },
+  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  avatarL: { color: theme.colors.textWhite, fontSize: theme.fontSize.lg, fontWeight: '700' },
+  name: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold, color: mm.colors.ink },
+  whoSub: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, marginTop: theme.sp(0.75) },
 
-  /* 2×2 结论瓦片 */
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.sp(2), marginTop: theme.sp(2.5) },
-  tile: { width: '47.5%', flexGrow: 1, padding: 11, paddingLeft: 13, borderRadius: 14, backgroundColor: theme.colors.ui.white10, borderWidth: 1, borderColor: theme.colors.ui.white14 },
-  tileK: { fontSize: 10, color: theme.colors.ui.white50 },
-  tileValRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 5 },
-  tileV: { fontSize: 17, fontWeight: '650' as any, color: theme.colors.textWhite, letterSpacing: -0.2 },
-  tileSub: { fontSize: 10, color: theme.colors.ui.white50, marginLeft: 2 },
-  tileD: { fontSize: 10, marginTop: 3 },
+  /* ② 今天 hero */
+  heroVal: {
+    fontSize: theme.fontSize.stat,
+    fontWeight: theme.weight.semibold,
+    marginTop: theme.sp(1.5),
+    lineHeight: theme.fontSize.stat * 1.2,
+  },
+  heroAnalysis: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textBody,
+    lineHeight: theme.fontSize.sm * 1.55,
+    marginTop: theme.sp(1.5),
+  },
+  emptyText: { fontSize: theme.fontSize.sm, color: theme.colors.textSub, marginTop: theme.sp(1.5), lineHeight: theme.fontSize.sm * 1.5 },
 
-  /* 热力矩阵 */
-  heat: { marginTop: theme.sp(2.5), padding: 12, paddingLeft: 14, borderRadius: 14, backgroundColor: theme.colors.ui.white10, borderWidth: 1, borderColor: theme.colors.ui.white14 },
-  heatHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: theme.sp(2) },
-  heatHeadB: { fontSize: 10, color: theme.colors.ui.white78, fontWeight: '600' },
-  heatHeadL: { fontSize: 10, color: theme.colors.ui.white50 },
-  heatRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
-  heatRowLabel: { width: 30, fontSize: 10, color: theme.colors.ui.white72 },
-  cell: { flex: 1, height: 17, borderRadius: 5 },
+  /* ③④ StatRow / 色块 */
+  statRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: theme.sp(1.75),
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.ui.borderSoft,
+  },
+  statRowLast: { borderBottomWidth: 0, paddingBottom: 0 },
+  statLabel: { fontSize: theme.fontSize.sm, color: theme.colors.textInk },
+  statNote: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, marginTop: theme.sp(0.5) },
+  statValue: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.semibold, color: mm.colors.ink, textAlign: 'right' },
+
+  chartHint: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, marginTop: theme.sp(1), lineHeight: 17 },
+  heatRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.25), marginBottom: theme.sp(1.25) },
+  heatRowLabel: { width: 34, fontSize: theme.fontSize.sm, color: theme.colors.textInk },
+  cell: { flex: 1, height: 22, borderRadius: 6 },
   cellNow: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' },
-  wd: { flex: 1, fontSize: 9.5, color: theme.colors.ui.white50, textAlign: 'center' },
-  wdToday: { color: theme.colors.textWhite, fontWeight: '700' as any },
+  wd: { flex: 1, fontSize: theme.fontSize.axis, color: theme.colors.textSub, textAlign: 'center' },
+  wdToday: { color: mm.colors.ink, fontWeight: theme.weight.semibold },
 
-  /* 心情 / 经期行 */
-  moodRow: { flexDirection: 'row', gap: theme.sp(2), marginTop: theme.sp(2.5) },
-  moodCell: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.5), padding: 10, paddingLeft: 12, borderRadius: 14, backgroundColor: theme.colors.ui.white10, borderWidth: 1, borderColor: theme.colors.ui.white14 },
-  moodIco: { fontSize: 15 },
-  moodTxt: { fontSize: 11.5, color: theme.colors.ui.white72 },
+  /* ⑦ 关心 */
+  careTxt: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textBody,
+    lineHeight: theme.fontSize.sm * 1.55,
+  },
+  careBtnWrap: {
+    alignSelf: 'flex-start',
+    marginTop: theme.sp(2),
+    paddingHorizontal: theme.sp(3.5),
+    paddingVertical: theme.sp(1.75),
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.accentSolid,
+  },
+  careBtnTxt: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.medium, color: theme.colors.textWhite },
 
-  /* 一周解读 */
-  insight: { marginTop: theme.sp(2.5), padding: 11, paddingLeft: 13, borderRadius: 14, backgroundColor: theme.colors.ui.white10, borderWidth: 1, borderColor: theme.colors.ui.white14 },
-  insightTxt: { fontSize: 11.5, lineHeight: 18, color: theme.colors.ui.white72 },
-  insightB: { fontWeight: '600' },
-
-  /* 关心动作 */
-  care: { marginTop: theme.sp(3), flexDirection: 'row', alignItems: 'center', gap: theme.sp(2), padding: 11, paddingLeft: 13, borderRadius: 14, backgroundColor: theme.colors.ui.white12, borderWidth: 1, borderColor: theme.colors.ui.white22 },
-  careTxt: { flex: 1, fontSize: 11.5, color: theme.colors.ui.white72, lineHeight: 17 },
-  careBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 100, backgroundColor: theme.colors.ui.white22, borderWidth: 1, borderColor: theme.colors.ui.white28 },
-  careBtnTxt: { fontSize: 11, color: theme.colors.textWhite },
-
-  privacy: { fontSize: 9.5, color: theme.colors.ui.white50, lineHeight: 16, marginTop: theme.sp(3) },
+  foot: {
+    fontSize: theme.fontSize.tiny,
+    color: theme.colors.textSub,
+    textAlign: 'center',
+    lineHeight: theme.fontSize.tiny * 1.6,
+    marginTop: theme.space.md,
+    marginBottom: theme.space.md,
+    alignSelf: 'stretch',
+  },
 });
