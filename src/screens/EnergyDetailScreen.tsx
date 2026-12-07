@@ -1716,7 +1716,10 @@ const styles = StyleSheet.create({
   vo2Head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   vo2Link: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: theme.sp(2) },
   vo2LinkTxt: { fontSize: theme.fontSize.micro, color: theme.colors.textSub },
-  vo2ValRow: { flexDirection: 'row', alignItems: 'baseline', gap: theme.sp(1.5), marginTop: theme.sp(1) },
+  // ★ 2026-12-07 崩溃修复：不能用 alignItems:'baseline'——vo2Band 是 View 胶囊，没有 Yoga 基线，
+  //   会触发 calculateBaseline fatal（与 SleepAnalysisCard durRow 同款崩溃）。改 center 行，
+  //   胶囊自带 alignSelf:center 视觉不受影响。
+  vo2ValRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(1.5), marginTop: theme.sp(1) },
   vo2Val: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.bold as any, color: theme.colors.textTitle },
   vo2Unit: { fontSize: theme.fontSize.sm, color: theme.colors.textSub },
   vo2Band: {

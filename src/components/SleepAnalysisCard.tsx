@@ -236,11 +236,19 @@ export default function SleepAnalysisCard({ day, segments, phys, onOpenMetric, s
       </View>
 
       {/* ① 总时长（大字） */}
+      {/* ★ 2026-12-07 崩溃修复（真机 Jetsam 之外的 EXC_CRASH SIGABRT，Yoga calculateBaseline fatal）：
+          原 durRow 一层就用了 alignItems:'baseline'，但里面除 Text 外还有 VerdictTag（View 胶囊）
+          与 durInfo View（InfoDot 容器）——View 没有 Yoga 基线，total>0（昨夜有睡眠数据）时
+          首次渲染该分支 → 点开「睡眠恢复」即闪退。昨晚用户首次有了睡眠数据，今天必现。
+          修法与本文件 rowValWrap（2026-10-13）同款两层拆分：baseline 只留数字+单位纯 Text，
+          View 类子元素放外层 center 行，视觉不变（durInfo 原本就 alignSelf:center）。 */}
       <View style={styles.durRow}>
         {total > 0 ? (
           <>
-            <Text style={styles.dur}>{fmtDurCn(total)}</Text>
-            <Text style={styles.durUnit}>总睡眠</Text>
+            <View style={styles.durValRow}>
+              <Text style={styles.dur}>{fmtDurCn(total)}</Text>
+              <Text style={styles.durUnit}>总睡眠</Text>
+            </View>
             <VerdictTag v={vTotal} style={styles.durVerdict} />
             <View style={styles.durInfo}>
               <InfoDot onPress={() => openInfo('duration', `昨夜 ${fmtDurCn(total)}`)} />
@@ -562,8 +570,11 @@ const styles = StyleSheet.create({
   chev: { transform: [{ rotate: '90deg' }], marginLeft: theme.space.sm },
   chevOpen: { transform: [{ rotate: '-90deg' }] },
   // 时长（对齐 sleep-recovery-preview.html：总睡眠 22px / 单位 11px，同预览 .durRow2）
-  /* ★ 2026-11-09（一致性排查）：数字 + 单位是二元行，显式 nowrap 锁死基线，避免换行后错落 */
-  durRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'nowrap', marginTop: theme.space.xs },
+  /* ★ 2026-12-07 崩溃修复：durRow 改为外层 center 行（只挂 Text/View 兄弟，不再要基线），
+     数字+单位挪进内层 durValRow 做 baseline 对齐——View 混进 baseline 层会触发
+     Yoga calculateBaseline fatal（见上方渲染处注释）。 */
+  durRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', marginTop: theme.space.xs },
+  durValRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'nowrap' },
   dur: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold, color: mm.colors.ink },
   durUnit: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, marginLeft: 6, flexShrink: 1 },
   durNone: { fontSize: theme.fontSize.body, color: theme.colors.textSub },

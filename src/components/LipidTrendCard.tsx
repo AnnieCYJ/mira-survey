@@ -236,12 +236,17 @@ export default function LipidTrendCard({ range: rangeProp, onRangeChange, showTo
             const isLast = idx === LIPIDS.length - 1;
             return (
               <View key={it.key} style={isLast ? undefined : styles.panelGap}>
+                {/* ★ 2026-12-07 崩溃修复：panelHead 原 baseline 里首元素就是 legendDot（View，无 Yoga 基线）
+                    → 渲染即 calculateBaseline fatal。拆两层：外层 center（点/名字/占位），
+                    数值+单位进内层 baseline 纯 Text 行。 */}
                 <View style={styles.panelHead}>
                   <View style={[styles.legendDot, { backgroundColor: it.color }]} />
                   <Text style={styles.panelName}>{it.name}</Text>
                   <View style={{ flex: 1 }} />
-                  <Text style={[styles.panelVal, { color: it.color }]}>{latest != null ? latest.toFixed(2) : '—'}</Text>
-                  <Text style={styles.panelUnit}>mmol/L</Text>
+                  <View style={styles.panelHeadVals}>
+                    <Text style={[styles.panelVal, { color: it.color }]}>{latest != null ? latest.toFixed(2) : '—'}</Text>
+                    <Text style={styles.panelUnit}>mmol/L</Text>
+                  </View>
                 </View>
                 <Svg width={w} height={SPARK_H}>
                   {/* 理想区间参考线（虚线 + 右上小字） */}
@@ -340,7 +345,9 @@ const styles = StyleSheet.create({
     fontWeight: theme.weight.semibold,
   },
   panelGap: { marginTop: theme.sp(2.5) },
-  panelHead: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 4 },
+  // ★ 2026-12-07 崩溃修复：外层 center（legendDot View 不能参与 baseline），数值+单位进内层 panelHeadVals baseline
+  panelHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+  panelHeadVals: { flexDirection: 'row', alignItems: 'baseline' },
   panelName: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.medium, color: theme.colors.textTitle, marginLeft: 6 },
   panelVal: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold },
   panelUnit: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, marginLeft: 4 },

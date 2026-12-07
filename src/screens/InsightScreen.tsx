@@ -1474,11 +1474,15 @@ const BpTrendCard = React.memo(function BpTrendCard({ ring }: { ring: any }) {
             原先用 h1(36)，而心率变异性等卡是 card(18) —— 正好 2 倍，用户看到
             「88.3 ms 小小的、120/85 突然巨大」。这里统一成：数值 card + 单位 sm +
             右侧 micro 说明「收缩压 / 舒张压」，不再单独占一行大字。 */}
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: theme.sp(1) }}>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold, color: mm.colors.ink, flexShrink: 1 }}>
-            {lastSys != null && lastDia != null ? `${Math.round(lastSys.v)}/${Math.round(lastDia.v)}` : '—'}
-          </Text>
-          <Text style={{ fontSize: theme.fontSize.sm, color: mm.colors.inkSoft, marginLeft: theme.sp(1) }}>mmHg</Text>
+        {/* ★ 2026-12-07 崩溃修复：VerdictPill（View）不能参与 baseline——拆两层：
+            外层 center，数值+单位进内层 baseline 纯 Text 行（同 SleepAnalysisCard durRow 修法）。 */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: theme.sp(1) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold, color: mm.colors.ink, flexShrink: 1 }}>
+              {lastSys != null && lastDia != null ? `${Math.round(lastSys.v)}/${Math.round(lastDia.v)}` : '—'}
+            </Text>
+            <Text style={{ fontSize: theme.fontSize.sm, color: mm.colors.inkSoft, marginLeft: theme.sp(1) }}>mmHg</Text>
+          </View>
           {bpVd ? <View style={{ marginLeft: theme.sp(1) }}><VerdictPill verdict={bpVd} small /></View> : null}
           <Text style={{ fontSize: theme.fontSize.micro, color: mm.colors.inkFaint, marginLeft: 'auto', paddingLeft: theme.sp(1) }}>收缩压 / 舒张压</Text>
         </View>

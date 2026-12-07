@@ -3117,8 +3117,10 @@ function LipidOverviewCard({ anchor }: { anchor: Date; openChat: (q: string) => 
         </Text>
         {data.map((d) => (
           <View key={d.key} style={{ marginBottom: theme.sp(3) }}>
-            {/* 指标名 + 数值 + 状态 */}
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 6 }}>
+            {/* 指标名 + 数值 + 状态
+                ★ 2026-12-07 崩溃修复：原 baseline 行里混了色点 View / 占位 View / 状态 View，
+                渲染即 Yoga calculateBaseline fatal。拆两层：外层 center，数值+单位进内层 baseline 纯 Text 行。 */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: d.color, marginRight: 6 }} />
               <Text style={{ fontSize: theme.fontSize.sm, fontWeight: theme.weight.medium, color: theme.colors.textTitle }}>{d.name}</Text>
               <Text style={{ fontSize: theme.fontSize.micro, color: d.color, marginLeft: 6 }}>{d.short}</Text>

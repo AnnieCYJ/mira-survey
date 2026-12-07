@@ -406,9 +406,12 @@ export default function BasicMetricCard({
             <View style={{ flex: 1 }} />
             <Icon name="chevronRight" size={14} color={mm.colors.inkFaint} />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold, color: mm.colors.ink, flexShrink: 1 }}>{value}</Text>
-            <Text style={{ fontSize: theme.fontSize.sm, color: mm.colors.inkSoft, marginLeft: theme.sp(1) }}>{metric.unit}</Text>
+          {/* ★ 2026-12-07 崩溃修复：VerdictPill（View）不能参与 baseline——拆两层 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold, color: mm.colors.ink, flexShrink: 1 }}>{value}</Text>
+              <Text style={{ fontSize: theme.fontSize.sm, color: mm.colors.inkSoft, marginLeft: theme.sp(1) }}>{metric.unit}</Text>
+            </View>
             {vd ? <View style={{ marginLeft: theme.sp(1) }}><VerdictPill verdict={vd} small /></View> : null}
             <Text numberOfLines={1} style={{ fontSize: theme.fontSize.micro, color: mm.colors.inkFaint, marginLeft: 'auto', paddingLeft: theme.sp(1) }}>{updatedAt ? formatUpdateTime(updatedAt) : ''}</Text>
           </View>
@@ -499,10 +502,15 @@ export default function BasicMetricCard({
         )}
       </View>
 
-      {/* 当前数值 + 单位 + 最近测量时间（右侧，确认数据新鲜度） */}
+      {/* 当前数值 + 单位 + 最近测量时间（右侧，确认数据新鲜度）
+          ★ 2026-12-07 崩溃修复：main 原 alignItems:'baseline' 里混 VerdictPill（View 胶囊），
+          verdict 存在时触发 Yoga calculateBaseline fatal（睡眠恢复 durRow 同款崩溃）。
+          拆两层：外层 center，数字+单位进内层 baseline 纯 Text 行。 */}
       <View style={styles.main}>
-        <Text style={styles.val}>{value}</Text>
-        <Text style={styles.unit}>{metric.unit}</Text>
+        <View style={styles.mainVals}>
+          <Text style={styles.val}>{value}</Text>
+          <Text style={styles.unit}>{metric.unit}</Text>
+        </View>
         {vd ? <View style={{ marginLeft: theme.sp(1) }}><VerdictPill verdict={vd} /></View> : null}
         <Text style={styles.measuredAt}>{updatedAt ? formatUpdateTime(updatedAt) : ''}</Text>
       </View>
@@ -626,7 +634,9 @@ const styles = StyleSheet.create({
     fontWeight: theme.weight.semibold,
     color: mm.colors.btnTextOnGrad,
   },
-  main: { flexDirection: 'row', alignItems: 'baseline', marginBottom: theme.sp(1) },
+  // ★ 2026-12-07 崩溃修复：外层改 center（VerdictPill View 不能参与 baseline），数字+单位进内层 mainVals baseline
+  main: { flexDirection: 'row', alignItems: 'center', marginBottom: theme.sp(1) },
+  mainVals: { flexDirection: 'row', alignItems: 'baseline' },
   val: {
     fontSize: theme.fontSize.h2,
     fontWeight: theme.weight.medium,

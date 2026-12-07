@@ -97,11 +97,15 @@ export default function ManualMetricCard({ metric, live, value, measureTime, onM
         </View>
       </View>
 
-      {/* 主区：数值 + 单位（左）｜测量时间（右，带标签） */}
+      {/* 主区：数值 + 单位（左）｜测量时间（右，带标签）
+          ★ 2026-12-07 崩溃修复：valueBox 原 baseline 里混 VerdictPill（View），verdict 出现即触发
+          Yoga calculateBaseline fatal。拆两层：valueBox 改 center，数字+单位进内层 baseline 行。 */}
       <View style={styles.mainRow}>
         <View style={styles.valueBox}>
-          <Text style={[styles.val, { color: mm.colors.ink }]}>{value}</Text>
-          <Text style={styles.unit}>{metric.unit}</Text>
+          <View style={styles.valueVals}>
+            <Text style={[styles.val, { color: mm.colors.ink }]}>{value}</Text>
+            <Text style={styles.unit}>{metric.unit}</Text>
+          </View>
           {vd ? <View style={{ marginLeft: theme.sp(1) }}><VerdictPill verdict={vd} /></View> : null}
         </View>
         <View style={styles.timeBox}>
@@ -202,7 +206,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: theme.space.sm,
   },
-  valueBox: { flexDirection: 'row', alignItems: 'baseline' },
+  // ★ 2026-12-07 崩溃修复：外层 center（VerdictPill View 不能参与 baseline），数字+单位进内层 valueVals baseline
+  valueBox: { flexDirection: 'row', alignItems: 'center' },
+  valueVals: { flexDirection: 'row', alignItems: 'baseline' },
   val: {
     fontSize: theme.fontSize.h2,
     fontWeight: theme.weight.medium,
