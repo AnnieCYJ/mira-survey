@@ -41,10 +41,16 @@ export const RING_DATA_SOURCE: 'backend' | 'native' = 'native';
 export const UPDATE_MANIFEST_URL = 'https://data.lunamiraring.com/mira-app/update.json';
 
 /**
- * ★ 2026-12-07：iOS 更新入口。
- * iOS 不允许 App 内下载安装 IPA（沙盒 + 签名），唯一合规路径是跳 App Store 由系统更新。
- * 注意：App Store 上「Luna Mira」的正式链接尚未确认 —— 当前用**应用商店搜索页**（中性，
- * 不会误跳同名竞品）。拿到正式 id 后把这里改成 https://apps.apple.com/cn/app/<slug>/id<APP_ID> 即可，
- * 设置页「检查更新」与说明书页下载区共用同一地址（说明书页同步写死在 public/manual/index.html）。
+ * ★ 2026-12-07（修正）：iOS 分发 / 更新入口。
+ *
+ * App 尚未上架 App Store。实测 apps.apple.com/cn/search?term=Luna%20Mira 返回 HTTP 404；
+ * 唯一命中的 id6456215977 是 NEXXBASE 竞品「Luna Band and Ring: LifeOS」，绝不能写进来。
+ * 因此这里**默认留空**：留空时设置页与说明书页都不跳外部页面，只给「内测邀请」说明，
+ * 不会把用户带到 404 或竞品页。
+ *
+ * 拿到真实地址后填这里即可（TestFlight 公开链接 或 正式 App Store 产品页）：
+ *   https://testflight.apple.com/join/XXXXXXXX
+ *   https://apps.apple.com/cn/app/<slug>/id<APP_ID>
+ * 注意：说明书页是独立静态 HTML，需同步替换 public/manual/index.html 里的 IOS_URL 常量。
  */
-export const IOS_APP_STORE_URL = 'https://apps.apple.com/cn/search?term=Luna%20Mira';
+export const IOS_DISTRIBUTION_URL = '';

@@ -21,7 +21,7 @@ import { useDeviceModel } from '../config/deviceModel';
 import { APP_VERSION_LABEL, APP_VERSION_TAG, APP_VERSION_CODE, APP_VERSION_NAME } from '../version';
 import { healthStore } from '../data/healthStore';
 // ★ 2026-12-07：iOS 更新入口（跳 App Store，iOS 无法在 App 内装 IPA）
-import { IOS_APP_STORE_URL } from '../config';
+import { IOS_DISTRIBUTION_URL } from '../config';
 // ★ 2026-11-09：App 内检查更新（版本清单 → 系统浏览器下载 APK → 系统安装器）
 import { checkAppUpdate, openApkDownload, downloadAndInstallApk, formatApkSize, parseReleaseNotes, type AppUpdateInfo } from '../data/appUpdate';
 // ★ Phase 1/2：上传成功后重拉规律摘要
@@ -86,18 +86,26 @@ export default function SettingsScreen() {
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState(0);
-  // ★ 2026-12-07：iOS 不能装 APK —— iOS 端「检查更新」直接打开 App Store，
-  //   由 App Store 判断是否已有新版本；不读 Android 版本清单，避免推错包。
+  // ★ 2026-12-07（修正）：iOS 不能装 APK，也不读 Android 清单（会推错包）。
+  //   App 尚未上架：IOS_DISTRIBUTION_URL 留空时，点击只给明确说明，绝不跳 404 搜索页或竞品页。
+  //   拿到 TestFlight / App Store 正式链接后填 config.ts 的常量即可，无需改这里。
   const isIOS = Platform.OS === 'ios';
-  const openIosStore = React.useCallback(async () => {
+  const openIosDistribution = React.useCallback(async () => {
+    if (!IOS_DISTRIBUTION_URL) {
+      Alert.alert(
+        'iOS 版安装说明',
+        'iOS 版目前通过内测通道分发，尚未上架 App Store。请联系我们获取安装邀请后更新。'
+      );
+      return;
+    }
     try {
-      await Linking.openURL(IOS_APP_STORE_URL);
+      await Linking.openURL(IOS_DISTRIBUTION_URL);
     } catch {
-      Alert.alert('打不开应用商店', '请手动打开 App Store 搜索「Luna Mira」查看更新。');
+      Alert.alert('暂时打不开', '请稍后再试，或联系我们获取安装链接。');
     }
   }, []);
   const doCheckUpdate = React.useCallback(async () => {
-    if (isIOS) { await openIosStore(); return; }
+    if (isIOS) { await openIosDistribution(); return; }
     setUpdateState('checking');
     setUpdateMsg(null);
     const r = await checkAppUpdate();
@@ -111,7 +119,7 @@ export default function SettingsScreen() {
       setUpdateState('error');
       setUpdateMsg(r.message);
     }
-  }, [isIOS, openIosStore]);
+  }, [isIOS, openIosDistribution]);
   // 进设置页自动静默检查一次：有新版本直接显示下载入口，不用手动点
   // ★ iOS 不读 APK 清单（无意义且会误报），静默检查只在 Android 跑。
   React.useEffect(() => {
@@ -772,7 +780,7 @@ export default function SettingsScreen() {
           <TouchableOpacity style={styles.navRow} onPress={doCheckUpdate} activeOpacity={0.7}>
             <Icon name="sync" size={theme.fs(16)} color={mm.colors.ink} strokeWidth={2} />
             <Text style={styles.navRowTitle}>检查更新</Text>
-            {isIOS ? <Text style={styles.verRowVal}>前往 App Store</Text> : null}
+            {isIOS ? <Text style={styles.verRowVal}>{IOS_DISTRIBUTION_URL ? '前往更新' : '内测安装'}</Text> : null}
             {updateState === 'checking' ? <Text style={styles.verRowVal}>检查中…</Text> : null}
             {updateState === 'available' ? <Text style={styles.verRowVal}>有新版本</Text> : null}
             {updateState === 'available' ? <View style={styles.updateDot} /> : null}
