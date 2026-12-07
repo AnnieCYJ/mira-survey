@@ -25,6 +25,7 @@ import BackButton from '../components/BackButton';
 import Card from '../components/Card';
 import { useRingState } from '../hooks/useRingState';
 import { healthStore, dayKey, parseDayKey } from '../data/healthStore';import { RANGE_DEF, type RangeKey } from '../data/metrics';
+import { estimateVo2maxFromStore } from '../lib/vo2max'; // ★ 2026-12-07：心肺能力并入活动消耗详情
 // ★ 情绪周/月/年：堆叠柱 + 周期标注（经期/经前），替代通用 RangeTrendBars
 import EmotionRangeBars from '../components/EmotionRangeBars';
 import InsightBanner from '../components/InsightBanner';
@@ -1316,6 +1317,49 @@ function ActivityDetail({ ring, navigation, anchor }: { ring: any; navigation: a
 
   return (
     <>
+      {/* ★ 2026-12-07（用户）：心肺能力并入活动消耗详情（首页卡片已撤）。
+          VO₂max 权威非运动估算（Jackson 1990 + Uth 心率比法，lib/vo2max.ts 同 CardioDetail 源）；
+          无估算条件（缺静息心率/个人资料）→ 显示说明文案，不编数字。 */}
+      {(() => {
+        let vo2: ReturnType<typeof estimateVo2maxFromStore> = null;
+        try { vo2 = estimateVo2maxFromStore(Date.now()); } catch { vo2 = null; }
+        return (
+          <Card padded={false}>
+            <View style={styles.pad}>
+              <View style={styles.vo2Head}>
+                <Text style={styles.cardTitle}>心肺能力</Text>
+                <TouchableOpacity
+                  style={styles.vo2Link}
+                  activeOpacity={0.7}
+                  accessibilityLabel="查看心肺能力完整解读"
+                  onPress={() => navigation.navigate('CardioDetail')}
+                >
+                  <Text style={styles.vo2LinkTxt}>完整解读</Text>
+                  <Icon name="chevronRight" size={theme.fontSize.micro} color={theme.colors.textSub} strokeWidth={2.2} />
+                </TouchableOpacity>
+              </View>
+              {vo2 ? (
+                <>
+                  <View style={styles.vo2ValRow}>
+                    <Text style={styles.vo2Val}>{Math.round(vo2.estimate)}</Text>
+                    <Text style={styles.vo2Unit}>ml/kg·min</Text>
+                    <View style={[styles.vo2Band, vo2.bandRank >= 4 && styles.vo2BandGood]}>
+                      <Text style={[styles.vo2BandTxt, vo2.bandRank >= 4 && styles.vo2BandTxtGood]}>{vo2.band}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.vo2Note}>
+                    较同龄同性别常模：第 {vo2.bandRank + 1} / 7 档 · 适合看自己的长期趋势，而非单次精确值
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.vo2Note}>
+                  暂无估算——夜间静息心率与个人资料（年龄/身高体重）齐备后自动得出。
+                </Text>
+              )}
+            </View>
+          </Card>
+        );
+      })()}
       {/* ★ 2026-10-12（用户：「去掉运动消耗里面最下面的步数、步行距离和运动活动消耗」）：
           三行入口整体移除，只保留今日运动记录列表与一句事实说明。
           ActivityTile 组件保留（下方），日后要恢复把 chartCard 三行放回来即可。 */}
@@ -1667,6 +1711,22 @@ const styles = StyleSheet.create({
   activityLabel: { fontSize: theme.fontSize.body, color: theme.colors.textInkSoft },
   activityValue: { fontSize: theme.fontSize.orb, fontWeight: theme.weight.bold as any },
   activityUnit: { fontSize: theme.fontSize.body, color: theme.colors.textSub },
+
+  // ★ 2026-12-07：心肺能力卡（活动消耗详情 · 日视图）
+  vo2Head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  vo2Link: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: theme.sp(2) },
+  vo2LinkTxt: { fontSize: theme.fontSize.micro, color: theme.colors.textSub },
+  vo2ValRow: { flexDirection: 'row', alignItems: 'baseline', gap: theme.sp(1.5), marginTop: theme.sp(1) },
+  vo2Val: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.bold as any, color: theme.colors.textTitle },
+  vo2Unit: { fontSize: theme.fontSize.sm, color: theme.colors.textSub },
+  vo2Band: {
+    marginLeft: theme.sp(2), paddingHorizontal: theme.sp(2.5), paddingVertical: 4,
+    borderRadius: theme.radius.pill, backgroundColor: theme.colors.ui.white14, alignSelf: 'center',
+  },
+  vo2BandGood: { backgroundColor: mm.colors.limeCore },
+  vo2BandTxt: { fontSize: theme.fontSize.micro, fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
+  vo2BandTxtGood: { color: '#10241A' },
+  vo2Note: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, lineHeight: theme.fontSize.micro * 1.5, marginTop: theme.sp(1.5) },
 });
 
 

@@ -25,7 +25,7 @@ import { userStore, getCachedSession, onSessionChange, type Gender } from '../da
 import { computeEmotionalStress, MIN_BASELINE_DAYS as ES_MIN_BASELINE_DAYS } from '../lib/emotionalStress';
 import { getLatestForDay } from '../data/emotionLog'; // ★ 2026-11-14：今日心情偏沉 → 进关系链归因
 import { computeStressReport } from '../lib/stressAlgorithm';
-import { estimateVo2maxFromStore } from '../lib/vo2max';
+// ★ 2026-12-07：estimateVo2maxFromStore 移除（心肺能力不再上首页，见活动消耗详情页）。
 import { useDebouncedHealthStoreRefresh } from '../hooks/useHealthStore';
 import { Video, ResizeMode, Audio } from 'expo-av';
 import * as AsyncStorage from '../utils/prefs'; // ★ 2026-10-18：Expo Go 无 AsyncStorage 原生模块，改用 file-system 版同接口 KV
@@ -792,8 +792,8 @@ export default function CalmWaveHome() {
   const arcEnd = ptOnArc(START_A + ARC_SWEEP2 * frac);
   const progLargeArc = ARC_SWEEP2 * frac > 180 ? 1 : 0;
 
-  // 心肺能力（VO₂max）：权威非运动估算法（Jackson 1990 + Uth 心率比法交叉），详见 lib/vo2max.ts。
-  const vo2 = (() => { try { return estimateVo2maxFromStore(Date.now()); } catch { return null; } })();
+  // ★ 2026-12-07：心肺能力（VO₂max）撤出首页（用户），计算移至活动消耗详情页（EnergyDetail/ActivityDetail）。
+  //   原首页 vo2 估算与 cardio chipDyn 条目已删。
 
   // ★ 2026-11-05：首页卡片排布调整只对基础版生效，Pro 保持原样。
   const { model: homeModel } = useDeviceModel();
@@ -844,12 +844,7 @@ export default function CalmWaveHome() {
       tag: phaseLabel && phaseLabel !== '未记录' ? phaseLabel : '未记录',
       good: false,
     },
-    cardio: {
-      value: vo2 ? String(Math.round(vo2.estimate)) : '—',
-      unit: vo2 ? 'ml/kg·min' : undefined,
-      tag: vo2 ? vo2.band : '暂无数据',
-      good: vo2 ? vo2.bandRank >= 4 : false,
-    },
+    // ★ 2026-12-07：cardio 条目随首页卡片一起撤掉（数据在活动消耗详情页）。
   };
   // ★ 2026-10-18 第二十三轮：卡行移到交界线正下方（过渡区）——贴海浪下缘的深色渐变带；
   //   短屏时整体上移，防环底撞 AI 卡顶。
@@ -950,7 +945,7 @@ export default function CalmWaveHome() {
         <View style={s.headLeft}>
           <AvatarStack
             mono
-            size={theme.sp(7.5)}
+            size={38}  // ★ 2026-12-07（用户）：与右侧设置按钮（38×38）同尺寸，头栏左右视觉平衡
             onSelect={() => navigation.navigate('AccountHub')}
           />
         </View>
@@ -984,7 +979,7 @@ export default function CalmWaveHome() {
             <Text style={s.famMiniLead}>{familyReminder.lead}</Text>
             {familyReminder.tail}
           </Text>
-          <Icon name="chevronRight" size={12} color="rgba(255,255,255,0.8)" strokeWidth={2.2} />
+          <Icon name="chevronRight" size={13} color="rgba(255,255,255,0.8)" strokeWidth={2.2} />
         </TouchableOpacity>
       ) : null}
 
@@ -1054,7 +1049,8 @@ export default function CalmWaveHome() {
       <View style={[s.chipRowZone, { top: chipRowTop, height: CHIP_H }]}>
         <View style={s.chipRow}>
           {BASE_CHIP_DEFS
-            .filter((c) => c.key !== 'cardio' || !!vo2)
+            // ★ 2026-12-07（用户）：心肺能力卡片撤出首页——数据并入「活动消耗」详情页；
+            .filter((c) => c.key !== 'cardio')
             .filter((c) => showCycle || c.key !== 'cycle')
             .map((c) => {
             const d = chipDyn[c.key];
@@ -1215,8 +1211,8 @@ const s = StyleSheet.create({
     alignSelf: 'flex-start',
     marginTop: 8,
     marginLeft: 16,
-    paddingVertical: 6,
-    paddingLeft: 12,
+    paddingVertical: 7,
+    paddingLeft: 13,
     paddingRight: 10,
     borderRadius: 100,
     backgroundColor: theme.colors.ui.white12,
@@ -1224,14 +1220,14 @@ const s = StyleSheet.create({
     borderColor: theme.colors.ui.white22,
   },
   famMiniLead: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: theme.fontSize.sm,   // ★ 2026-12-07（用户）：11.5 → 13.5，和 App 小字号 token 对齐
+    lineHeight: 18,
     color: theme.colors.textWhite,
     fontWeight: '600',
   },
   famMiniTxt: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 18,
     color: 'rgba(255,255,255,0.72)',
     marginRight: 2,
   },

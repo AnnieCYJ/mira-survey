@@ -54,11 +54,13 @@ export default function AuthGate() {
     };
   }, []);
 
-  /* ★ 2026-12-07 临时 QA 自测开关（验证完必须翻回 false 重建）：
+  /* ★ 2026-12-07 临时 QA 自测开关（已验证完成翻回 false）：
      深链通道失灵期间无法从外部触发 dev/memberdetail，把「种妈妈 → 直跳详情页」
      用例直接内嵌到启动流程：冷启 5s 后自动执行一次。用于真机验证 MemberDetail
-     渲染是否崩溃（用户报「点妈妈卡片没反应」的隔离用例）。 */
-  const QA_AUTO_MEMBERDETAIL = true;
+     渲染是否崩溃（用户报「点妈妈卡片没反应」的隔离用例）。
+     ★ 2026-12-07 11:15 验证通过：详情页正常渲染（标准骨架/行式数据/7天色块），
+     首页四项改动同包验证 OK → 关闭自动跳转，恢复正式包。 */
+  const QA_AUTO_MEMBERDETAIL = false;
   useEffect(() => {
     if (!QA_AUTO_MEMBERDETAIL) return;
     const t = setTimeout(() => {

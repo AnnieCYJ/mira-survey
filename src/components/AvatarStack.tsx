@@ -15,7 +15,7 @@ interface Props {
   size?: number;
   /** 是否在头像外圈加"状态环" + 右上角状态表情（仅给结论，不曝光数据）。默认开。 */
   showStatus?: boolean;
-  /** mono 白玻璃模式：头像全白半透明 + 白描边 + 暗字，且不渲染任何状态环/表情/状态点（首页用）。 */
+  /** mono 白玻璃模式：头像全白半透明 + 白描边 + 暗字（首页用）。 */
   mono?: boolean;
 }
 
@@ -26,8 +26,11 @@ export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showS
   const badgeSize = Math.max(12, size * 0.4);
   // ★ 2026-11-03（用户：首页家人区全部白色）：mono → 隐藏彩色状态环/表情
   //   ★ 2026-12-06（用户：「圆环就白色的磨砂底就行了，不要搞各种颜色」）：
-  //   mono 态一律不渲染状态点——原来的琥珀点已撤。家人是否需要关心由头像
-  //   正下方的白玻璃小句提醒表达，头像环保持安静的白磨砂。
+  //   mono 态不渲染大彩色状态环/表情。
+  //   ★ 2026-12-07（用户：「恢复略慢那个圈可以稍微设计一下能看出来」）：
+  //   仅当成员状态为 fair/low 时，在该头像右上角加一枚 **App 粉色小圆点**
+  //   （FAMILY_TONE_COLOR，与账户页/详情页同源）——白磨砂整体不变、
+  //   good 与无结论依旧安静，只有「需要关心的人」能被一眼认出。
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -64,6 +67,18 @@ export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showS
                 >
                   <Text style={{ fontSize: badgeSize * 0.62, lineHeight: badgeSize * 0.66 }}>{m.statusEmoji}</Text>
                 </View>
+              ) : null}
+              {/* ★ 2026-12-07（用户）：mono 态「需要关心」小圆点——仅 fair/low，
+                  App 粉（FAMILY_TONE_COLOR 同源）、深描边保证在白磨砂上看清；good/无结论不渲染。 */}
+              {mono && (m.statusTone === 'fair' || m.statusTone === 'low') ? (
+                <View
+                  style={{
+                    position: 'absolute', top: -1, right: -1,
+                    width: size * 0.26, height: size * 0.26, borderRadius: size * 0.13,
+                    backgroundColor: familyToneColor(m.statusTone) ?? '#F2A3C6',
+                    borderWidth: 1.5, borderColor: 'rgba(16,49,79,0.9)',
+                  }}
+                />
               ) : null}
             </View>
           </TouchableOpacity>
