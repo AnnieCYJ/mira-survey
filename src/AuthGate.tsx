@@ -103,6 +103,66 @@ export default function AuthGate() {
     return () => clearTimeout(t);
   }, []);
 
+  /* ★ 2026-12-07 QA 全模块巡检（临时开关，验证完翻回 false 重建）：
+     深链通道坏了 + 无 WDA runner，无法从外部逐页点击。内嵌巡游：冷启 8s 后按序
+     自动 navigate 所有无需参数的页面，每页停 6s，外部用截图 + accessibility 清单
+     逐屏核对渲染/按钮/数据，并抓崩溃日志。QA_TOUR_STEP 可指定从第几步开始。 */
+  const QA_TOUR = false; // 2026-12-07 全模块巡检完成（31 页），关闭自动巡游
+  const QA_TOUR_STEP = 0;
+  useEffect(() => {
+    if (!QA_TOUR) return;
+    const routes: Array<[string, any]> = [
+      ['Main', undefined],
+      ['CycleCalendar', undefined],
+      ['StatusTrendDetail', undefined],
+      ['SleepDetail', undefined],
+      ['BpDetail', undefined],
+      ['EcgDetail', undefined],
+      ['EnergyDetail', { type: 'activity' }],
+      ['EnergyDetail', { type: 'emotion' }],
+      ['EnergyDetail', { type: 'cognitive' }],
+      ['EmotionCognitiveDetail', undefined],
+      ['StressRecoveryDetail', undefined],
+      ['SleepRegularityDetail', undefined],
+      ['HealthAgeDetail', undefined],
+      ['CardioDetail', undefined],
+      ['BodyCompositionHistory', undefined],
+      ['EmotionLog', undefined],
+      ['EmotionIntervene', undefined],
+      ['Breathing', undefined],
+      ['AIMeditate', undefined],
+      ['SoundMix', undefined],
+      ['ToolTopic', { topic: 'glow' }],
+      ['ToolTopic', { topic: 'sport' }],
+      ['ToolTopic', { topic: 'learn' }],
+      ['ToolTopic', { topic: 'nutrition' }],
+      ['ToolTopic', { topic: 'sportArticles' }],
+      ['WalkBox', undefined],
+      ['WalkCheckInCalendar', undefined],
+      ['QuickCheckHistory', undefined],
+      ['Settings', undefined],
+      ['AccountHub', undefined],
+      ['PrivacyPolicy', undefined],
+    ];
+    let idx = QA_TOUR_STEP;
+    const go = () => {
+      if (navRef.isReady() && idx < routes.length) {
+        const [name, params] = routes[idx];
+        try {
+          (navRef.navigate as (n: any, p?: any) => void)(name as never, params);
+          console.log('[QA-TOUR]', idx, name, JSON.stringify(params ?? {}));
+        } catch (e) {
+          console.log('[QA-TOUR-ERR]', idx, name, String(e));
+        }
+        idx++;
+      }
+      if (idx < routes.length) setTimeout(go, 6000);
+      else console.log('[QA-TOUR] DONE');
+    };
+    const t = setTimeout(go, 8000);
+    return () => clearTimeout(t);
+  }, []);
+
   // 响应 signOut / resetAll 等会话变更，即时回落到对应页面
   useEffect(() => {
     return onSessionChange(() => {

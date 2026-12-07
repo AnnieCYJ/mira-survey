@@ -232,7 +232,7 @@ export default function RootStackNavigator() {
       <Stack.Screen name="MemberDetail" component={MemberDetailScreen} options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }} />
       <Stack.Screen name="BindingRitual" component={BindingRitualScreen} options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }} />
       {/* ★ Phase 0（P0 合规）：隐私政策与开源致谢（含 CBT-Copilot Apache-2.0 归属） */}
-      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ contentStyle: { backgroundColor: theme.colors.textWhite } }} />
+      <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ contentStyle: { backgroundColor: theme.colors.bgTop } }} />
       {/* ★ 2026-10-26：「一键体检」体检记录列表 / 微体检报告详情（独立全屏页，非洞察页内切换） */}
       <Stack.Screen
         name="QuickCheckHistory"

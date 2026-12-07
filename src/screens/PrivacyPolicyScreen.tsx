@@ -85,10 +85,13 @@ function Section({ title, body }: { title: string; body: string }) {
 
 export default function PrivacyPolicyScreen() {
   const navigation = useNavigation<any>();
+  // ★ 2026-12-07 QA 巡检实锤白屏：此前 root/header 用 textWhite(#FFF) 白底，
+  //   但文字全部是白阶 token（textTitle/textBody/mm.colors.ink 皆白）→ 白底白字整页不可见。
+  //   改为与全 App 一致的深底渐变 + 白字：header 透明、ScreenContainer 走默认 topFade。
   return (
     <View style={styles.root}>
       <PolicyHeader onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main' as never))} />
-      <ScreenContainer>
+      <ScreenContainer topFadeColor={null}>
         <Text style={styles.effective}>生效日期：{EFFECTIVE_DATE}</Text>
         {SECTIONS.map((s) => (
           <Section key={s.title} title={s.title} body={s.body} />
@@ -100,11 +103,11 @@ export default function PrivacyPolicyScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.textWhite },
+  root: { flex: 1, backgroundColor: theme.colors.bgTop },
   header: {
     paddingHorizontal: theme.space.screen,
     paddingBottom: theme.sp(2),
-    backgroundColor: theme.colors.textWhite,
+    backgroundColor: 'transparent',
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.colors.cardBorder,
   },

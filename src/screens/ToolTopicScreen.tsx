@@ -548,8 +548,20 @@ function SportRedesign({ sportDate, pickerOpen, setPickerOpen }: {
       <SportAnalysisCard plan={plan} brief={brief} statusLine={statusLine} sleepScore={sleepSel?.score ?? null} sleepTotalMin={sleepSel?.total ?? null} />
       <View style={{ height: theme.sp(6) }} />
 
-      {/* ② 今天推荐 · 三选二（建议在后） */}
-      <SportRecCard brief={brief} />
+      {/* ② 今天推荐 · 三选二（建议在后）
+          ★ 2026-12-07 QA 巡检：原「开始记录」是死按钮（无 onPress，点了没反应）。
+          按推荐预填种类/时长后打开已有的添加运动面板（与顶部「+添加记录」同一面板）。 */}
+      <SportRecCard brief={brief} onStart={(rec) => {
+        const matched = SPORT_KINDS.find((k) =>
+          rec.name.includes(k.typeName) || k.typeName.includes(rec.name) ||
+          (rec.name === '散步' && k.typeName === '快走') ||
+          (rec.name === '力量' && k.typeName === '力量训练') ||
+          (rec.name === '节奏跑' && k.typeName === '跑步') ||
+          (rec.name === '温和瑜伽' && k.typeName === '瑜伽'));
+        setKind(matched?.type ?? 1);
+        setMinutes(String(rec.minutes));
+        setPickerOpen(true);
+      }} />
       <View style={{ height: theme.sp(6) }} />
 
       {/* ③ 运动记录和分析（既有功能） */}
@@ -732,7 +744,10 @@ const REC_TAG_COLORS = [
 ];
 
 /** 卡2「今天推荐 · 三选二」：推荐条目×3 + 依据行（固定文案） */
-function SportRecCard({ brief }: { brief: ReturnType<typeof buildSportBrief> }) {
+function SportRecCard({ brief, onStart }: {
+  brief: ReturnType<typeof buildSportBrief>;
+  onStart?: (rec: ReturnType<typeof buildSportBrief>['recs'][number]) => void;
+}) {
   return (
     <View>
       <View style={sp2.sectionHead}>
@@ -749,7 +764,8 @@ function SportRecCard({ brief }: { brief: ReturnType<typeof buildSportBrief> }) 
               <Text style={sp2.workoutMeta}>{r.minutes} 分钟 · {r.timeLabel}</Text>
               <Text style={sp2.workoutWhy}>{r.why}</Text>
             </View>
-            <TouchableOpacity style={sp2.startButton} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`开始记录${r.name}`}>
+            <TouchableOpacity style={sp2.startButton} activeOpacity={0.8} accessibilityRole="button"
+              accessibilityLabel={`开始记录${r.name}`} onPress={() => onStart?.(r)}>
               <Text style={sp2.startButtonText}>开始记录</Text>
             </TouchableOpacity>
           </View>
