@@ -37,8 +37,10 @@ export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showS
       {shown.map((m, i) => {
         // ★ 2026-11-06：无状态结论时不再取到 undefined 颜色（原来会渲染成无色文字）
         const toneColor = showStatus ? (familyToneColor(m.statusTone) ?? theme.colors.cardBorder) : theme.colors.cardBorder;
-        const avatarBg = mono ? 'rgba(255,255,255,0.18)' : m.avatarColor;
-        const avatarBorder = mono ? 'rgba(255,255,255,0.62)' : toneColor;
+        // ★ 2026-12-16（用户）：首页头像磨砂底与右上角设置图标统一——
+        //   0.55 白底 + 0.75 白描边 + 1px，字母保留深蓝保证可读。
+        const avatarBg = mono ? 'rgba(255,255,255,0.55)' : m.avatarColor;
+        const avatarBorder = mono ? 'rgba(255,255,255,0.75)' : toneColor;
         const letterColor = mono ? 'rgba(10,30,55,0.92)' : '#fff';
         return (
           <TouchableOpacity
@@ -51,7 +53,7 @@ export default function AvatarStack({ onSelect, onAdd, size = theme.sp(7), showS
               style={{
                 width: size, height: size, borderRadius: size / 2,
                 backgroundColor: avatarBg,
-                borderWidth: 2.5, borderColor: avatarBorder,
+                borderWidth: mono ? 1 : 2.5, borderColor: avatarBorder,
                 alignItems: 'center', justifyContent: 'center',
               }}
             >

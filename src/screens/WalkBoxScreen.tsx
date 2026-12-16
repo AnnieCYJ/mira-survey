@@ -36,6 +36,8 @@ import { Magnetometer, Accelerometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import CalmHero, { calmPageGradient } from '../components/calm/CalmHero';
+import GlassCTA, { glassText } from '../components/GlassCTA';
 import { theme } from '../theme/theme';
 import { markWalkDone, walkSessionQualifies } from '../data/microTasks';
 // ★ 2026-12-06 FB-09：结算结果写首页「刚走完的一程」小卡
@@ -1144,21 +1146,27 @@ export default function WalkBoxScreen() {
 
   return (
     <View style={styles.page}>
+      {/* ★ 2026-12-09：setup 有 CalmHero，根渐变须在图头区间保持 bgTop（配套 calmPageGradient），
+          否则图头底部纯 bgTop 与已变深的页面背景之间出现硬切线 */}
       <LinearGradient
-        colors={[...theme.colors.bgGradStops] as unknown as string[]}
-        locations={[...theme.colors.bgGradLocs] as unknown as number[]}
+        {...(phase === 'setup' ? calmPageGradient() : {
+          colors: [...theme.colors.bgGradStops] as unknown as string[],
+          locations: [...theme.colors.bgGradLocs] as unknown as number[],
+        })}
         style={StyleSheet.absoluteFill}
       />
       <StatusBar barStyle="light-content" />
       {phase === 'setup' && (
-        <View style={styles.center}>
-          <Text style={styles.h1}>运动盲盒</Text>
-          {/* ★ 2026-12-01（用户：要设计个图样）：散步主题 hero 图，与工具卡摄影风一致 */}
-          <Image
+        <View style={{ flex: 1 }}>
+          {/* ★ 2026-12-09 五页统一：setup 页加大图头（与睡眠/情绪同一套 CalmHero），补上返回 */}
+          <CalmHero
             source={require('../assets/tool_walkbox.jpg')}
-            style={styles.hero}
-            resizeMode="cover"
+            kicker="WALK · SURPRISE"
+            title="运动盲盒"
+            sub="跟着箭头走，到了才知道去哪"
+            onBack={() => navigation.goBack()}
           />
+          <View style={styles.center}>
           <Text style={styles.lead}>选一个距离出发。{'\n'}屏幕上只有一个箭头，走到目的地 {ARRIVE_M} 米内，才揭晓这是哪。</Text>
           <View style={styles.chipRow}>
             {DIST_OPTS.map((k) => (
@@ -1177,15 +1185,21 @@ export default function WalkBoxScreen() {
             </Text>
           </TouchableOpacity>
           {locErr ? <Text style={styles.err}>{locErr}</Text> : null}
-          <TouchableOpacity style={styles.primary} onPress={start}>
-            <Text style={styles.primaryTxt}>开始散步</Text>
-          </TouchableOpacity>
+          <GlassCTA
+            style={styles.primary}
+            contentStyle={styles.primaryInner}
+            onPress={start}
+            accessibilityLabel="开始散步"
+          >
+            <Text style={glassText.primary}>开始散步</Text>
+          </GlassCTA>
           {deniedOnce ? (
             <TouchableOpacity onPress={openAppSettings}>
               <Text style={styles.link}>定位权限没打开 · 再试一次</Text>
             </TouchableOpacity>
           ) : null}
           <Text style={styles.note}>散步需要定位权限，仅在你走路时使用，不会在后台跟踪你。</Text>
+          </View>
         </View>
       )}
 
@@ -1342,13 +1356,14 @@ export default function WalkBoxScreen() {
               >
                 <Text style={styles.actionGhostTxt}>换个距离</Text>
               </TouchableOpacity>
-              <TouchableOpacity
+              <GlassCTA
                 style={styles.actionSolid}
+                contentStyle={styles.fullInner}
                 onPress={finishWalk}
-                activeOpacity={0.85}
+                accessibilityLabel="完成"
               >
-                <Text style={styles.actionSolidTxt}>完成</Text>
-              </TouchableOpacity>
+                <Text style={glassText.primary}>完成</Text>
+              </GlassCTA>
             </View>
             </View>
           </ScrollView>
@@ -1409,9 +1424,14 @@ export default function WalkBoxScreen() {
               <TouchableOpacity style={styles.mapGhost} onPress={backToSetup}>
                 <Text style={styles.mapGhostTxt}>换个距离</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.primarySmall} onPress={start}>
-                <Text style={styles.primaryTxt}>再抽一个</Text>
-              </TouchableOpacity>
+              <GlassCTA
+                style={styles.primarySmall}
+                contentStyle={styles.fullInner}
+                onPress={start}
+                accessibilityLabel="再抽一个"
+              >
+                <Text style={glassText.primary}>再抽一个</Text>
+              </GlassCTA>
             </View>
           </View>
         </View>
@@ -1421,9 +1441,14 @@ export default function WalkBoxScreen() {
         <View style={styles.center}>
           <Text style={styles.h1}>需要定位权限</Text>
           <Text style={styles.lead}>盲盒散步要在你走路时读取位置和朝向，{'\n'}只在前台使用，不会后台跟踪。</Text>
-          <TouchableOpacity style={styles.primary} onPress={openAppSettings}>
-            <Text style={styles.primaryTxt}>打开定位权限</Text>
-          </TouchableOpacity>
+          <GlassCTA
+            style={styles.primary}
+            contentStyle={styles.primaryInner}
+            onPress={openAppSettings}
+            accessibilityLabel="打开定位权限"
+          >
+            <Text style={glassText.primary}>打开定位权限</Text>
+          </GlassCTA>
         </View>
       )}
 
@@ -1488,15 +1513,9 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
   chipTxt: { fontSize: theme.fontSize.card, color: theme.colors.ui.white85, fontWeight: theme.weight.semibold as any },
   chipTxtOn: { color: '#1B2240' },
-  primary: {
-    // ★ 2026-12-01（用户：白块看不清字）：mm.colors.ink 在 mindmate 主题里是白色（白底白字实锤），
-    //   主按钮改定稿口径 = 白底 + 墨字（与选中 chip 同体系，深海底上对比最强）。
-    backgroundColor: '#FFFFFF',
-    borderRadius: theme.radius.pill,
-    paddingHorizontal: theme.sp(10),
-    paddingVertical: theme.sp(3.5),
-    marginTop: theme.sp(4),
-  },
+  // ★ 2026-12-10：主按钮统一磨砂玻璃（外壳 GlassCTA，内边距放 contentStyle）
+  primary: { borderRadius: theme.radius.pill, marginTop: theme.sp(4) },
+  primaryInner: { width: '100%', paddingHorizontal: theme.sp(10), paddingVertical: theme.sp(3.5) },
   primaryTxt: { color: '#1B2240', fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any },
   ghost: {
     borderRadius: theme.radius.pill,
@@ -1680,15 +1699,9 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.card,
     fontWeight: theme.weight.semibold as any,
   },
-  /** 主按钮「完成」：白底 + 墨字（与 setup 页主按钮同一套视觉口径） */
-  actionSolid: {
-    flex: 1,
-    height: theme.sp(13),
-    borderRadius: theme.radius.pill,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  /** 主按钮「完成」：与 setup 页同一套磨砂玻璃口径 */
+  actionSolid: { flex: 1, borderRadius: theme.radius.pill },
+  fullInner: { width: '100%', height: theme.sp(13), paddingVertical: 0 },
   actionSolidTxt: {
     color: '#1B2240',
     fontSize: theme.fontSize.card,
@@ -1775,9 +1788,5 @@ const styles = StyleSheet.create({
     paddingVertical: theme.sp(3),
   },
   mapGhostTxt: { color: theme.colors.textWhite80, fontSize: theme.fontSize.card },
-  primarySmall: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#FFFFFF', borderRadius: theme.radius.pill,
-    paddingVertical: theme.sp(3),
-  },
+  primarySmall: { flex: 1, borderRadius: theme.radius.pill },
 });

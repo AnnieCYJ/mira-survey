@@ -2,7 +2,7 @@
   "expo": {
     "name": "Luna Mira",
     "slug": "miraringfashion",
-    "version": "1.5.3",
+    "version": "1.6.80",
     "icon": "./assets/lunamira-app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.miraringfashion.app",
-      "buildNumber": "2",
+      "buildNumber": "246",
       "deploymentTarget": "13.4",
       "infoPlist": {
         "NSHealthShareUsageDescription": "Luna Mira 读取你的睡眠与心率数据用于生成每日状态。",
@@ -36,7 +36,7 @@
     },
     "android": {
       "package": "com.miraringfashion.app",
-      "versionCode": 42,
+      "versionCode": 246,
       "edgeToEdgeEnabled": true,
       "permissions": [
         "android.permission.BLUETOOTH",

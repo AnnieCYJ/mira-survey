@@ -174,6 +174,12 @@ export async function ensureDeviceToken(deviceId: string): Promise<string | null
   return minting;
 }
 
+/** 令牌被云端轮换/作废后强制重签：清本机缓存再走一次签发，调用方重试原请求。 */
+export async function refreshDeviceToken(deviceId: string): Promise<string | null> {
+  await updateIdentity((x) => { x.token = null; x.tokenDeviceId = null; x.tokenAt = 0; });
+  return ensureDeviceToken(deviceId);
+}
+
 /** 主动作废本机令牌（换手机 / 注销）：同时通知云端删掉这枚令牌 */
 export async function revokeDeviceToken(deviceId: string): Promise<void> {
   await updateIdentity((x) => { x.token = null; x.tokenDeviceId = null; x.tokenAt = 0; });

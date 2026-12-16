@@ -28,10 +28,12 @@ import BreathingScreen from '../screens/BreathingScreen';
 import AIMeditateScreen from '../screens/AIMeditateScreen'; // AI 冥想（手动开始；摇一摇只停不启）
 import FoodScanScreen from '../screens/FoodScanScreen';
 import VoiceChatScreen from '../screens/VoiceChatScreen';
+import CoachChatScreen from '../screens/CoachChatScreen'; // IronM 教练机制接入 Mira（2026-12-10）
 import EmotionLogScreen from '../screens/EmotionLogScreen';
 import ToolTopicScreen from '../screens/ToolTopicScreen';
 import LearnReadScreen from '../screens/LearnReadScreen';
 import WalkBoxScreen from '../screens/WalkBoxScreen'; // 运动盲盒（2026-12-01，Dokoka 玩法）
+import GentleMovementScreen from '../screens/GentleMovementScreen'; // 轻活动课程页（2026-12-09，最小可跑版本）
 import WalkCheckInCalendarScreen from '../screens/WalkCheckInCalendarScreen'; // 打卡日历（2026-12-06）
 import {
   EmotionInterveneHome,
@@ -85,7 +87,9 @@ export type RootStackParamList = {
   LearnRead: { articleId: string; collection?: 'learn' | 'glow' | 'emotion' | 'sport' | 'nutrition' };
   WalkBox: undefined;
   WalkCheckInCalendar: undefined;
+  GentleMovement: undefined;
   VoiceChat: { question: string };
+  CoachChat: { plan?: string; question?: string } | undefined;
   QuickCheckHistory: undefined;
   QuickCheckDetail: { recordId: string };
 };
@@ -218,6 +222,18 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="WalkBox"
         component={WalkBoxScreen}
+        options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
+      />
+      {/* 轻活动课程页：行动页「运动建议」入口（2026-12-09） */}
+      <Stack.Screen
+        name="GentleMovement"
+        component={GentleMovementScreen}
+        options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
+      />
+      {/* 教练对话：IronM 机制（出处/草稿/离线安全）跑在 Mira 内（2026-12-10） */}
+      <Stack.Screen
+        name="CoachChat"
+        component={CoachChatScreen}
         options={{ contentStyle: { backgroundColor: theme.colors.bgBottom } }}
       />
       {/* 打卡日历：月历 + 每天到访的地点/照片/笔记（2026-12-06） */}

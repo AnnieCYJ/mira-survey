@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, StatusBar } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StackNavigationProp } from '@react-navigation/stack';
@@ -77,9 +78,9 @@ export default function AccountHubScreen() {
 
         {/* 本人资料卡 */}
         <View style={s.profileCard}>
-          <View style={[s.bigAvatar, { backgroundColor: me.avatarColor }]}>
+          <BlurView intensity={26} tint="light" style={s.bigAvatar}>
             <Text style={s.bigAvatarL}>{me.avatarLetter}</Text>
-          </View>
+          </BlurView>
           <View style={{ flex: 1 }}>
             <Text style={s.profileName}>{me.name}</Text>
             {/* ★ 2026-11-06 审查（docs/audit/02 🔵#4）：会员时长不得写死。
@@ -202,7 +203,8 @@ const s = StyleSheet.create({
   headTitle: { fontSize: theme.fontSize.h2, fontWeight: theme.weight.semibold as any, color: theme.colors.textTitle },
   gear: { width: theme.sp(9), height: theme.sp(9), borderRadius: theme.radius.pill, backgroundColor: theme.colors.cardBg, alignItems: 'center', justifyContent: 'center' },
   profileCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: theme.space.screen, padding: theme.space.cardPad, borderRadius: theme.radius.card, backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: theme.colors.cardBorder },
-  bigAvatar: { width: theme.sp(11), height: theme.sp(11), borderRadius: theme.sp(5.5), alignItems: 'center', justifyContent: 'center', marginRight: theme.sp(2.5) },
+  // ★ 2026-12-16（用户）：紫色实底 → 透明磨砂玻璃，与全 App 玻璃质感一致。
+  bigAvatar: { width: theme.sp(11), height: theme.sp(11), borderRadius: theme.sp(5.5), alignItems: 'center', justifyContent: 'center', marginRight: theme.sp(2.5), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.42)' },
   bigAvatarL: { color: theme.colors.textWhite, fontSize: theme.fontSize.h1, fontWeight: '700' },
   profileName: { fontSize: theme.fontSize.card, fontWeight: theme.weight.semibold as any, color: theme.colors.textTitle },
   profileSub: { fontSize: theme.fontSize.micro, color: theme.colors.textSub, marginTop: 2 },

@@ -13,8 +13,11 @@
  *    同色（见 BreathingScreen / EmotionInterveneScreen 的 BG_STOPS），否则 Hero 底与页面色差会出现硬切线。
  */
 
-/** Hero 高度（dp）——调用方据此让页面根渐变在 Hero 区间保持同色 */
-export const CALM_HERO_HEIGHT = 98 * 4; // theme.sp(98)
+/**
+ * Hero 高度（dp）——★ 2026-12-09 五页统一：按屏宽×0.69（对照稿 208/300 等比），
+ * 约 270dp，替代原 392dp（图头占比过大、主体被裁）。调用方据此让根渐变在 Hero 区间保持同色。
+ */
+export const CALM_HERO_HEIGHT = Math.round((Dimensions.get('window').width || 390) * 0.69);
 
 /**
  * 页面根渐变配置：Hero 高度区间内保持纯 bgTop（与 Hero veil 底部同色），
@@ -52,17 +55,19 @@ interface Props {
 export default function CalmHero({ source, kicker, title, sub, onBack, right }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={ch.hero}>
-      <ImageBackground source={source} style={ch.hero} resizeMode="cover">
+    <View style={[ch.hero, { height: CALM_HERO_HEIGHT }]}>
+      <ImageBackground source={source} style={[ch.hero, { height: CALM_HERO_HEIGHT }]} resizeMode="cover">
         <LinearGradient
           colors={[
-            'rgba(8,35,68,0.62)',   // 顶部压暗，压住状态栏与返回/历史钮
-            'rgba(8,35,68,0.06)',   // 上部让图透出来
-            'rgba(16,52,94,0.34)',  // 底部渐深（色调向 bgTop 靠）
-            'rgba(28,72,120,0.72)', // 接近 bgTop、仍留一点图纹
-            theme.colors.bgTop,     // 末端纯 bgTop，与页面根渐变同色 → 无缝
+            'rgba(8,35,68,0.55)',    // 顶部压暗，压住状态栏与返回/历史钮
+            'rgba(8,35,68,0.06)',    // 上部让图透出来
+            'rgba(24,62,102,0.16)',  // ★ 中段轻染（对照稿 veil 52% 处的配方）：图从中段就开始慢慢"变冷"靠向藏蓝，避免透明→渐隐的明暗落差成带
+            'rgba(31,76,126,0.34)',  // 过渡连续加深，无跳档
+            'rgba(31,76,126,0.58)',
+            'rgba(31,76,126,0.80)',
+            theme.colors.bgTop,      // 末端纯 bgTop，与页面根渐变同色 → 无缝
           ]}
-          locations={[0, 0.24, 0.52, 0.78, 1]}
+          locations={[0, 0.18, 0.44, 0.62, 0.76, 0.88, 1]}
           style={ch.veil}
           pointerEvents="none"
         />
@@ -91,7 +96,7 @@ export default function CalmHero({ source, kicker, title, sub, onBack, right }: 
 }
 
 const ch = StyleSheet.create({
-  hero: { height: theme.sp(98), overflow: 'hidden' },
+  hero: { height: CALM_HERO_HEIGHT, overflow: 'hidden' },
   veil: { ...StyleSheet.absoluteFillObject },
   top: { position: 'absolute', left: theme.space.screen, right: theme.space.screen, flexDirection: 'row', alignItems: 'center' },
   roundBtn: {
@@ -99,7 +104,7 @@ const ch = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(12,38,72,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)',
   },
-  copy: { position: 'absolute', left: theme.space.screen, right: theme.space.screen, bottom: theme.sp(10.5) },
+  copy: { position: 'absolute', left: theme.space.screen, right: theme.space.screen, bottom: theme.sp(8) },
   kicker: { fontSize: theme.fontSize.micro, letterSpacing: 2.2, color: 'rgba(255,255,255,0.82)', marginBottom: theme.sp(1.5) },
   title: { fontSize: theme.fontSize.h1, lineHeight: theme.fs(44), fontWeight: theme.weight.semibold, color: mm.colors.ink, textShadowColor: 'rgba(0,0,0,0.32)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 12 },
   sub: { fontSize: theme.fontSize.body, color: 'rgba(255,255,255,0.88)', marginTop: theme.sp(1.5), textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 },

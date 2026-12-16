@@ -22,6 +22,8 @@ import { useSyncExternalStore } from 'react';
 import * as FileSystem from 'expo-file-system';
 import type { EmotionFaceMood } from '../components/EmotionFaceIcon';
 import { theme } from '../theme/theme';
+// ★ 2026-12-11：本人身份名字以账号会话为唯一权威。运行时函数调用，循环依赖安全。
+import { getCachedSession } from './userStore';
 
 /**
  * 家人状态色（good=App绿 / fair、low=App粉）
@@ -140,7 +142,9 @@ function seedMembers(): FamilyMember[] {
      现在：只有身份字段（名字/头像/关系），健康结论一律留空，
      等真实数据接入后再由 healthStore 回填。 */
   return [
-    { id: 'self', name: 'Kristina', relationship: 'self', avatarColor: AVATAR_COLORS[0], avatarLetter: 'K', bound: true },
+    // ★ 2026-12-11：名字不再写死。账号上云后由 userStore.commitSession() →
+    //   familyStore.syncSelfIdentity() 用云端 accountName 覆盖；未登录/离线先用中性占位。
+    { id: 'self', name: '我', relationship: 'self', avatarColor: AVATAR_COLORS[0], avatarLetter: 'M', bound: true },
   ];
 }
 
@@ -173,19 +177,49 @@ async function hydrate(): Promise<void> {
     const json = await FileSystem.readAsStringAsync(FAMILY_FILE);
     const arr = JSON.parse(json) as FamilyMember[];
     if (Array.isArray(arr) && arr.some((m) => m && m.relationship === 'self')) {
-      // 以落盘为准，但「self」的身份字段保持种子最新（名字/头像随本人资料走）
-      const seedSelf = seedMembers()[0];
-      members = arr.map((m) => (m.relationship === 'self' ? { ...seedSelf, ...m } : m));
+      // ★ 2026-12-11：self 的身份（名字/头像字母）只由云端账号决定，
+      //   不从落盘恢复旧值（否则会把刚同步的 accountName 覆盖回旧名字）。
+      //   self 只恢复非身份字段；其余家人以落盘为准。
+      const currentSelf = members.find((m) => m.relationship === 'self') || seedMembers()[0];
+      members = arr.map((m) =>
+        m.relationship === 'self'
+          ? { ...currentSelf, ...m, name: currentSelf.name, avatarLetter: currentSelf.avatarLetter }
+          : m
+      );
       listeners.forEach((l) => l());
     }
   } catch { /* 首次运行无文件，走种子 */ }
 }
 void hydrate();
 
+/**
+ * ★ 2026-12-11：本人（self）的名字/头像字母**唯一权威 = 云端账号 accountName**。
+ *   历史实现写死 'Kristina'，改由 userStore 同步；但 hydrate/emit 时序偶发把 self
+ *   覆盖回占位值。这里在读取 snapshot 时实时用会话里的 accountName 兜底，
+ *   保证账户页 / 头像永远显示当前登录用户的真实用户名。
+ */
+let identityCache: { members: FamilyMember[]; name: string; result: FamilyMember[] } | null = null;
+function membersWithIdentity(): FamilyMember[] {
+  let name = '';
+  try { name = (getCachedSession().account?.accountName || '').trim(); } catch { name = ''; }
+  if (!name) return members;
+  // 缓存：accountName 未变且 members 引用未变时返回同一数组，避免 useSyncExternalStore 无限重渲染。
+  if (identityCache && identityCache.name === name && identityCache.members.length === members.length
+      && identityCache.members.every((m, i) => m === members[i])) {
+    return identityCache.result;
+  }
+  const letter = name.slice(0, 1).toUpperCase();
+  const result = members.map((m) =>
+    m.relationship === 'self' ? { ...m, name, avatarLetter: letter } : m
+  );
+  identityCache = { members, name, result };
+  return result;
+}
+
 export const familyStore = {
-  getMembers: () => members,
-  getBoundMembers: () => members.filter((m) => m.bound && m.relationship !== 'self'),
-  getMember: (id: string) => members.find((m) => m.id === id),
+  getMembers: membersWithIdentity,
+  getBoundMembers: () => membersWithIdentity().filter((m) => m.bound && m.relationship !== 'self'),
+  getMember: (id: string) => membersWithIdentity().find((m) => m.id === id),
   subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
   /** 模拟绑定：写入一位新家人并标记为已绑定（真实场景换成云端确认）。
    *  ★ 2026-12-06：加可选 patch —— QA 深链 dev/familyhome 注入带状态结论的家人用。
@@ -225,6 +259,24 @@ export const familyStore = {
       };
     });
     if (found) emit();
+  },
+  /**
+   * ★ 2026-12-11：把云端账号的用户名同步到「本人」条目（账户页/首页头像显示）。
+   *   由 userStore.commitSession() 在登录 / 注册 / 拉取云端会话后调用。
+   *   只改身份字段（名字 + 头像字母），不碰任何健康结论。
+   */
+  syncSelfIdentity(name?: string) {
+    const clean = (name || '').trim();
+    if (!clean) return;
+    const next = members.map((m) =>
+      m.relationship === 'self'
+        ? { ...m, name: clean, avatarLetter: clean.slice(0, 1).toUpperCase() }
+        : m
+    );
+    const self = next.find((m) => m.relationship === 'self');
+    if (self && self.name === clean && self.avatarLetter === clean.slice(0, 1).toUpperCase()) return;
+    members = next;
+    emit();
   },
 };
 

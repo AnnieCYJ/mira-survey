@@ -25,6 +25,7 @@ import { useNavigation } from '@react-navigation/native';
 import { theme } from '../theme/theme';
 import { mm } from '../theme/mindmate';
 import ScreenContainer from '../components/ScreenContainer';
+import GlassCTA, { glassText } from '../components/GlassCTA';
 import Icon from '../components/Icon';
 import EmotionHistorySheet from '../components/EmotionHistorySheet';
 import { RingBle } from '../ble/RingBleManager';
@@ -143,19 +144,13 @@ function CtaRow({ main, onMain, sub, onSub, foot }: {
   return (
     <View style={ei.ctaWrap}>
       <View style={ei.ctaRow}>
-        <TouchableOpacity activeOpacity={0.7} style={{ flex: 1 }} onPress={onMain} accessibilityRole="button" accessibilityLabel={main}>
-          <LinearGradient
-            colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={ei.ctaGrad}
-          >
-            <Text style={ei.ctaGradText}>✓ {main}</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-        {sub ? (
-          <TouchableOpacity activeOpacity={0.7} style={ei.ctaGhost} onPress={onSub} accessibilityRole="button" accessibilityLabel={sub}>
-            <Text style={ei.ctaGhostText}>{sub}</Text>
-          </TouchableOpacity>
+        <GlassCTA style={{ flex: 1 }} contentStyle={ei.ctaGrad} onPress={onMain} accessibilityLabel={main}>
+          <Text style={glassText.primary}>✓ {main}</Text>
+        </GlassCTA>
+        {sub && onSub ? (
+          <GlassCTA variant="secondary" style={ei.ctaGhost} contentStyle={ei.ctaGhostInner} onPress={onSub} accessibilityLabel={sub}>
+            <Text style={glassText.secondary}>{sub}</Text>
+          </GlassCTA>
         ) : null}
       </View>
       {foot ? <Text style={ei.foot}>{foot}</Text> : null}
@@ -1482,9 +1477,11 @@ const ei = StyleSheet.create({
   /* 底部 CTA */
   ctaWrap: { paddingTop: theme.sp(1), paddingBottom: theme.sp(1) },
   ctaRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2) },
-  ctaGrad: { paddingVertical: theme.sp(3.5), borderRadius: theme.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  /* ★ 2026-12-10：CTA 行统一磨砂玻璃（主=primary / 副=secondary） */
+  ctaGrad: { width: '100%', paddingVertical: theme.sp(3.5) },
   ctaGradText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as never, color: mm.colors.btnTextOnGrad },
-  ctaGhost: { borderRadius: theme.radius.pill, paddingHorizontal: theme.sp(4), paddingVertical: theme.sp(3.5), backgroundColor: theme.colors.cardBg, borderWidth: 1, borderColor: mm.colors.cardBorder },
+  ctaGhost: { borderRadius: theme.radius.pill },
+  ctaGhostInner: { width: '100%', paddingHorizontal: theme.sp(4), paddingVertical: theme.sp(3.5) },
   ctaGhostText: { fontSize: theme.fontSize.sm, fontWeight: theme.weight.medium as never, color: mm.colors.inkSoft },
   foot: { fontSize: theme.fontSize.micro, lineHeight: theme.fs(16), color: mm.colors.inkFaint, textAlign: 'center', marginTop: theme.sp(2) },
 });

@@ -875,7 +875,18 @@ export default function CalmWaveHome() {
   //   348k 后与档位词底留出 ~15px 呼吸间隙。
   // ★ 2026-11-09（用户：「状态良好下面那段文案可以是三行；放不下的话三张卡片再往下一点挪」）：
   //   348→340（上移约 7dp，与档位词仍留 ~13dp 间隙），把腾出的高度让给第三行文案。
-  const analysisTopBase = gaugeTop + 340 * k;          // 分析文字（★ 2026-11-03 310→318；★ 2026-11-08 318→348 修复与圆环档位词重叠）
+  // ★ 2026-12-11 治本修复（用户：「首页文字又叠到一起了，为什么老出这个问题」）：
+  //   中心文字组（大数字 + 档位词 + 更新时间）的实际高度会随档位词长短/换行/动态词轮播/更新时间行
+  //   出现与否而变化。旧版用硬编码 340k 猜它的底部，内容一变高就撞上分析文字——历史上 11-08、
+  //   11-10、12-10 三次修复都在继续微调这个魔数，治标不治本，换个文案或机型就复发。
+  //   现改为 onLayout 实测中心组底部（见 gaugeCenter），分析文字永远从「实测底部 + 14k」起排，
+  //   从根上杜绝重叠。首帧尚无实测值时回退旧魔数，避免首屏布局跳动。
+  const [centerBottomInGauge, setCenterBottomInGauge] = useState<number | null>(null);
+  const analysisTopBase = gaugeTop + (centerBottomInGauge != null
+    ? centerBottomInGauge + 14 * k
+    : 340 * k + (!hasStatusData ? 20 * k : 0));
+  // ★ 2026-12-10（用户：首页「暂无数据」与下方文案叠在一起）：空态时圆环中心是四字大字
+  //   「暂无数据」，比常态档位词更占高；分析文字额外下移 20k，给两行文字留出呼吸间隙。
   // ★ 2026-12-06（用户：「首页下面几个卡片被 Tab 挡上了，往上一点」）：
   //   chip 行改成贴**真实 Tab 顶**定位（见下方 TAB_RESERVE）。这里同步给分析顶一个几何上限——
   //   有数据时（3 行分析 + 胶囊）整体仍在 Tab 之上，不会被下方卡片行挤回去重新遮住。
@@ -883,10 +894,20 @@ export default function CalmWaveHome() {
   //   卡片整体上移 18pt，与悬浮 Tab 拉开距离。= Tab marginBottom(10) + tabBarHeight(48) + 24pt 呼吸。
   // ★ 2026-12-06 三次调整（用户：「再稍微往上一点」）：呼吸间距 24→38pt，
   //   卡片再上移 14pt，与悬浮 Tab 的留白更从容。
-  const TAB_RESERVE = insets.bottom + 10 + 48 + 38;    // = Tab marginBottom + tabBarHeight(48) + 38pt 呼吸间距
+  // ★ 2026-12-16（用户：首页「三个卡片跟分析、胶囊贴太近，下面又空一大片」）：
+  //   真机实测 胶囊↔卡片仅 6px、卡片底↔Tab 却空 255px——上挤下空。把下方富余匀到上方：
+  //   呼吸 38→20（卡片下移 18pt），配合 ANALYSIS_GAP 6→10、CARD_GAP 6→12，
+  //   三线间距拉开；卡片底距 Tab 仍有 ~68pt，不会贴导航。
+  const TAB_RESERVE = insets.bottom + 10 + 48 + 20;    // = Tab marginBottom + tabBarHeight(48) + 20pt 呼吸间距
   const CHIP_ROW_SAFE_TOP = height - TAB_RESERVE - CHIP_H;
-  const analysisTop = Math.min(analysisTopBase,
-    CHIP_ROW_SAFE_TOP - 3 * 25 /* 3 行分析 */ - 6 /* ANALYSIS_GAP */ - 54 /* 胶囊 */ - 6 /* CARD_GAP */);
+  // ★ 2026-12-11 治本（实测仍重叠的根因）：旧版只做 Math.min(期望位, 下方安全上限)，
+  //   当中心文字组（档位词 + 更新时间）实测变高、而下方上限偏小时，钳位会把分析文字硬拽到
+  //   中心组内部 → 与档位词/更新时间重叠（v29 实测实锤：光改基准没用）。
+  //   修法：先把下方上限钳一次，再用「中心组实测底部 + 14k」兜底 —— 分析文字永远在中心组下方，
+  //   绝不被下方布局反向压回圆环里。centerBottomInGauge 首帧未测到时用 320k 兜底，同样高于旧钳位。
+  const analysisFloor = gaugeTop + (centerBottomInGauge ?? 320 * k) + 14 * k;
+  const analysisTop = Math.max(analysisFloor, Math.min(analysisTopBase,
+    CHIP_ROW_SAFE_TOP - (!hasStatusData ? 2 * 25 : 3 * 25) /* 空态文案更短，按 2 行预留 */ - 14 /* 分析↔胶囊 14 */ - 54 /* 胶囊 */ - 24 /* 胶囊↔卡片 24 */));
   // ★ 2026-11-09 修复「两行自锁」：旧逻辑把最大高度按贴底卡片行反算，P30(745dp) 只余 ~50dp
   //   → numberOfLines 被钳成 2 行；而 analysisH 来自「已截断文本」的 onTextLayout，只报 2 行，
   //   于是高度永远回不到三行，长文案一直显示「…但…」。现在行数上限只由屏幕几何决定，
@@ -898,8 +919,10 @@ export default function CalmWaveHome() {
   // 中间空白收紧：分析↔胶囊 12→6、胶囊↔卡片 12→6（胶囊自身 marginTop 8→4 见样式），
   // 换出 ~18dp 给第三行；底部是悬浮玻璃 tab（marginBottom 10），卡片底可轻微探到 tab 后面，
   // 因此卡片行取「最靠下的安全位置」= 卡片整体下移，且 tag 文字仍在 tab 之上、不被遮挡。
-  const ANALYSIS_GAP = 6;       // 分析文字底 ↔ 胶囊
-  const CARD_GAP = 6;           // 胶囊底 ↔ 卡片顶
+  // ★ 2026-12-16：6/6 → 10/12 → 14/24。用户要「上松一点、下方 tab 空白收窄」：
+  //   两个 GAP 加大 → 胶囊与卡片整体下移（拉开上方间距的同时吃掉下方空白）。
+  const ANALYSIS_GAP = 14;      // 分析文字底 ↔ 胶囊
+  const CARD_GAP = 24;          // 胶囊底 ↔ 卡片顶
   // ★ 2026-12-06（用户：「睡眠恢复那几个卡片被下面 Tab 挡上了，往上一点」）：
   //   旧模型 `height - 56 - (-4)` 把卡片底压到距屏底 52pt，而 2026-12-02 edge-to-edge 后
   //   真 Tab 顶 = insets.bottom(≈48) + marginBottom(10) + tabBarHeight(48) ≈ 106pt
@@ -1024,7 +1047,16 @@ export default function CalmWaveHome() {
           {/* ★ 2026-11-10（用户：「更新时间压住了下面那段话」）：中心文字组新增一行「更新时间」后，
               内容底比原来多出 ~20dp，正好盖住分析文字首行。整体 206→196 上移 10k，
               再配合下方 gUpd 的 marginTop 收紧，让更新时间停在分析文字上方、留出呼吸间隙。 */}
-          <View style={[s.gaugeCenter, { top: 196 * (gaugeSize / 300) }]}>
+          <View
+            style={[s.gaugeCenter, { top: 196 * (gaugeSize / 300) }]}
+            onLayout={(e) => {
+              // 实测中心文字组相对仪表盒顶部的底部（y + height），供 analysisTopBase 联动。
+              // gaugeCenter 定位在 gauge（TouchableOpacity）内，其 y 即 196*(gaugeSize/300)。
+              const { y, height: h } = e.nativeEvent.layout;
+              const bottom = y + h;
+              setCenterBottomInGauge((prev) => (prev != null && Math.abs(prev - bottom) < 1 ? prev : bottom));
+            }}
+          >
             <Text style={s.gBig}>{hasStatusData ? displayStatus : '—'}</Text>
             {/* ★ 2026-11-03（用户）：档位词右边加向右箭头 —— 提示整块可点、进入全天状态趋势（外层 gauge 已是 TouchableOpacity） */}
             <View style={s.gLabelRow}>
@@ -1307,7 +1339,8 @@ const s = StyleSheet.create({
   gUpd: { fontSize: theme.fontSize.xs, color: theme.colors.ui.white55, marginTop: 2 },
   // 建议胶囊（★ 2026-11-04 动态建议：maxWidth 防长文案撑爆，最多两行）
   relaxPill: {
-    marginTop: 4, // ★ 2026-11-09：8→4，与分析↔胶囊间距一起收紧，换出高度给第三行文案
+    // ★ 2026-12-16：去掉 marginTop:4——它与 ANALYSIS_GAP 重复计入分析↔胶囊间距，
+    //   导致 capsuleTop 计算比实际位置偏高 4px（胶囊被二次下推）。间距统一由 ANALYSIS_GAP 控制。
     maxWidth: '92%', // ★ 2026-11-08（用户：宽度自定义）：胶囊贴内容自适应宽度，上限 92% 防溢出
     paddingVertical: 9,
     paddingHorizontal: 18,

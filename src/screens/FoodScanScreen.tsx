@@ -31,6 +31,8 @@ import {
 import type { LibFood, LibMeal } from '../lib/foodLibrary';
 import { analyzeElements, ELEMENT_META, type ElementKey } from '../lib/mealAnalysis';
 import { logSelfReport } from '../data/selfReportLog';
+import CalmHero, { CALM_HERO_HEIGHT, calmPageGradient } from '../components/calm/CalmHero';
+import GlassCTA, { glassText } from '../components/GlassCTA';
 import { useRingState } from '../hooks/useRingState';
 import { useCompletionFeedback } from '../components/CompletionFeedbackProvider';
 import { loadLastViewDate, saveLastViewDate } from '../lib/lastViewDate';
@@ -577,25 +579,41 @@ export default function FoodScanScreen() {
   return (
     <>
     <View style={styles.page}>
-      <LinearGradient colors={[...theme.colors.bgGradStops] as unknown as string[]}
-        locations={[...theme.colors.bgGradLocs] as unknown as number[]} style={StyleSheet.absoluteFill} />
+      {/* ★ home 有大图头：根渐变在图头区间保持 bgTop（配套 calmPageGradient），避免硬切线 */}
+      <LinearGradient
+        {...(mode === 'home' ? calmPageGradient() : {
+          colors: [...theme.colors.bgGradStops] as unknown as string[],
+          locations: [...theme.colors.bgGradLocs] as unknown as number[],
+        })}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* ★ 2026-12-09 五页统一：home 用大图头（与睡眠/情绪同一套 CalmHero）；detail/library/meal 保持原普通头 */}
+      {mode === 'home' ? (
+        <CalmHero
+          source={require('../assets/tool_food.jpg')}
+          kicker="NUTRITION · BALANCE"
+          title="营养搭配"
+          sub="拍照记一餐 · 看懂今天的热量"
+          onBack={() => navigation.goBack()}
+        />
+      ) : null}
       {/* 固定列结构：头部 + 内容（自己滚）+ 底栏（钉死屏幕底）。
-       *  不再包 ScreenContainer——它自带外层 ScrollView，底栏会被外层滚动拖着走，永远钉不住。 */}
-      <View style={[styles.col, { paddingTop: theme.space.screen + insets.top }]}>
-        {/* 头部 —— ★ 2026-12-04 修复：meal 模式不渲染，避免与 MealDetailView 大图内的返回钮重复成两个箭头 */}
-        {mode !== 'meal' ? (
+       *  不再包 ScreenContainer——它自带外层 ScrollView，底栏会被外层滚动拖着走，永远钉不住。
+       *  ★ home 模式顶部让给大图头，内容从 Hero 高度往下排。 */}
+      <View style={[styles.col, mode === 'home' ? { paddingTop: 0 } : { paddingTop: theme.space.screen + insets.top }]}>
+        {/* 头部 —— ★ 2026-12-09：home 已被大图头取代，只在非 home 且非 meal 时渲染普通头 */}
+        {mode !== 'meal' && mode !== 'home' ? (
           <View style={styles.header}>
             {/* ★ 2026-11-14：去掉页面内重复的「返回」圆钮后，顶部返回在拍照态先回记录页，
                 不再一点就直接退出整个饮食模块。 */}
             {/* ★ 2026-12-04（饮食改版）：home→退出模块；detail/library→回记录页 */}
-            <TouchableOpacity activeOpacity={0.7} style={styles.back} onPress={() => (mode === 'home' ? navigation.goBack() : setMode('home'))}>
+            <TouchableOpacity activeOpacity={0.7} style={styles.back} onPress={() => setMode('home')}>
               <Icon name="back" size={theme.fontSize.h2} color={mm.colors.ink} strokeWidth={2.2} />
             </TouchableOpacity>
             <View style={styles.headText}>
-              <Text style={styles.title}>{mode === 'home' ? '饮食记录' : mode === 'detail' ? '拍照识别' : '食物库'}</Text>
+              <Text style={styles.title}>{mode === 'detail' ? '拍照识别' : '食物库'}</Text>
               <Text style={styles.subtitle}>
-                {mode === 'home' ? '拍照记一餐 · 看懂今天的热量'
-                  : mode === 'detail' ? '对准食物 · 自动识别'
+                {mode === 'detail' ? '对准食物 · 自动识别'
                   : `${dayLogs.length > 0 ? '常吃排前 · ' : ''}想吃就抽一张`}
               </Text>
             </View>
@@ -749,41 +767,27 @@ export default function FoodScanScreen() {
 
             {/* 底部操作栏：贴住屏幕底（外层 paddingBottom 已清 0，这里只补 Home indicator 安全区） */}
             <View style={[styles.scanBtnWrap, { paddingBottom: Math.max(theme.sp(2), Math.round(insets.bottom * 0.4)) }]}>
+              {/* ★ 2026-12-09（用户）：底部只要「食物库 + 拍照」两个并排按钮，科普不在这里展示 */}
               <View style={styles.actionRow}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  style={hs.sciPill}
-                  onPress={() => (navigation as any).navigate('ToolTopic', { topic: 'nutrition' })}
-                  accessibilityRole="button"
-                  accessibilityLabel="更多科普"
-                >
-                  <Text style={hs.sciPillText}>科普</Text>
-                </TouchableOpacity>
-                {/* ★ 2026-12-04（饮食改版）：食物库入口（搜索常吃 + 分类 + 抽签「吃什么」） */}
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  style={hs.sciPill}
+                <GlassCTA
+                  variant="secondary"
+                  style={styles.glassBtnSide}
+                  contentStyle={styles.glassBtnContent}
                   onPress={() => setMode('library')}
-                  accessibilityRole="button"
                   accessibilityLabel="打开食物库"
                 >
-                  <Text style={hs.sciPillText}>食物库</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  style={{ flex: 1 }}
+                  <Text style={glassText.secondary}>食物库</Text>
+                </GlassCTA>
+                <GlassCTA
+                  variant="primary"
+                  style={styles.glassBtnSide}
+                  contentStyle={[styles.glassBtnContent, styles.glassBtnContentRow]}
                   onPress={() => pickImage(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="拍一餐"
+                  accessibilityLabel="拍照记一餐"
                 >
-                  <LinearGradient
-                    colors={[mm.colors.btnGradFrom, mm.colors.btnGradTo]}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={styles.scanBtnGrad}
-                  >
-                    <Text style={styles.scanBtnIco}>📷</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
+                  <Text style={[glassText.primary, styles.glassBtnIco]}>📷</Text>
+                  <Text style={glassText.primary}>拍照记一餐</Text>
+                </GlassCTA>
               </View>
             </View>
           </View>
@@ -2137,9 +2141,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(2),
     paddingVertical: theme.sp(3.5), borderRadius: theme.radius.pill,
   },
+  /** 2026-12-09：食物库（ghost）+ 拍照（渐变）并排两按钮 */
+  dualBtnGhost: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    paddingVertical: theme.sp(3.5), borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.11)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
+  },
+  dualBtnGhostTxt: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any, color: theme.colors.textWhite },
+  dualBtnFill: { flex: 1, borderRadius: theme.radius.pill, overflow: 'hidden' },
+  dualBtnFillGrad: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.sp(1.5),
+    paddingVertical: theme.sp(3.5), borderRadius: theme.radius.pill,
+  },
   scanBtnText: { fontSize: theme.fontSize.body, fontWeight: theme.weight.semibold as any, color: mm.colors.btnTextOnGrad },
   scanBtnIco: { fontSize: theme.fs(20) },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: theme.sp(2.5) },
+  /* ★ 2026-12-10：底部两按钮统一磨砂玻璃（食物库=副，拍照=主） */
+  glassBtnSide: { flex: 1, borderRadius: theme.radius.pill },
+  glassBtnContent: { width: '100%', paddingVertical: theme.sp(3.5) },
+  glassBtnContentRow: { flexDirection: 'row', gap: theme.sp(1.5) },
+  glassBtnIco: { fontSize: theme.fs(20) },
 });
 
 /* ── 环中心文字 ── */

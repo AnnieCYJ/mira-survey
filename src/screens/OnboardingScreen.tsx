@@ -187,6 +187,14 @@ export default function OnboardingScreen({ onDone }: Props) {
   const [numText, setNumText] = useState('');
   const [numError, setNumError] = useState<string | null>(null); // ★ 2026-11-16：数字超范围提示
   const [busy, setBusy] = useState(false);
+  // ★ 2026-12-11 BUG-005：edgeToEdge 开启后 Android 15 上 adjustResize 失效，键盘直接盖住底部作答区。
+  //   用 RN 自带 Keyboard 事件拿键盘高度，把作答 footer 顶到键盘上方（不动全局 edgeToEdge，避免首页白边回归）。
+  const [kbHeight, setKbHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKbHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKbHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const scrollRef = useRef<ScrollView>(null);
   const dot = useRef(new Animated.Value(0)).current;
 
@@ -300,7 +308,7 @@ export default function OnboardingScreen({ onDone }: Props) {
   };
 
   return (
-    <View style={s.root}>
+    <View style={[s.root, { paddingBottom: kbHeight }]}>
       <LinearGradient
         colors={[...theme.colors.bgGradStops]}
         locations={theme.colors.bgGradLocs as unknown as number[]}
@@ -362,7 +370,9 @@ export default function OnboardingScreen({ onDone }: Props) {
         )}
       </ScrollView>
 
-      {/* ★ 当前题目作答区 = 固定底栏：选择题 / 数字输入框都钉在键盘上方，永不被遮挡 */}
+      {/* ★ 当前题目作答区 = 固定底栏：选择题 / 数字输入框都钉在键盘上方，永不被遮挡。
+          ★ BUG-005：键盘高度通过根容器 paddingBottom 传导（见 s.root），
+          不在 footer 自身用 transform（会创建合成层抢走 TextInput 焦点导致键盘弹不起）。 */}
       {current && (
         <View style={[s.answerFooter, { paddingBottom: insets.bottom + theme.sp(2) }]}>
           {current.type === 'choice' ? (

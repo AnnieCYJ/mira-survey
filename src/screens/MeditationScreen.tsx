@@ -19,6 +19,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { theme } from '../theme/theme';
 import ScreenContainer from '../components/ScreenContainer';
+import GlassCTA, { glassText } from '../components/GlassCTA';
 import type { RootStackParamList } from '../navigation/RootStackNavigator';
 import type { TabParamList } from '../navigation/BottomTabNavigator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -64,15 +65,24 @@ const cardImgFail = StyleSheet.create({
 
 type ToolItem = {
   key: string;
+  /** 显示名（2026-12-09 用户：运动建议 → 轻松运动）。key 保持内部标识不动，图片/任务别名不受影响。 */
+  label?: string;
   d?: string;
   m?: string;
   route?: { name: keyof RootStackParamList | string; params?: any };
+};
+
+// ★ 2026-12-09 轻活动：复用已有「运动建议」图与分类，指向最小可跑课程页。
+//   口径：轻活动不叫运动/健身，不做热量挑战；文案平实、不命令。
+const GENTLE_TOOL: ToolItem = {
+  key: '运动建议', label: '轻松运动', d: '不用换衣服，从现在的位置开始。', m: '床上 / 椅子 / 站着 · 3–6 分钟 · 语音引导', route: { name: 'GentleMovement' },
 };
 
 const TOOLS_CYCLE: ToolItem[] = [
   { key: '稳定睡眠', d: '睡好，恢复更快，状态更稳。', m: '3 段助眠音 · 睡眠回顾', route: { name: 'Breathing' } },
   { key: '情绪调节', d: '缓一缓，把紧绷的情绪松下来。', m: '4 段冥想 · 3 个呼吸练习', route: { name: 'EmotionIntervene' } },
   { key: '营养搭配', d: '吃对，激素稳，能量也更平稳。', m: '6 份食谱 · 经期饮食指南', route: { name: 'FoodScan' } },
+  GENTLE_TOOL,
   { key: '运动盲盒', d: '跟着箭头走，到了才知道去哪。', m: '1–5 km · 到达才揭晓', route: { name: 'WalkBox' } },
 ];
 
@@ -80,6 +90,7 @@ const TOOLS_GENERAL: ToolItem[] = [
   { key: '稳定睡眠', d: '睡好，恢复更快，状态更稳。', m: '3 段助眠音 · 睡眠回顾', route: { name: 'Breathing' } },
   { key: '情绪调节', d: '缓一缓，把紧绷的情绪松下来。', m: '4 段冥想 · 3 个呼吸练习', route: { name: 'EmotionIntervene' } },
   { key: '营养搭配', d: '吃对，一天的精力更平稳。', m: '6 份食谱 · 日常饮食指南', route: { name: 'FoodScan' } },
+  GENTLE_TOOL,
   { key: '运动盲盒', d: '跟着箭头走，到了才知道去哪。', m: '1–5 km · 到达才揭晓', route: { name: 'WalkBox' } },
 ];
 
@@ -249,18 +260,17 @@ export default function MeditationScreen() {
                 <Text style={styles.heroDoneTxt}>已完成</Text>
               </View>
             ) : (
-              <TouchableOpacity
-                activeOpacity={0.85}
+              <GlassCTA
                 onPress={onHeroExplore}
                 style={styles.heroBtn}
-                accessibilityRole="button"
+                contentStyle={styles.heroBtnInner}
                 accessibilityLabel={`去看看：${task.title}`}
               >
-                <Text style={styles.heroBtnTxt}>去看看</Text>
-                <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#2F6AD8" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                <Text style={[glassText.primary, styles.heroBtnTxt]}>去看看</Text>
+                <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                   <Path d="M5 12h13M13 7l5 5-5 5" />
                 </Svg>
-              </TouchableOpacity>
+              </GlassCTA>
             )}
           </View>
         </View>
@@ -287,7 +297,7 @@ export default function MeditationScreen() {
               onPress={() => changeFilter(t.key)}
               style={[styles.chip, filter === t.key && styles.chipOn]}
             >
-              <Text style={[styles.chipTxt, filter === t.key && styles.chipTxtOn]}>{t.key}</Text>
+              <Text style={[styles.chipTxt, filter === t.key && styles.chipTxtOn]}>{t.label ?? t.key}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -324,7 +334,7 @@ export default function MeditationScreen() {
                 ) : null}
               </View>
               <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>{t.key}</Text>
+                <Text style={styles.name} numberOfLines={1}>{t.label ?? t.key}</Text>
                 <View style={styles.go}>
                   <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                     <Path d="M9 6l6 6-6 6" />
@@ -406,15 +416,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.24, shadowRadius: 10, elevation: 3,
   },
   heroDoneTxt: { color: '#1FA36B', fontSize: 16, fontWeight: '800' },
-  heroBtn: {
-    marginTop: 16,
+  /* ★ 2026-12-10：去看看改磨砂玻璃，与全 App 主按钮统一 */
+  heroBtn: { marginTop: 16, borderRadius: 999 },
+  heroBtnInner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 17, paddingVertical: 10,
-    borderRadius: 999, backgroundColor: '#FFFFFF',
-    shadowColor: '#0A294F', shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.24, shadowRadius: 10, elevation: 3,
   },
-  heroBtnTxt: { color: '#2F6AD8', fontSize: 13, fontWeight: '800' },
+  heroBtnTxt: { fontSize: 13 },
 
   /* 分类胶囊 */
   chips: {
