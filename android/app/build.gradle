@@ -157,7 +157,7 @@ android {
         applicationId 'com.miraringfashion.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 246
+        versionCode 247
         versionName "1.6.80"
     }
     signingConfigs {
@@ -221,6 +221,9 @@ android {
 }
 
 dependencies {
+    // ★ 2026-12-18：AppUpdaterModule 改用 OkHttp 下载（IPv6 黑洞时自动回退 IPv4 + 断点续传）。
+    //   版本锁定 4.9.2 与 RN 运行时传递版本一致，避免 dex 冲突。
+    implementation 'com.squareup.okhttp3:okhttp:4.9.2'
     implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
     implementation 'no.nordicsemi.android.support.v18:scanner:1.4.2'
     // ★ 2026-11-08 二次修正：mcumgr 不能删！Veepoo SDK 的 McuMgrOtaManager（OTA 升级）

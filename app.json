@@ -36,7 +36,7 @@
     },
     "android": {
       "package": "com.miraringfashion.app",
-      "versionCode": 246,
+      "versionCode": 247,
       "edgeToEdgeEnabled": true,
       "permissions": [
         "android.permission.BLUETOOTH",
